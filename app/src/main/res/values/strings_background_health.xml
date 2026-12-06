@@ -1,0 +1,59 @@
+<resources>
+    <string name="background_health_title">后台运行诊断</string>
+    <string name="background_health_sync_title">同步与开机续传</string>
+    <string name="background_health_sync_running">同步服务正在运行 · %1$s</string>
+    <string name="background_health_sync_stopped">同步服务未运行。可回主页开启实时同步，或从侧栏补传历史相册。</string>
+    <string name="background_health_boot_ready">开机续传已就绪。重启解锁后由系统尝试恢复。</string>
+    <string name="background_health_boot_restricted">Android 已限制本应用后台运行，可能无法开机续传。</string>
+    <string name="background_health_exit_unknown">Android 暂无上一次进程退出记录。</string>
+    <string name="background_health_exit_user">用户请求结束</string>
+    <string name="background_health_exit_memory">内存不足</string>
+    <string name="background_health_exit_anr">应用未响应</string>
+    <string name="background_health_exit_crash">应用发生异常</string>
+    <string name="background_health_exit_other">系统原因代码 %1$d</string>
+    <string name="background_health_exit_format">上次进程退出：%1$s · %2$s</string>
+
+    <string name="background_health_media_title">相册访问</string>
+    <string name="background_health_media_ready">已允许读取全部照片和视频。</string>
+    <string name="background_health_media_partial">目前仅允许读取部分照片和视频。完整同步需要允许访问全部照片和视频。</string>
+    <string name="background_health_media_missing_videos">照片权限已开启，仍缺少完整的视频读取权限。</string>
+    <string name="background_health_media_missing_photos">视频权限已开启，仍缺少完整的照片读取权限。</string>
+    <string name="background_health_media_missing">照片和视频读取权限均未授权。</string>
+    <string name="background_health_media_missing_storage">读取相册需要的存储权限未授权。</string>
+    <string name="background_health_media_button">相册权限设置</string>
+    <string name="background_health_media_help">进入应用信息的「权限」，检查照片和视频或存储权限。</string>
+
+    <string name="background_health_notification_title">同步通知</string>
+    <string name="background_health_channel_name">相册同步</string>
+    <string name="background_health_notification_ready">应用通知和「相册同步」频道均已启用。</string>
+    <string name="background_health_notification_app_blocked">应用通知未开启。</string>
+    <string name="background_health_notification_channel_blocked">「相册同步」频道已关闭。</string>
+    <string name="background_health_notification_unavailable">暂时无法读取「相册同步」频道状态。</string>
+    <string name="background_health_notification_button">打开通知设置</string>
+
+    <string name="background_health_battery_title">电池与后台限制</string>
+    <string name="background_health_battery_exempt">Android 电池优化：本应用已豁免。</string>
+    <string name="background_health_battery_optimized">Android 电池优化：本应用受系统管理。</string>
+    <string name="background_health_battery_unknown">Android 电池优化：状态未知。</string>
+    <string name="background_health_battery_restricted">Android 后台限制：受限。</string>
+    <string name="background_health_battery_not_restricted">Android 后台限制：未报告受限。</string>
+    <string name="background_health_battery_restriction_unknown">Android 后台限制：当前系统无法读取。</string>
+    <string name="background_health_saver_on">系统省电模式：已开启。</string>
+    <string name="background_health_saver_off">系统省电模式：已关闭。</string>
+    <string name="background_health_saver_unknown">系统省电模式：状态未知。</string>
+
+    <string name="background_health_network_title">连接状态</string>
+    <string name="background_health_network_ready">Android 已验证当前网络可上网。</string>
+    <string name="background_health_network_offline">目前没有默认网络。</string>
+    <string name="background_health_network_unvalidated">已有网络连接，Android 尚未验证互联网可用。</string>
+    <string name="background_health_network_unknown">无法读取系统网络状态。</string>
+    <string name="background_health_data_saver">系统的流量节省程序可能限制应用后台流量。</string>
+    <string name="background_health_network_button">打开网络设置</string>
+    <string name="background_health_data_saver_button">打开本应用流量设置</string>
+
+    <string name="background_health_redmi_title">小米、红米和 POCO</string>
+    <string name="background_health_redmi_steps">在「设置 → 应用 → 权限 → 后台自启动」开启 TgPhotoLy。再到「设置 → 电池」为 TgPhotoLy 选择「无限制」。入口名称会随系统版本变化，请以手机界面为准。</string>
+    <string name="background_health_redmi_status">系统没有公开接口读取这些厂商开关，请在手机上手动核对。</string>
+    <string name="background_health_redmi_button">打开应用信息</string>
+    <string name="background_health_settings_unavailable">当前系统未提供此设置入口，请在手机设置中打开。</string>
+</resources>

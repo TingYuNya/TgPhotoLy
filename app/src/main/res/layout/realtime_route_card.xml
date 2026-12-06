@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.local.tgphotosync.FrostedGlassLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/ui_space_16"
+    app:glassVariant="card">
+
+    <TextView
+        android:id="@+id/liveRouteWindowName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text" />
+
+    <TextView
+        android:id="@+id/liveRouteTargetLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/etHomeRealtimeTarget"
+            style="@style/Widget.TgPhotoLy.ForwardingTarget"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/home_target_hint"
+            android:saveEnabled="false"
+            android:minHeight="@dimen/ui_touch_target"
+            android:paddingHorizontal="@dimen/ui_space_12" />
+
+        <Button
+            android:id="@+id/btnHomeRealtimeTarget"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/ui_space_8"
+            android:minHeight="@dimen/ui_touch_target"
+            android:text="@string/home_target_confirm" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvHomeHistoryRoute"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:ellipsize="end"
+        android:maxLines="6"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvHomeRealtimeTargetStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:accessibilityLiveRegion="polite"
+        android:ellipsize="end"
+        android:maxLines="6"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnLiveRouteDiscardDraft"
+        style="@style/Widget.TgPhotoLy.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/live_route_discard_draft"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnLiveRouteSources"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8" />
+
+    <include
+        android:id="@+id/liveRouteSources"
+        layout="@layout/realtime_route_sources" />
+
+    <Button
+        android:id="@+id/btnRealtimeUseHistory"
+        style="@style/Widget.TgPhotoLy.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/realtime_use_history"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnRealtimeResetTarget"
+        style="@style/Widget.TgPhotoLy.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/live_route_clear"
+        android:visibility="gone" />
+</com.local.tgphotosync.FrostedGlassLayout>

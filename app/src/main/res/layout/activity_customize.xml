@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:focusableInTouchMode="true"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/customizeContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="beforeDescendants"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <Button
+            android:id="@+id/customizeHome"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_return_up" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:fontFamily="@font/title_rounded_zh"
+            android:text="@string/customize_title"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_page_title" />
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.FieldHelp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_4"
+            android:text="@string/customize_description" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="@dimen/ui_space_16"
+            app:glassVariant="card">
+
+            <ImageView
+                android:id="@+id/customizePreviewIcon"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/ui_space_16"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    style="@style/Widget.TgPhotoLy.FieldHelp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/customize_preview" />
+                <TextView
+                    android:id="@+id/customizePreviewName"
+                    style="@style/Widget.TgPhotoLy.FieldHeading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_4"
+                    android:ellipsize="end"
+                    android:maxLines="2" />
+            </LinearLayout>
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:orientation="vertical"
+            android:padding="@dimen/ui_space_16"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@+id/customizeNickname"
+                android:text="@string/customize_nickname" />
+
+            <EditText
+                android:id="@id/customizeNickname"
+                style="@style/Widget.TgPhotoLy.FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:importantForAutofill="no"
+                android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                android:inputType="textCapWords|textNoSuggestions"
+                android:maxLength="48"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/customizeNameError"
+                style="@style/Widget.TgPhotoLy.FieldHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_4"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_16"
+                android:labelFor="@+id/customizeIcons"
+                android:text="@string/customize_icon_label" />
+
+            <RadioGroup
+                android:id="@id/customizeIcons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/customizeIconDefault"
+                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingVertical="@dimen/ui_space_8"
+                    android:text="@string/customize_icon_default" />
+
+                <RadioButton
+                    android:id="@+id/customizeIconBlue"
+                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingVertical="@dimen/ui_space_8"
+                    android:text="@string/customize_icon_blue" />
+
+                <RadioButton
+                    android:id="@+id/customizeIconPink"
+                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingVertical="@dimen/ui_space_8"
+                    android:text="@string/customize_icon_pink" />
+            </RadioGroup>
+
+            <Button
+                android:id="@+id/customizeApply"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_16"
+                android:text="@string/customize_apply" />
+
+            <Button
+                android:id="@+id/customizePinHere"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/customize_pin_here"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/customizeReset"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_4"
+                android:text="@string/customize_reset" />
+
+            <TextView
+                android:id="@+id/customizeStatus"
+                style="@style/Widget.TgPhotoLy.FieldHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+    </LinearLayout>
+</ScrollView>

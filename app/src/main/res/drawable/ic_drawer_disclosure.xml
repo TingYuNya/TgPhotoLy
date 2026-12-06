@@ -1,0 +1,9 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true">
+        <rotate
+            android:drawable="@drawable/ic_home_warning_chevron"
+            android:fromDegrees="180"
+            android:toDegrees="180" />
+    </item>
+    <item android:drawable="@drawable/ic_home_warning_chevron" />
+</selector>

@@ -1,0 +1,85 @@
+<resources>
+    <style name="TgPhotoLySystemBars" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="Theme.TgPhotoLy" parent="TgPhotoLySystemBars">
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="colorPrimary">@color/app_flag_blue</item>
+        <item name="colorPrimaryDark">@android:color/transparent</item>
+        <item name="colorAccent">@color/app_accent</item>
+        <item name="colorControlHighlight">@color/app_ripple_secondary</item>
+        <item name="android:colorBackground">@color/app_background</item>
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:textColorPrimary">@color/app_ink</item>
+        <item name="android:textColorSecondary">@color/app_muted</item>
+        <item name="android:colorBackgroundFloating">@color/glass_dialog_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/app_light_bars</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TgPhotoLy.GlassDialog</item>
+    </style>
+
+    <style name="ThemeOverlay.TgPhotoLy.GlassDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="android:windowBackground">@drawable/dialog_glass_background</item>
+        <item name="colorAccent">@color/app_accent</item>
+        <item name="android:textColorPrimary">@color/app_ink</item>
+        <item name="android:textColorSecondary">@color/app_muted</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.TgPhotoLy.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.TgPhotoLy.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.TgPhotoLy.DialogButton</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.DialogButton" parent="Widget.TgPhotoLy.TextButton" />
+
+    <style name="Widget.TgPhotoLy.Primary" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/button_primary</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minWidth">@dimen/ui_touch_target</item>
+        <item name="android:paddingStart">@dimen/ui_space_16</item>
+        <item name="android:paddingEnd">@dimen/ui_space_16</item>
+        <item name="android:paddingTop">@dimen/ui_space_12</item>
+        <item name="android:paddingBottom">@dimen/ui_space_12</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:stateListAnimator">@animator/glass_button_press</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.Secondary" parent="Widget.TgPhotoLy.Primary">
+        <item name="android:background">@drawable/button_secondary</item>
+        <item name="android:textColor">@color/secondary_text</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.TextButton" parent="Widget.TgPhotoLy.Secondary">
+        <item name="android:background">@drawable/glass_press_darken_rounded</item>
+        <item name="android:paddingStart">@dimen/ui_space_12</item>
+        <item name="android:paddingEnd">@dimen/ui_space_12</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.DrawerItem" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/ui_space_4</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minWidth">@dimen/ui_touch_target</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">@dimen/ui_space_16</item>
+        <item name="android:paddingEnd">@dimen/ui_space_16</item>
+        <item name="android:paddingTop">@dimen/ui_space_8</item>
+        <item name="android:paddingBottom">@dimen/ui_space_8</item>
+        <item name="android:drawablePadding">@dimen/ui_space_12</item>
+        <item name="android:drawableTint">@color/nav_text</item>
+        <item name="android:background">@drawable/nav_background</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/nav_text</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@animator/glass_button_press</item>
+    </style>
+</resources>

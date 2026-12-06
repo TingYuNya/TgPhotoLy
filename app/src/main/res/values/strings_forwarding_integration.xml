@@ -1,0 +1,5 @@
+<resources>
+    <string name="forwarding_save_token">保存机器人令牌</string>
+    <string name="forwarding_token_save_error">暂时无法保存机器人令牌。请等同步完全停止后再试。</string>
+    <string name="forwarding_background_diagnostics">查看后台连接与权限</string>
+</resources>

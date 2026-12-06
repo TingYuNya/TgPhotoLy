@@ -1,0 +1,31 @@
+<resources>
+    <style name="Widget.TgPhotoLy.FieldHeading" parent="">
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_section_title</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.FieldLabel" parent="">
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.FieldHelp" parent="">
+        <item name="android:textColor">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.FieldInput" parent="">
+        <item name="android:background">@drawable/settings_input_background</item>
+        <item name="android:importantForAutofill">no</item>
+        <item name="android:imeOptions">flagNoPersonalizedLearning</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:paddingHorizontal">@dimen/ui_space_12</item>
+        <item name="android:paddingVertical">@dimen/ui_space_12</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textColorHint">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+    </style>
+</resources>

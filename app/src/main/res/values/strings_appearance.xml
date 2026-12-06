@@ -1,0 +1,7 @@
+<resources>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_flag">蓝粉白</string>
+    <string name="theme_switch">切换主题</string>
+    <string name="theme_switch_description">当前主题为%1$s，点按切换为%2$s</string>
+</resources>

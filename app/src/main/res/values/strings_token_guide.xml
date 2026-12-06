@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="token_guide_title">创建机器人并保存令牌</string>
+    <string name="token_guide_open_official">打开官方 BotFather</string>
+    <string name="token_guide_step_search"><b>1. 找到官方 BotFather</b>\n在 Telegram 搜索框输入 @BotFather。打开账号资料，确认用户名正是 @BotFather，并有官方认证标记。</string>
+    <string name="token_guide_step_newbot"><b>2. 发送创建命令</b>\n首次打开对话时点「开始（Start）」，然后发送 /newbot。已有对话可直接发送这条命令。</string>
+    <string name="token_guide_step_username"><b>3. 给机器人取名</b>\n先发一个显示名，例如「我的相册」。再发一个未被占用的用户名，使用 5–32 个英文字母、数字或下划线，并以 bot 结尾。已被占用就换一个。</string>
+    <string name="token_guide_step_copy"><b>4. 复制完整令牌</b>\n令牌就像机器人的密码。复制 BotFather 回复里的 HTTP API 令牌，保留冒号和两边的字符。请勿分享令牌。图中示例已打码。</string>
+    <string name="token_guide_step_save"><b>5. 回到 TgPhotoLy 粘贴并保存</b>\n点下方按钮，长按对应的令牌输入框并粘贴，再点保存。你也可在「历史录音同步」或「设置 → 机器人令牌」单独填写对应任务的令牌。</string>
+    <string name="token_guide_go_to_field">填写历史补传令牌</string>
+    <string name="token_guide_return_realtime">返回实时同步令牌</string>
+    <string name="token_guide_return_history">返回历史补传令牌</string>
+</resources>

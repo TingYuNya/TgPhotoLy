@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trace_notification_check_log">同步需要检查。打开应用查看原因与处理方式。</string>
+    <string name="trace_title">此文件的同步时间线</string>
+    <string name="trace_no_data">本条记录没有对应的阶段时间。</string>
+    <string name="trace_unavailable">暂时读不到同步时间线。关闭后重新打开可重试。</string>
+    <string name="trace_unknown">未记录</string>
+    <string name="trace_added">相册收录（系统估算，精确到秒）　%1$s</string>
+    <string name="trace_detected">应用发现（首次留存）　%1$s</string>
+    <string name="trace_readable">首次完整读取　%1$s</string>
+    <string name="trace_request">首次开始发送媒体请求体　%1$s</string>
+    <string name="trace_receipt">Telegram 成功回执　%1$s</string>
+</resources>

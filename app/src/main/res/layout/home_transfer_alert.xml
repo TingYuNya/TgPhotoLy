@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/homeTransferAlert"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/ui_space_8"
+    android:background="@drawable/home_warning_background"
+    android:orientation="vertical"
+    android:padding="@dimen/ui_space_12"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/homeTransferAlertTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:drawableStart="@drawable/ic_home_warning"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/home_warning_ink"
+            android:textSize="@dimen/ui_section_title" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/homeTransferAlertDismiss"
+            android:layout_width="@dimen/ui_touch_target"
+            android:layout_height="@dimen/ui_touch_target"
+            android:background="@drawable/glass_press_darken_rounded"
+            android:contentDescription="@string/home_transfer_alert_dismiss"
+            android:src="@drawable/ic_drawer_close"
+            app:tint="@color/home_warning_ink" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/homeTransferAlertDiagnostic"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_4"
+        android:textColor="@color/home_warning_ink"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/homeTransferAlertDetails"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_4"
+        android:text="@string/home_transfer_alert_details" />
+</LinearLayout>

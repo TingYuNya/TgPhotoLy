@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="0"
+        android:startColor="@color/button_secondary_cool"
+        android:centerColor="@color/app_surface"
+        android:endColor="@color/button_secondary_warm" />
+    <stroke android:width="@dimen/ui_stroke" android:color="@color/button_secondary_edge" />
+    <corners android:radius="@dimen/ui_control_radius" />
+</shape>

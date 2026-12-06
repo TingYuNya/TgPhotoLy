@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="@dimen/ui_space_16"
+    android:insetTop="@dimen/ui_space_16"
+    android:insetRight="@dimen/ui_space_16"
+    android:insetBottom="@dimen/ui_space_16">
+    <shape>
+        <solid android:color="@color/glass_dialog_bg" />
+        <stroke android:width="@dimen/ui_stroke" android:color="@color/app_line" />
+        <corners android:radius="@dimen/ui_card_radius" />
+    </shape>
+</inset>

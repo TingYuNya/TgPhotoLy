@@ -1,0 +1,31 @@
+<resources>
+    <string name="drawer_open_menu">打开侧栏</string>
+    <string name="drawer_close_menu">收起侧栏</string>
+    <string name="nav_return_home">返回主页</string>
+    <string name="nav_return_up">返回上一页</string>
+    <string name="drawer_records">实时同步日志</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_advanced_settings">高级功能</string>
+    <string name="nav_permissions">权限</string>
+    <string name="nav_bot_token">机器人令牌</string>
+    <string name="nav_history_logs">历史同步日志</string>
+    <string name="drawer_help">使用说明</string>
+    <string name="drawer_contact">联系我们</string>
+    <string name="contact_expanded">已展开</string>
+    <string name="contact_collapsed">已收起</string>
+    <string name="contact_telegram">Telegram @lanyuan</string>
+    <string name="contact_x">推特（X）@seaskyfor</string>
+    <string name="external_link_unavailable">无法打开链接，请检查是否已安装浏览器或对应应用。</string>
+    <string name="drawer_version">版本 %1$s</string>
+    <string name="help_intro">备份已有照片、视频或录音，先创建机器人并准备接收会话，再选择要同步的内容。只需向自己发送时，可选择与机器人的私聊。</string>
+    <string name="help_target_title">准备接收会话</string>
+    <string name="help_target_body"><b>个人私聊</b>　让收件人在 Telegram 打开这个机器人，点「开始」并发一条消息。目标填收件人自己的 @用户名。历史相册需勾选「按个人用户名查找」，然后尽快核验。给自己备份时，就填你自己的用户名。\n\n<b>频道</b>　在 Telegram 打开频道资料 → 管理员 → 添加管理员，选中这个机器人并允许「发布消息」。目标填频道资料里的公开 @用户名或 t.me/用户名。\n\n<b>群组</b>　把机器人加入群，允许它发送文字与文件。目标填群的公开用户名或 t.me 主页。\n\n只有私密邀请链接的群或频道，请填写由会话管理员提供的完整数字 ID，保留开头的负号。邀请链接、单条消息的链接及机器人的用户名不能作为接收地址。</string>
+    <string name="help_history_title">开始历史相册同步</string>
+    <string name="help_history_body">1. 从侧栏打开「历史相册同步」。先粘贴令牌并点「保存历史机器人令牌」，再展开「转发方向」。\n\n2. 所有年份发往同一处，选「统一目标」。只补传部分年份，选「按年份」并逐一添加年份与目标。年份以本机文件保存时间为准，未填写的年份不会补传。\n\n3. 填写接收地址，点「核验转发方向」。名称和会话类型都正确后，点「保存转发设置」。核验失败请修正当前目标并重新核验。\n\n4. 点「开始历史补传」，按系统提示允许访问所有照片和视频、开启同步通知。开始后可在 Telegram 查收首个文件。</string>
+    <string name="help_recording_title">开始历史录音同步</string>
+    <string name="help_recording_body">1. 从侧栏打开「历史录音同步」。填入令牌并点「保存历史录音令牌」。\n\n2. 填写一个「历史录音接收目标」，点「核验接收目标」。核对会话后点「保存接收目标」。\n\n3. 点「允许读取手机里的录音」并授权。勾选录音来源，点「开始历史录音同步」，按提示开启通知。勾选本次要发送的文件，点「核对所选文件」。确认会话和清单后再次开始。\n\n找不到电话、微信或 QQ 录音时，请先用原应用将其导出到手机的共享存储。发送前留意录音内容和文件名里可能带有个人信息。</string>
+    <string name="help_realtime_title">自动同步之后新增的文件</string>
+    <string name="help_realtime_body">从侧栏打开「设置 → 机器人令牌」，保存实时机器人令牌。再到「实时转发方向」为需要的接收窗口选择来源、核验目标并保存。回到主页，检查本次要同步的来源，再点「实时同步」。</string>
+    <string name="help_retry_title">查看结果与处理失败</string>
+    <string name="help_retry_body">检查侧栏的「实时同步日志」、历史相册页的「历史同步日志」或历史录音页的记录。「待核对发送」表示暂时无法确认 Telegram 是否收到。先到原会话找文件，再按实际结果确认收件或允许重试。</string>
+</resources>

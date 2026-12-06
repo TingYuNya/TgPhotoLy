@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+
+    <!-- 顶部柔和天蓝流光丝带 -->
+    <path android:pathData="M-40,120 C80,20 220,210 400,70 L400,-30 L-40,-30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="360"
+                android:endY="180"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#525BCEFA" android:offset="0.0" />
+                <item android:color="#2E9BE2FF" android:offset="0.55" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 中上部珍珠白柔光波浪（苹果玻璃质感核心高光层） -->
+    <path android:pathData="M-40,290 C90,175 230,350 400,205 L400,365 C250,490 110,330 -40,445 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="350"
+                android:endY="420"
+                android:startX="10"
+                android:startY="220"
+                android:type="linear">
+                <item android:color="#8CFFFFFF" android:offset="0.0" />
+                <item android:color="#B8FFFFFF" android:offset="0.48" />
+                <item android:color="#24FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 右中至左下樱粉丝绸流光 -->
+    <path android:pathData="M-40,565 C105,435 245,585 400,435 L400,625 C255,755 95,625 -40,735 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="20"
+                android:endY="690"
+                android:startX="350"
+                android:startY="450"
+                android:type="linear">
+                <item android:color="#54F5A9B8" android:offset="0.0" />
+                <item android:color="#36FBCAD5" android:offset="0.55" />
+                <item android:color="#00FFF5F8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 底部海盐蓝光晕波浪 -->
+    <path android:pathData="M-40,700 C115,610 245,735 400,620 L400,830 L-40,830 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="40"
+                android:endY="800"
+                android:startX="350"
+                android:startY="640"
+                android:type="linear">
+                <item android:color="#525BCEFA" android:offset="0.0" />
+                <item android:color="#269CE3FF" android:offset="0.6" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

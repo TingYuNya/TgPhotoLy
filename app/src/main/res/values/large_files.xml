@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="large_files_bot">机器人 Bot API（自动备份）</string>
+    <string name="large_files_account">Telegram 账号（在官方客户端手动发送）</string>
+    <string name="large_files_bot_help">相册自动备份沿用已核对的机器人和目标。超过 49.5 MiB 的原件会记入历史日志。要单独发送一份，选择「Telegram 账号」。这里的选择不会更改任何正在运行的任务。</string>
+    <string name="large_files_title">Telegram 大文件</string>
+    <string name="large_files_instructions">标准 Telegram 账号每个文件最高 2 GB，Premium 最高 4 GB。请先在官方 Telegram 登录。选取本机照片或视频后，在 Telegram 核对接收会话并确认发送。原文件可能包含拍摄地点，送达结果以 Telegram 为准。</string>
+    <string name="large_files_pick">选择本机照片或视频</string>
+    <string name="large_files_handoff">继续到官方 Telegram</string>
+    <string name="large_files_no_file">请选择一个要发送的本机文件。</string>
+    <string name="large_files_checking">正在检查文件…</string>
+    <string name="large_files_local_required">请在系统文件选择器中选择手机存储中的照片或视频。</string>
+    <string name="large_files_pick_jpeg">请从文件选择器的「图片」分类重新选择此 JPEG，以文件方式保留原件。</string>
+    <string name="large_files_read_failed">读不到这个文件。请确认它已保存到手机，再重新选择。</string>
+    <string name="large_files_picker_missing">手机未提供系统文件选择器。请到官方 Telegram 的附件菜单手动选择文件。</string>
+    <string name="large_files_selected">%1$s\n%2$s</string>
+    <string name="large_files_choose_telegram">选择官方 Telegram</string>
+    <string name="large_files_telegram_play">Telegram（Google Play 版）</string>
+    <string name="large_files_telegram_direct">Telegram（官网版）</string>
+    <string name="large_files_telegram_unavailable">找不到可用的官方 Telegram。请从 Google Play 或 telegram.org 安装，登录后再试。</string>
+    <string name="large_files_handed_off">已打开 Telegram。请核对接收会话并确认发送，在 Telegram 查看送达结果。</string>
+</resources>

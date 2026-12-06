@@ -1,0 +1,12 @@
+<resources>
+    <color name="drawer_symbol_sky">#92B6C9</color>
+    <color name="drawer_symbol_pearl">#D5D9E1</color>
+    <color name="drawer_symbol_blush">#C7ABBC</color>
+    <color name="drawer_symbol_outline">#8EA2B1</color>
+    <color name="drawer_symbol_spiral">#79596D</color>
+    <color name="drawer_symbol_halo">#536B869F</color>
+    <color name="drawer_surface_cool">#283B4A</color>
+    <color name="drawer_surface_warm">#3E3543</color>
+    <color name="drawer_surface_rim">#536274</color>
+    <color name="drawer_surface_focus">#ADC7D9</color>
+</resources>

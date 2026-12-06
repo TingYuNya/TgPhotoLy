@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 柔光在波纹轮廓外侧逐渐消散。 -->
+    <path android:pathData="M0,0H48V48H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="24" android:centerY="25"
+                android:gradientRadius="24">
+                <item android:offset="0" android:color="@color/drawer_symbol_sky" />
+                <item android:offset="0.74" android:color="@color/drawer_symbol_halo" />
+                <item android:offset="1" android:color="@android:color/transparent" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:translateY="0.8">
+        <path
+            android:fillColor="@color/drawer_symbol_halo"
+            android:strokeColor="@color/drawer_symbol_halo"
+            android:strokeWidth="2"
+            android:pathData="M24.00,6.50 C27.46,1.65 35.72,4.66 35.25,10.59 C41.02,9.10 45.41,16.71 41.23,20.96 C46.61,23.53 45.08,32.18 39.16,32.75 C41.62,38.17 34.89,43.82 29.99,40.44 C28.39,46.18 19.61,46.18 18.01,40.44 C13.11,43.82 6.38,38.17 8.84,32.75 C2.92,32.18 1.39,23.53 6.77,20.96 C2.59,16.71 6.98,9.10 12.75,10.59 C12.28,4.66 20.54,1.65 24.00,6.50 Z" />
+    </group>
+    <!-- 保留原来的波纹轮廓，色彩从冰蓝经过珍珠白过渡到雾粉。 -->
+    <path
+        android:strokeColor="@color/drawer_symbol_outline"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.45"
+        android:pathData="M24.00,6.50 C27.46,1.65 35.72,4.66 35.25,10.59 C41.02,9.10 45.41,16.71 41.23,20.96 C46.61,23.53 45.08,32.18 39.16,32.75 C41.62,38.17 34.89,43.82 29.99,40.44 C28.39,46.18 19.61,46.18 18.01,40.44 C13.11,43.82 6.38,38.17 8.84,32.75 C2.92,32.18 1.39,23.53 6.77,20.96 C2.59,16.71 6.98,9.10 12.75,10.59 C12.28,4.66 20.54,1.65 24.00,6.50 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="9" android:startY="13" android:endX="39" android:endY="35"
+                android:startColor="@color/drawer_symbol_sky" android:centerColor="@color/drawer_symbol_pearl"
+                android:endColor="@color/drawer_symbol_blush" />
+        </aapt:attr>
+    </path>
+    <!-- 内层洁白饱满鱼板本体 -->
+    <path
+        android:fillColor="@color/drawer_symbol_pearl" android:fillAlpha="0.62"
+        android:pathData="M24.00,9.20 C26.95,4.95 33.99,7.51 33.51,12.66 C38.51,11.30 42.25,17.79 38.58,21.43 C43.28,23.60 41.98,30.97 36.82,31.40 C39.03,36.08 33.29,40.90 29.06,37.91 C27.74,42.91 20.26,42.91 18.94,37.91 C14.71,40.90 8.97,36.08 11.18,31.40 C6.02,30.97 4.72,23.60 9.42,21.43 C5.75,17.79 9.49,11.30 14.49,12.66 C14.01,7.51 21.05,4.95 24.00,9.20 Z" />
+    <!-- 雾玫色的卷纹在珍珠底上保留清晰边缘。 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/drawer_symbol_spiral"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.85"
+        android:pathData="M24.38,23.68 Q24.76,23.67 24.94,23.76 Q25.13,23.86 25.27,24.05 Q25.41,24.23 25.48,24.49 Q25.55,24.75 25.52,25.06 Q25.49,25.36 25.34,25.67 Q25.19,25.97 24.92,26.24 Q24.65,26.51 24.28,26.69 Q23.91,26.87 23.46,26.93 Q23.01,26.99 22.52,26.90 Q22.04,26.81 21.57,26.56 Q21.10,26.31 20.70,25.91 Q20.31,25.50 20.03,24.96 Q19.76,24.42 19.65,23.78 Q19.55,23.14 19.64,22.46 Q19.73,21.79 20.03,21.13 Q20.34,20.48 20.85,19.91 Q21.36,19.35 22.04,18.93 Q22.72,18.52 23.54,18.32 Q24.35,18.12 25.22,18.16 Q26.10,18.20 26.96,18.51 Q27.82,18.82 28.58,19.39 Q29.34,19.96 29.93,20.75 Q30.52,21.55 30.87,22.51 Q31.22,23.48 31.27,24.55 Q31.33,25.61 31.06,26.68 Q30.80,27.75 30.22,28.74 Q29.64,29.72 28.77,30.52 Q27.91,31.32 26.82,31.85 Q25.72,32.39 24.48,32.59 Q23.25,32.79 21.97,32.63 Q20.68,32.46 19.47,31.92 Q18.26,31.38 17.22,30.49 Q16.18,29.60 15.43,28.42 Q14.67,27.23 14.27,25.85 Q13.87,24.46 13.89,22.98 L13.90,21.50" />
+</vector>

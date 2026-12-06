@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/drawer_symbol_halo">
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <shape>
+                    <solid android:color="@color/app_pressed_primary_container" />
+                    <stroke android:width="@dimen/ui_stroke" android:color="@color/drawer_surface_focus" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_focused="true">
+                <shape>
+                    <solid android:color="@color/app_primary_container" />
+                    <stroke android:width="2dp" android:color="@color/drawer_surface_focus" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <gradient android:angle="315" android:startColor="@color/drawer_surface_cool"
+                        android:centerColor="@color/app_surface" android:endColor="@color/drawer_surface_warm" />
+                    <stroke android:width="@dimen/ui_stroke" android:color="@color/drawer_surface_rim" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+</ripple>

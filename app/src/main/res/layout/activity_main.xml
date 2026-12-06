@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainDrawer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/mainContentRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:focusableInTouchMode="true"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/mainHeaderContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/ui_space_16"
+                android:paddingTop="@dimen/ui_space_8"
+                android:paddingEnd="@dimen/ui_space_16"
+                android:paddingBottom="@dimen/ui_space_8"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/subpageHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvMainAppName"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/title_rounded_latin"
+                        android:letterSpacing="0.03"
+                        android:text="@string/app_name"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_control_text"
+                        android:ellipsize="end"
+                        android:maxLines="1" />
+
+                    <Button
+                        android:id="@+id/btnNavigateUp"
+                        style="@style/Widget.TgPhotoLy.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/nav_return_up" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHomeHeading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:fontFamily="@font/title_rounded_zh"
+                    android:text="@string/home_brand_title"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_page_title"
+                    android:ellipsize="end"
+                    android:maxLines="1" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/mainPageContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="true">
+
+                <include android:id="@+id/homeScreen" layout="@layout/screen_home" />
+
+                <include android:id="@+id/overviewScreen" layout="@layout/screen_overview" android:visibility="gone" />
+
+                <include android:id="@+id/recordsScreen" layout="@layout/screen_records" android:visibility="gone" />
+
+                <include android:id="@+id/settingsScreen" layout="@layout/screen_settings" android:visibility="gone" />
+
+                <include android:id="@+id/botTokenScreen" layout="@layout/screen_bot_token" android:visibility="gone" />
+
+                <include android:id="@+id/advancedSettingsScreen" layout="@layout/screen_advanced_settings" android:visibility="gone" />
+
+                <include android:id="@+id/permissionsScreen" layout="@layout/screen_permissions" android:visibility="gone" />
+
+                <include android:id="@+id/helpScreen" layout="@layout/screen_help" android:visibility="gone" />
+                <include android:id="@+id/guidesLandingScreen" layout="@layout/screen_guides_landing" android:visibility="gone" />
+                <include android:id="@+id/developerGuideScreen" layout="@layout/screen_developer_guide" android:visibility="gone" />
+                <include android:id="@+id/disclaimerScreen" layout="@layout/screen_disclaimer" android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <include layout="@layout/floating_navigation" />
+    </FrameLayout>
+
+    <include
+        android:id="@+id/drawerNavigation"
+        layout="@layout/drawer_navigation"
+        android:layout_width="304dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start" />
+
+</androidx.drawerlayout.widget.DrawerLayout>

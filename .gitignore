@@ -1,0 +1,17 @@
+.gradle/
+.idea/
+.kotlin/
+__pycache__/
+**/build/
+local.properties
+.env
+.env.*
+!.env.example
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+*.iml
+.DS_Store

@@ -1,0 +1,29 @@
+<resources>
+    <item type="id" name="etSecondRealtimeTarget" />
+    <item type="id" name="btnSecondRealtimeTarget" />
+    <item type="id" name="tvSecondRealtimeTargetStatus" />
+    <string name="live_routes_title">实时转发方向</string>
+    <string name="live_route_first">实时窗口 1</string>
+    <string name="live_route_second">实时窗口 2</string>
+    <string name="live_route_first_target">窗口 1 接收目标</string>
+    <string name="live_route_second_target">窗口 2 接收目标</string>
+    <string name="live_route_first_verify">核验窗口 1 接收目标</string>
+    <string name="live_route_second_verify">核验窗口 2 接收目标</string>
+    <string name="live_route_second_empty">窗口 2 可留空</string>
+    <string name="live_route_sources_open">选择来源（照片视频 %1$d，录音 %2$d）</string>
+    <string name="live_route_sources_close">收起来源（照片视频 %1$d，录音 %2$d）</string>
+    <string name="live_route_photo_sources">照片和视频</string>
+    <string name="live_route_photo_hint">录屏归入截屏。微信和 QQ 保存到相册的内容归入下载。</string>
+    <string name="live_route_recording_sources">录音</string>
+    <string name="live_route_audio_requires_target">本窗口的录音需要单独核验接收目标。只沿用历史方向时可同步照片和视频。</string>
+    <string name="live_route_clear">清除目标</string>
+    <string name="live_route_clear_title">清除%1$s的接收目标</string>
+    <string name="live_route_clear_message">这个窗口将暂停接收，已勾选的来源会保留。另一个窗口可以继续使用。</string>
+    <string name="live_route_review_title">确认%1$s的接收目标</string>
+    <string name="live_route_review_match">两个窗口指向同一个数字会话。同一份媒体只发送一次。</string>
+    <string name="live_route_edit_while_running">请先在主页暂停实时同步，再修改这里的设置。</string>
+    <string name="live_route_edit_pending">%1$s有未保存的接收目标。请先核验并保存，或撤销这次编辑。</string>
+    <string name="live_route_discard_draft">撤销编辑</string>
+    <string name="home_first_route_sources">窗口 1 来源</string>
+    <string name="home_all_route_settings">两个窗口的转发设置</string>
+</resources>

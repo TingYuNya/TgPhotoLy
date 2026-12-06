@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="@dimen/ui_space_8">
+
+    <LinearLayout
+        android:id="@+id/recordRowCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/record_tool_background"
+        android:duplicateParentState="true"
+        android:minHeight="72dp"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <TextView
+            android:id="@+id/recordRowMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_caption_text"
+            android:ellipsize="end"
+            android:maxLines="2" />
+
+        <TextView
+            android:id="@+id/failureFileName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_4"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_control_text"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/failureDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_4"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <TextView
+            android:id="@+id/recordRowAction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:importantForAccessibility="no"
+            android:text="@string/record_view_details"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

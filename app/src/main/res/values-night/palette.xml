@@ -1,0 +1,56 @@
+<resources>
+    <color name="app_background">#0F172A</color>
+    <color name="app_surface">#1E293B</color>
+    <color name="app_ink">#F8FAFC</color>
+    <color name="app_muted">#94A3B8</color>
+    <color name="app_disabled_text">#94A3B8</color>
+    <color name="app_line">#334155</color>
+    <color name="surface_edge_cool">#5BCEFA</color>
+    <color name="surface_edge_light">#99ADBD</color>
+    <color name="surface_edge_warm">#F5A9B8</color>
+    <color name="app_control_line">#475569</color>
+    <color name="app_accent">@color/app_flag_blue</color>
+    <color name="app_pink_accent">@color/app_flag_pink</color>
+    <color name="app_on_accent">#0F172A</color>
+    <color name="app_primary_container">#173548</color>
+    <color name="app_secondary_container">#3B293D</color>
+    <color name="app_pressed_primary_container">#23485C</color>
+    <color name="app_pressed_secondary_container">#54364D</color>
+    <color name="app_pressed_surface">#334155</color>
+    <color name="app_disabled_surface">#263348</color>
+    <color name="app_drawer_scrim">#78050912</color>
+    <color name="app_success">#79E0BC</color>
+    <color name="app_danger">#FFA8B5</color>
+    <color name="app_warning">#FFD196</color>
+    <color name="app_ripple_primary">#300F172A</color>
+    <color name="app_ripple_secondary">#305BCEFA</color>
+    <bool name="app_light_bars">false</bool>
+
+    <!-- Frosted Glass Surface Tokens (Dark - Apple Midnight Blue/Pink/Pearl) -->
+    <color name="glass_card_top">#BD16293D</color>
+    <color name="glass_card_bottom">#9C0C1B2B</color>
+    <color name="glass_sheen_top">#28CBEFFF</color>
+    <color name="glass_sheen_soft">#1ACBEFFF</color>
+    <color name="glass_stroke_top">#66C8EBFF</color>
+    <color name="glass_stroke_mid">#24FFFFFF</color>
+    <color name="glass_stroke_bottom">#47F5A9B8</color>
+
+    <color name="glass_pill_top">#C714283B</color>
+    <color name="glass_pill_bottom">#AB0B1A29</color>
+    <color name="glass_panel_top">#C2152A3D</color>
+    <color name="glass_panel_bottom">#A30C1C2C</color>
+    <color name="glass_drawer_top">#D1102334</color>
+    <color name="glass_drawer_bottom">#BD0A1725</color>
+    <color name="glass_drawer_stroke">#6EC4EAFF</color>
+
+    <color name="glass_hero_top">#CF133B59</color>
+    <color name="glass_hero_bottom">#B50C2942</color>
+    <color name="glass_hero_sheen">#2EC7ECFF</color>
+    <color name="glass_hero_stroke_top">#75D4F1FF</color>
+    <color name="glass_hero_stroke_mid">#28FFFFFF</color>
+    <color name="glass_hero_stroke_bottom">#52F5A9B8</color>
+
+    <color name="glass_shadow_color">#66040B12</color>
+    <color name="title_shadow_color">#A6040D15</color>
+    <color name="switch_track_on">#794B64</color>
+</resources>

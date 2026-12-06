@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_media_location_explanation">可选。授权后可以在本机识别拍摄城市，也可以在设置中选择完整原件。接收者可能从附件读到精确坐标，即使消息文字没有城市。</string>
+    <string name="settings_manage_media_location">管理照片地点信息权限</string>
+    <string name="settings_media_location_granted">照片地点信息已授权 · 管理</string>
+    <string name="settings_media_location_denied">未授予照片地点权限。使用系统提供的副本仍可同步；要求完整原件时须先授权。</string>
+    <string name="settings_media_location_photos_first">请先允许访问所有照片和视频。</string>
+    <string name="attachment_require_original">要求完整原件（可能包含精确地点）</string>
+    <string name="attachment_privacy_help">默认发送系统提供的照片或视频副本。开启后向系统要求原件，需要照片地点权限。两种方式都保留所读附件的元数据，可能含精确坐标。关闭城市说明只改变消息文字。需要隐藏地点时，请先导出已移除地点的副本再备份。</string>
+    <string name="attachment_privacy_legacy">此系统会提供可读取的照片或视频，附件可能包含精确坐标。关闭城市说明只改变消息文字。需要隐藏地点时，请先导出已移除地点的副本再备份。</string>
+    <string name="attachment_access_changed">请核对设置中的附件方式与照片地点权限。要求完整原件时须先授权，也可以关闭此项，使用系统提供的副本后重新开始同步。</string>
+</resources>

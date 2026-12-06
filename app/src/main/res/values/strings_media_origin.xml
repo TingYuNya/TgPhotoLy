@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_camera">拍摄</string>
+    <string name="origin_screenshot">截屏</string>
+    <string name="origin_download">下载</string>
+    <string name="origin_other">其他</string>
+    <string name="sources_need_one">至少保留一个来源。如需停止同步，请在主页暂停。</string>
+    <string name="sources_save_failed">来源设置未保存，请检查可用空间后重试。</string>
+    <string name="realtime_sources_saved">来源已更新，新增文件将按新勾选发送。</string>
+
+    <string name="recording_sources_title">同步哪些来源的录音</string>
+    <string name="recording_sources_help">通话录音只包括手机自带拨号器保存的录音。微信、QQ 只包括你在聊天里「保存到手机」的音频，聊天语音消息系统不允许其他应用读取。铃声、闹钟、通知音和音乐目录里的歌曲不会发送。</string>
+    <string name="recording_origin_call">电话</string>
+    <string name="recording_origin_chat">微信 / QQ</string>
+    <string name="recording_origin_recorder">录音机</string>
+    <string name="recording_origin_download">下载</string>
+    <string name="recording_origin_other">其他</string>
+    <string name="recording_access">允许读取手机里的录音</string>
+    <string name="recording_access_granted">已允许读取手机里的录音，按下方勾选的来源同步。</string>
+    <string name="recording_access_missing">尚未允许读取录音。请点上方按钮，在系统弹窗中选择允许。</string>
+    <string name="recording_access_settings">读取录音的权限已被拒绝，请在系统设置的「权限」中允许「音乐和音频」。</string>
+</resources>

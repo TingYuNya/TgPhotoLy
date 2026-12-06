@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/ui_space_16"
+    app:glassVariant="card">
+
+    <TextView
+        android:id="@+id/tvForwardingTokenNotice"
+        style="@style/Widget.TgPhotoLy.ForwardingFeedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <RadioGroup
+        android:id="@+id/rgForwardingMode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:saveEnabled="false">
+
+        <RadioButton
+            android:id="@+id/rbForwardingByYear"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/ui_touch_target"
+            android:saveEnabled="false"
+            android:text="@string/forwarding_mode_year"
+            android:textColor="@color/app_ink"
+            android:background="@drawable/glass_press_darken_rounded" />
+
+        <RadioButton
+            android:id="@+id/rbForwardingUnified"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/ui_touch_target"
+            android:saveEnabled="false"
+            android:text="@string/forwarding_mode_unified"
+            android:textColor="@color/app_ink"
+            android:background="@drawable/glass_press_darken_rounded" />
+    </RadioGroup>
+
+    <LinearLayout
+        android:id="@+id/forwardingYearPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/forwarding_year_help"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <LinearLayout
+            android:id="@+id/forwardingYearColumns"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="80dp"
+                android:layout_height="wrap_content"
+                android:text="@string/forwarding_year_header"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text"
+                android:textStyle="bold" />
+
+            <Space
+                android:layout_width="24dp"
+                android:layout_height="1dp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/forwarding_settings_title"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/forwardingYearRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/forwardingEmptyYears"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:drawableTop="@drawable/ic_overview"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:drawableTint="@color/app_accent"
+            android:gravity="center"
+            android:paddingVertical="@dimen/ui_space_16"
+            android:text="@string/forwarding_year_empty"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_body_text"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnForwardingAddYear"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/forwarding_add_year" />
+
+            <Button
+                android:id="@+id/btnForwardingAddDefault"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/ui_space_8"
+                android:layout_weight="1"
+                android:text="@string/forwarding_add_default" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/forwardingUnifiedPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/forwarding_unified_help"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <EditText
+            android:id="@+id/etForwardingUnifiedTarget"
+            style="@style/Widget.TgPhotoLy.ForwardingTarget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12" />
+
+        <TextView
+            android:id="@+id/tvForwardingUnifiedFeedback"
+            style="@style/Widget.TgPhotoLy.ForwardingFeedback"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <CheckBox
+            android:id="@+id/cbForwardingUnifiedLookup"
+            style="@style/Widget.TgPhotoLy.ForwardingLookup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_12"
+        android:text="@string/forwarding_target_help"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text" />
+
+    <Button
+        android:id="@+id/btnForwardingVerify"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_12"
+        android:text="@string/forwarding_verify" />
+
+    <ProgressBar
+        android:id="@+id/forwardingProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:indeterminate="true"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvForwardingStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnForwardingCancel"
+        style="@style/Widget.TgPhotoLy.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:text="@string/realtime_cancel_check"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvForwardingPreview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:background="@drawable/settings_input_background"
+        android:padding="@dimen/ui_space_12"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnForwardingSave"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:text="@string/forwarding_save"
+        android:visibility="gone" />
+</com.local.tgphotosync.FrostedGlassLayout>

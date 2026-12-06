@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 苹果风蓝粉白柔光基底：瓷白与浅空蓝、樱粉自然过渡 -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:centerColor="#FDF8FB"
+                android:endColor="#EDF5FF"
+                android:startColor="#E8F6FF"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- 左上通透天蓝弥散光晕 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#5E95E3FF"
+                android:centerX="0.08"
+                android:centerY="0.08"
+                android:endColor="#005BCEFA"
+                android:gradientRadius="68%p"
+                android:startColor="#C45BCEFA"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 右上樱花柔粉弥散光晕 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#5EFACBD6"
+                android:centerX="0.92"
+                android:centerY="0.20"
+                android:endColor="#00F5A9B8"
+                android:gradientRadius="66%p"
+                android:startColor="#C4F5A9B8"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 中部珍珠白空气感柔雾（保持前景磨砂卡片与文字清爽无压迫感） -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#99FFFFFF"
+                android:centerX="0.42"
+                android:centerY="0.46"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="62%p"
+                android:startColor="#EDFFFFFF"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 左下柔和粉霞光晕 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#52F9C8D3"
+                android:centerX="0.10"
+                android:centerY="0.79"
+                android:endColor="#00F5A9B8"
+                android:gradientRadius="68%p"
+                android:startColor="#BFF5A9B8"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 右下晴空天蓝光晕 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#5494E1FF"
+                android:centerX="0.90"
+                android:centerY="0.88"
+                android:endColor="#005BCEFA"
+                android:gradientRadius="70%p"
+                android:startColor="#C25BCEFA"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 丝绸波浪玻璃流光层 -->
+    <item android:drawable="@drawable/apple_silk_ribbons" />
+</layer-list>

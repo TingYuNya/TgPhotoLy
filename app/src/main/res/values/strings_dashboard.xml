@@ -1,0 +1,23 @@
+<resources>
+    <string name="home_brand_title" translatable="false">TGPHOTOLY</string>
+    <string name="nav_overview">历史相册同步</string>
+    <string name="dashboard_title">历史相册同步</string>
+    <string name="dashboard_uploaded">已同步</string>
+    <string name="dashboard_total">/ %1$s</string>
+    <string name="dashboard_progress_a11y">已同步 %1$s，共 %2$s 个文件</string>
+    <string name="dashboard_pending">待处理</string>
+    <string name="dashboard_failed_link">失败记录 ›</string>
+    <string name="dashboard_failures_a11y">查看失败记录，%1$s 个失败</string>
+    <string name="dashboard_skipped">已跳过</string>
+    <string name="dashboard_album">本机相册</string>
+    <string name="dashboard_photos">照片</string>
+    <string name="dashboard_videos">视频</string>
+    <string name="dashboard_unknown">—</string>
+    <string name="dashboard_pause">暂停同步</string>
+    <string name="dashboard_configure">配置同步</string>
+    <string name="dashboard_need_config">先在本页保存历史机器人令牌，再展开「转发方向」核验并保存目标。</string>
+    <string name="dashboard_settings_locked">同步进行中，暂停后可修改频道设置。</string>
+    <string name="dashboard_save_before_start">请保存你的修改后再开始同步。</string>
+    <string name="dashboard_rule_filtered">按当前规则暂缓 %1$s 个文件</string>
+    <string name="dashboard_rules_invalid">无法读取本机同步规则。请在应用内重新开始相册同步，并确认恢复规则。</string>
+</resources>

@@ -1,0 +1,14 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="@dimen/ui_space_16">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/app_ink" android:accessibilityHeading="true"
+            android:textSize="@dimen/ui_page_title" android:text="@string/disclaimer_page_title" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="@dimen/ui_space_12" android:lineSpacingExtra="4dp"
+            android:textIsSelectable="true" android:textSize="@dimen/ui_body_text"
+            android:textColor="@color/app_ink" android:paddingBottom="80dp"
+            android:text="@string/disclaimer_document" />
+    </LinearLayout>
+</ScrollView>

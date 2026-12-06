@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="ui_space_4">4dp</dimen>
+    <dimen name="ui_space_8">8dp</dimen>
+    <dimen name="ui_space_12">12dp</dimen>
+    <dimen name="ui_space_16">16dp</dimen>
+    <dimen name="ui_space_24">24dp</dimen>
+    <dimen name="ui_touch_target">48dp</dimen>
+    <dimen name="ui_card_radius">16dp</dimen>
+    <dimen name="ui_control_radius">12dp</dimen>
+    <dimen name="ui_tag_radius">8dp</dimen>
+    <dimen name="ui_stroke">1dp</dimen>
+    <dimen name="ui_page_title">28sp</dimen>
+    <dimen name="ui_section_title">18sp</dimen>
+    <dimen name="ui_control_text">16sp</dimen>
+    <dimen name="ui_body_text">14sp</dimen>
+    <dimen name="ui_caption_text">12sp</dimen>
+</resources>

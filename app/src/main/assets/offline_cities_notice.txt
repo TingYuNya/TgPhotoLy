@@ -1,0 +1,28 @@
+离线城市索引来源
+
+Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.
+
+数据为 Natural Earth 1:10m Populated Places v5.1.2。Natural Earth 公开发布的地图数据适用公有领域条款。译名优先采用数据中的 NAME_ZH。Natural Earth 说明多语名称来源包括采用 CC0 的 Wikidata。
+
+数据说明
+https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/
+
+条款
+https://www.naturalearthdata.com/about/terms-of-use/
+
+可复现输入
+https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip
+ZIP SHA-256 cd149186f03d2603e0410da399b980a4357d0ac32d3a2305a49ed3dffcc41d7b
+
+行政区名称采用 yescallop/areacodes 的 2025 年行政区划代码数据（CC0 1.0）。
+https://github.com/yescallop/areacodes/blob/e2c2b2e1fb4ce1fb76e879aa0b80e229adaf950c/README.md
+https://raw.githubusercontent.com/yescallop/areacodes/e2c2b2e1fb4ce1fb76e879aa0b80e229adaf950c/data/2025.txt
+TXT SHA-256 73520f533c8e3f1aadb3bb55166656a491fb1e7703b2e2172e5694ec8845bab0
+
+从 ZIP 中的 UTF-8 DBF 提取 FEATURECLA、POP_MAX、LATITUDE、LONGITUDE、NAME_ZH、NAME_EN 和 NAME。保留自然地球所列 Admin-0、Admin-1 首府（含替代或区域标签），以及 POP_MAX 至少 50,000 的 Populated place。排除历史遗址、科学和气象站。取首个有效名称，优先顺序为 NAME_ZH、NAME_EN、NAME，移除 Unicode 控制类字符并作 NFC 规范化。按人口从 500 万、100 万、25 万、10 万、5 万起设定 28、20、12、8、5 公里中心点半径。其余首府为 3 公里。坐标保留 5 位小数。相同纬度、经度和名称时保留较大半径，按纬度、经度、名称升序排序，以 UTF-8 制表符分隔并用 LF 换行。
+
+对 Natural Earth 的 ISO_A2 为 CN 的地点，将中文名与行政区划代码匹配，同名时优先采用 ADM1NAME 对应地区。能确认省、市时在第五列写入「省,市」，直辖市只写市名。无法确认市名但确认省级行政区时只写省级名称。无唯一匹配时沿用原名称。
+
+offline_cities.tsv SHA-256 b8c153b4d7b7f09c624496be6db43a20534b7b8980626d0f31cf628b7f6f270c
+
+本索引收录 4,966 个中心点。显示的名称采用最近已收录地点和距离阈值推断。超出可信范围，或与另一地点距离相近时省略名称。中心点查找仅供照片说明，不提供行政区界线、街道地址或测绘结果。

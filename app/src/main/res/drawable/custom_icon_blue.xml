@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="64dp" android:height="64dp" />
+            <solid android:color="@color/launcher_background" />
+        </shape>
+    </item>
+    <item>
+        <inset android:drawable="@drawable/ic_brand" android:inset="12%" />
+    </item>
+</layer-list>

@@ -1,0 +1,11 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="@dimen/ui_control_radius" />
+    <gradient
+        android:type="radial"
+        android:centerX="0.23"
+        android:centerY="0.05"
+        android:gradientRadius="145%p"
+        android:startColor="@color/button_glass_light"
+        android:endColor="@color/button_glass_clear" />
+    <stroke android:width="@dimen/ui_stroke" android:color="@color/button_glass_rim" />
+</shape>

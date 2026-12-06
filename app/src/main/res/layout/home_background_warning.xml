@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeBackgroundWarning"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:id="@+id/homeWarningExpanded"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_space_12"
+        android:background="@drawable/home_warning_background"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <LinearLayout
+            android:id="@+id/homeWarningHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/glass_press_darken_rounded"
+            android:clickable="true"
+            android:contentDescription="@string/home_warning_collapse"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/ui_touch_target"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/ui_space_4">
+
+            <ImageView
+                android:layout_width="25dp"
+                android:layout_height="25dp"
+                android:layout_marginEnd="@dimen/ui_space_8"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_home_warning" />
+
+            <TextView
+                android:id="@+id/tvHomeWarningTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="assertive"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/home_warning_title"
+                android:textColor="@color/home_warning_ink"
+                android:textSize="@dimen/ui_section_title" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="@dimen/ui_space_8"
+                android:importantForAccessibility="no"
+                android:rotation="180"
+                android:src="@drawable/ic_home_warning_chevron" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHomeWarningReasons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:lineSpacingExtra="@dimen/ui_space_4"
+            android:textColor="@color/home_warning_ink"
+            android:textSize="@dimen/ui_body_text" />
+
+        <Button
+            android:id="@+id/btnHomeWarningSettings"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/home_warning_settings" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnHomeWarningExpand"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start"
+        android:layout_marginBottom="@dimen/ui_space_4"
+        android:background="@drawable/home_warning_compact_background"
+        android:backgroundTint="@null"
+        android:contentDescription="@string/home_warning_expand"
+        android:drawableEnd="@drawable/ic_home_warning_chevron"
+        android:drawablePadding="@dimen/ui_space_8"
+        android:drawableStart="@drawable/ic_home_warning"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:minHeight="@dimen/ui_touch_target"
+        android:minWidth="0dp"
+        android:paddingHorizontal="@dimen/ui_space_8"
+        android:paddingVertical="@dimen/ui_space_8"
+        android:stateListAnimator="@animator/glass_button_press"
+        android:text="@string/home_warning_compact"
+        android:textColor="@color/home_warning_ink"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+</LinearLayout>

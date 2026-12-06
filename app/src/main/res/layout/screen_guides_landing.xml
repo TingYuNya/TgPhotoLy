@@ -1,0 +1,13 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/ui_space_16"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:accessibilityHeading="true" android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_page_title" android:text="@string/drawer_help" />
+        <Button android:id="@+id/btnUserGuide" style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:layout_marginTop="@dimen/ui_space_16" android:text="@string/guide_user_name" />
+        <Button android:id="@+id/btnDeveloperGuide" style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:layout_marginTop="@dimen/ui_space_12" android:text="@string/guide_dev_name" />
+    </LinearLayout>
+</ScrollView>

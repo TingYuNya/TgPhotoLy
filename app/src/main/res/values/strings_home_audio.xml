@@ -1,0 +1,8 @@
+<resources>
+    <string name="home_audio_history_busy">历史录音正在发送。请先在「历史录音同步」暂停，再从主页开启实时同步。</string>
+    <string name="home_audio_target_needed">请在「设置」保存实时机器人令牌，并在「实时转发方向」确认一个接收目标。主页勾选的新增录音会发往这个目标。</string>
+    <string name="home_audio_open_setup">打开历史录音同步</string>
+    <string name="home_audio_access_needed">发送所选录音需要读取设备上的音频。请在应用权限里允许读取音乐和音频。</string>
+    <string name="home_audio_notice_needed">请允许应用通知并开启「相册同步」通知频道，以便查看或暂停录音同步。</string>
+    <string name="home_no_sources">请至少勾选一种图片或录音来源，再开启实时同步。</string>
+</resources>

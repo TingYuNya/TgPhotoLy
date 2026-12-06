@@ -1,0 +1,9 @@
+<resources>
+    <color name="button_halo_cool">#A83FCBFF</color>
+    <color name="button_halo_warm">#ACFF80BA</color>
+    <color name="button_glass_light">#85EBFAFF</color>
+    <color name="button_glass_rim">#8CE8FAFF</color>
+    <color name="button_secondary_cool">#233B51</color>
+    <color name="button_secondary_warm">#392E45</color>
+    <color name="button_secondary_edge">#58798D</color>
+</resources>

@@ -1,0 +1,37 @@
+<resources>
+    <string name="overview_background_checking">正在检查后台权限…</string>
+    <string name="overview_background_ready">后台同步条件已就绪</string>
+    <string name="overview_background_advice">后台允许运行，建议调整</string>
+    <string name="overview_background_unknown">部分后台状态需要手动确认</string>
+    <string name="overview_background_settings">检查后台权限</string>
+    <string name="overview_background_battery">电池优化可能延迟同步</string>
+    <string name="overview_background_power_saving">系统省电模式已开启</string>
+    <string name="overview_background_boot">开机续传未开启</string>
+    <string name="overview_background_oem">请核对系统后台自启动</string>
+    <string name="overview_background_resume_restricted">Android 已限制后台运行，开机续传暂不可用。</string>
+    <string name="home_warning_title">后台实时同步需要设置</string>
+    <string name="home_warning_notifications_title">后台提醒和开机续传需要设置</string>
+    <string name="home_warning_restricted">系统已限制这款应用的后台运行。请在应用的电池设置中选择「无限制」或允许后台活动。</string>
+    <string name="home_warning_media">相册权限不完整，应用无法持续检测新增。请允许读取「所有照片和视频」。</string>
+    <string name="home_warning_notifications">同步通知未开启，开机续传无法启用。请允许应用通知，并开启「相册同步」通知频道。</string>
+    <string name="home_warning_reminders">「后台同步提醒」通知频道已关闭。请开启该频道以接收权限缺失提醒。</string>
+    <string name="home_warning_oem">请在小米、红米或 POCO 的系统设置中确认「后台自启动」已开启。</string>
+    <string name="home_warning_settings">查看权限和设置步骤</string>
+    <string name="home_warning_collapse">收起后台权限警告</string>
+    <string name="home_warning_compact">当前设备无后台运行权限</string>
+    <string name="home_warning_expand">当前设备无后台运行权限。展开查看后台权限警告</string>
+    <string name="overview_realtime_start">实时同步</string>
+    <string name="overview_realtime_pause">暂停同步</string>
+    <string name="overview_realtime_elapsed">已开启 %1$02d:%2$02d:%3$02d</string>
+    <string name="home_session_storage_error">暂时无法读取本次同步记录。请检查手机剩余空间后重试。</string>
+    <string name="home_session_counts">本次已同步 %1$s 张照片、%2$s 个视频、%3$s 条录音</string>
+    <string name="history_realtime_in_progress">实时云同步正在运行</string>
+    <string name="history_pass_finished">本轮历史相册同步结束</string>
+    <string name="history_pass_summary">已同步 %1$d 项 · 已跳过 %2$d 项 · 失败 %3$d 项</string>
+    <string name="history_unverified_count">有 %1$d 项无法确认入库顺序或旧发送记录，已暂缓这些文件。</string>
+    <string name="sync_boundary_error">无法读取本机相册基准，请重新开始同步。</string>
+    <string name="overview_start_history">开始历史补传</string>
+    <string name="overview_history_idle">未运行</string>
+    <string name="overview_history_waiting">等待启动</string>
+    <string name="overview_history_wait_for_realtime">现在可以开始历史备份。备份期间新增的照片和视频会排队，历史队列结束后继续发送。</string>
+</resources>

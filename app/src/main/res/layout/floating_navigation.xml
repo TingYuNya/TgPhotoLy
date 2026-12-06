@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageButton xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/btnOpenDrawer"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:layout_gravity="bottom|end"
+    android:layout_marginEnd="@dimen/ui_space_16"
+    android:layout_marginBottom="@dimen/ui_space_16"
+    android:background="@drawable/drawer_menu_background"
+    android:backgroundTint="@null"
+    android:contentDescription="@string/drawer_open_menu"
+    android:elevation="@dimen/ui_stroke"
+    android:focusable="true"
+    android:padding="@dimen/ui_space_8"
+    android:scaleType="fitCenter"
+    android:src="@drawable/ic_drawer_menu"
+    android:stateListAnimator="@animator/glass_button_press" />

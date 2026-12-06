@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/ui_space_16"
+        android:paddingTop="@dimen/ui_space_12"
+        android:paddingEnd="@dimen/ui_space_16"
+        android:paddingBottom="@dimen/ui_space_12">
+
+        <TextView
+            android:id="@+id/recordDetailStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/recordDetailReason"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text" />
+
+        <ImageView
+            android:id="@+id/recordDetailThumbnail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_16"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/record_media_photo_preview"
+            android:maxHeight="220dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/recordDetailMediaStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_16"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/record_media_loading"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <TextView
+            android:id="@+id/recordDetailMediaInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

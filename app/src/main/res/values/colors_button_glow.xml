@@ -1,0 +1,18 @@
+<resources>
+    <color name="button_glow_blue">#48D3FF</color>
+    <color name="button_glow_aqua">#7FE3FF</color>
+    <color name="button_glow_lilac">#D5AFEF</color>
+    <color name="button_glow_rose">#FFA7C7</color>
+    <color name="button_glow_blush">#FFC0DE</color>
+    <color name="button_glow_orchid">#E5B2FF</color>
+    <color name="button_halo_cool">#7660D8FF</color>
+    <color name="button_halo_warm">#84FF9DCB</color>
+    <color name="button_glass_light">#AAFFFFFF</color>
+    <color name="button_glass_clear">#00FFFFFF</color>
+    <color name="button_glass_rim">#A3FFFFFF</color>
+    <color name="button_secondary_cool">#EAF8FF</color>
+    <color name="button_secondary_warm">#FFF2F7</color>
+    <color name="button_secondary_edge">#9FC5DA</color>
+    <color name="button_pressed_shade">#2012233C</color>
+    <color name="button_focus_ring">#15405E</color>
+</resources>

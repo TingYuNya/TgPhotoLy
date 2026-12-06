@@ -1,0 +1,19 @@
+<resources>
+    <string name="background_title">后台与开机续传</string>
+    <string name="background_description">开始同步后，离开应用时可在通知栏查看同步状态或暂停；锁屏上不显示同步通知。开启开机续传后，设备重启并解锁时会尝试恢复上次正在运行的同步。</string>
+    <string name="background_resume_switch">重启解锁后恢复同步</string>
+    <string name="background_resume_off">开机续传已关闭。</string>
+    <string name="background_resume_needs_config">保存机器人令牌和转发方向后，手动开始同步。</string>
+    <string name="background_resume_needs_media">开机续传需要完整的照片和视频读取权限。</string>
+    <string name="background_resume_needs_notification">请允许应用及「相册同步」频道的通知，再开始同步以启用开机续传。</string>
+    <string name="background_resume_ready">开机续传已就绪。暂停或回撤规则后，下次需要手动开始同步。</string>
+    <string name="background_resume_unavailable">当前系统无法确认开机续传状态。重启后请手动开始同步。</string>
+    <string name="background_resume_waiting">手动开始同步后，才会记录为可开机续传。</string>
+    <string name="background_resume_deferred">系统暂缓了本次开机续传。上次任务已保留，允许后台运行后返回主页会再次尝试。</string>
+    <string name="background_redmi_help">小米、红米和 POCO 可在系统设置的应用管理中找到 TgPhotoLy。若有相关选项，开启「后台自启动」并将电池策略设为「无限制」。选项名称视系统版本而定。</string>
+    <string name="background_battery_settings">打开电池优化设置</string>
+    <string name="background_paused">已暂停同步</string>
+    <string name="background_paused_detail">同步进度已保留，等待重新开启。</string>
+    <string name="background_pause_write_failed">同步已停止，开机续传状态写入失败。请检查存储后关闭开机续传。</string>
+    <string name="background_optout_write_failed">关闭开机续传的状态未能保存。请检查存储后重试。</string>
+</resources>

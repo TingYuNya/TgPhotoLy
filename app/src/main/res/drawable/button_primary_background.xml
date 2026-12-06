@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="0" android:startColor="@color/button_halo_cool" android:endColor="@color/button_halo_warm" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+        <shape>
+            <gradient
+                android:angle="0"
+                android:startColor="@color/button_glow_blue"
+                android:centerColor="@color/button_glow_aqua"
+                android:endColor="@color/button_glow_lilac" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp"
+        android:drawable="@drawable/button_glass_reflection" />
+</layer-list>

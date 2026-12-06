@@ -1,0 +1,13 @@
+<resources>
+    <string name="background_access_reminder_channel">后台同步提醒</string>
+    <string name="background_access_reminder_description">提示可能阻碍相册实时同步的系统设置。</string>
+    <string name="background_access_reminder_title">%1$s 后台同步需要检查</string>
+    <string name="sync_notification_title">%1$s 相册同步</string>
+    <string name="sync_verification_title">%1$s 发送待核对</string>
+    <string name="sync_failure_title">%1$s 同步失败</string>
+    <string name="background_access_reminder_restricted">Android 已限制后台运行，请检查电池设置。</string>
+    <string name="background_access_reminder_media">请允许读取全部照片和视频，才能监听相册新增。</string>
+    <string name="background_access_reminder_sync_channel">相册同步通知已关闭，开机续传可能受影响。</string>
+    <string name="background_access_reminder_battery">电池优化可能延迟后台同步，请检查电池设置。</string>
+    <string name="background_access_reminder_channel_disabled">「后台同步提醒」通知频道已关闭。</string>
+</resources>

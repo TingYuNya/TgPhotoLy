@@ -1,0 +1,81 @@
+<resources>
+    <string name="network_title">Telegram 网络</string>
+    <string name="network_route_title">连接方式</string>
+    <string name="network_direct_only">仅直连</string>
+    <string name="network_direct_first">直连优先</string>
+    <string name="network_node_first">节点优先</string>
+    <string name="network_node_only">仅节点</string>
+    <string name="network_direct_only_detail">通过手机当前网络访问 Telegram。系统 VPN 仍会影响这条线路。</string>
+    <string name="network_direct_first_detail">先用手机网络连接。遇到连接超时等问题时，再尝试节点。证书异常时停止。</string>
+    <string name="network_node_first_detail">先通过节点连接。遇到连接超时等问题时，允许改用手机网络直连。证书异常时停止。</string>
+    <string name="network_node_only_detail">所有 Telegram 请求都经过指定节点。节点不可用时，已排队的文件等待恢复。</string>
+    <string name="network_node_help">支持免认证 HTTP CONNECT 代理。主机填写域名、IPv4 或 IPv6，端口单独填写。节点可看到连接时间和 Telegram 域名，文件与令牌通过 HTTPS 加密。请使用自己信任的节点。</string>
+    <string name="network_node_host">节点主机</string>
+    <string name="network_node_port">端口（1–65535）</string>
+    <string name="network_save">保存连接方式</string>
+    <string name="network_saved">已保存，下次新建连接时生效。</string>
+    <string name="network_save_error">[NET-SAVE] 无法保存，请检查设备存储空间后重试。</string>
+    <string name="network_unsaved">当前有未保存的更改，请先保存连接方式再排查。</string>
+    <string name="network_last_upload_unknown">最近成功上传线路：暂无记录</string>
+    <string name="network_current_bearer">系统当前网络：%1$s</string>
+    <string name="network_bearer_wifi">Wi-Fi</string>
+    <string name="network_bearer_mobile">移动数据</string>
+    <string name="network_bearer_vpn">系统 VPN</string>
+    <string name="network_bearer_ethernet">以太网</string>
+    <string name="network_bearer_bluetooth">蓝牙</string>
+    <string name="network_bearer_other">其他网络</string>
+    <string name="network_bearer_none">未连接</string>
+    <string name="network_last_upload">最近成功上传线路：%1$s</string>
+    <string name="network_route_direct">手机网络直连</string>
+    <string name="network_route_node">应用内节点</string>
+    <string name="network_check_title">错误排查</string>
+    <string name="network_check_help">按已保存的连接方式和所选目标进行只读检查，无需读取相册或发送测试消息。</string>
+    <string name="network_check_target_label">排查目标</string>
+    <string name="network_check_target_help">从已保存的转发方向中选择一个目标。这里的选择只用于排查。</string>
+    <string name="network_realtime_scope">实时相册</string>
+    <string name="network_history_scope">历史相册</string>
+    <string name="network_choice_without_target">%1$s · 未配置或待确认</string>
+    <string name="network_choice_target">%1$s · %2$s</string>
+    <string name="network_choice_year_target">%1$s · %2$s 年 · %3$s</string>
+    <string name="network_check_action">开始排查</string>
+    <string name="network_check_again">重新排查</string>
+    <string name="network_check_busy">正在排查…</string>
+    <string name="network_check_connection">手机网络</string>
+    <string name="network_check_https">Telegram 官方 HTTPS</string>
+    <string name="network_check_bot">机器人令牌</string>
+    <string name="network_check_destination">目标发帖权限</string>
+    <string name="network_check_row">%1$s · %2$s</string>
+    <string name="network_pending">待检测</string>
+    <string name="network_skipped">上一项未通过，已跳过</string>
+    <string name="network_local_ok">已连接，可尝试访问外网</string>
+    <string name="network_tls_ok">已验证证书，经%1$s连接</string>
+    <string name="network_bot_missing">[BOT-CONFIG] 请先在相应同步页面保存有效格式的机器人令牌。</string>
+    <string name="network_bot_ok">Telegram 已确认机器人身份</string>
+    <string name="network_target_missing">[TARGET-CONFIG] 请在相应同步页面确认转发方向后重新排查。</string>
+    <string name="network_target_private">私聊已找到。只读检查无法确认对方是否已屏蔽机器人。请对方打开机器人并点击「开始」。</string>
+    <string name="network_target_topic_required">[TARGET-TOPIC] 这是频道的私信会话，发消息还需要指定话题。请在转发方向中改选频道本身、普通群组或个人私聊。</string>
+    <string name="network_target_ok">已确认可在所选目标发文字与文件</string>
+    <string name="network_target_denied">[TG-PERMISSION] 缺少发帖权限。频道请授予机器人发布消息权限，群组请允许发送文字与文档。</string>
+    <string name="network_target_unknown">[TG-PERM-UNKNOWN] Telegram 未返回完整的成员权限，请在目标内核对机器人权限后重试。</string>
+    <string name="network_bad_response">[TG-RESPONSE] Telegram 回执不完整或与所选目标不符，请重新排查。</string>
+    <string name="network_bad_token">[TG-%1$d] Telegram 拒绝此令牌，请从 BotFather 复制有效令牌并保存。</string>
+    <string name="network_bad_target">[TG-%1$d] 目标不可访问，请确认地址、机器人是否已加入及权限。</string>
+    <string name="network_limited">[TG-429] Telegram 正在限流，请稍后重新排查。</string>
+    <string name="network_limited_seconds">[TG-429] Telegram 正在限流，请在 %1$d 秒后重新排查。</string>
+    <string name="network_api_failed">[TG-%1$d] Telegram 未完成检查，请稍后重新排查。</string>
+    <string name="network_unknown_error">[NET-CHECK] 无法完成检查，请核对连接方式并重新排查。</string>
+    <style name="Widget.TgPhotoLy.NetworkRadio" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+    </style>
+    <style name="Widget.TgPhotoLy.NetworkText" parent="Widget.TgPhotoLy.BackgroundHealth.Detail">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+    <style name="Widget.TgPhotoLy.NetworkResult" parent="Widget.TgPhotoLy.NetworkText">
+        <item name="android:accessibilityLiveRegion">polite</item>
+    </style>
+</resources>

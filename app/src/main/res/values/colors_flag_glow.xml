@@ -1,0 +1,15 @@
+<resources>
+    <color name="flag_mist_top">#68EDF8FF</color>
+    <color name="flag_mist_center">#86FFF9FE</color>
+    <color name="flag_mist_bottom">#64DBECFF</color>
+    <color name="flag_glow_sky">#9934BEFF</color>
+    <color name="flag_glow_rose">#A5FF80B4</color>
+    <color name="flag_glow_clear_sky">#0034BEFF</color>
+    <color name="flag_glow_clear_rose">#00FF80B4</color>
+    <color name="flag_band_sky">#D64CCCFB</color>
+    <color name="flag_band_rose">#D9FF87AE</color>
+    <color name="flag_glow_ice">#BE90E5FF</color>
+    <color name="flag_glow_blush">#E4FFC3D5</color>
+    <color name="flag_glow_pearl">#F0FFFEFF</color>
+    <color name="flag_glow_rim">#ABEBE9FF</color>
+</resources>

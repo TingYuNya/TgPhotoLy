@@ -1,0 +1,5 @@
+<resources>
+    <style name="TgPhotoLySystemBars" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowLightNavigationBar">@bool/app_light_bars</item>
+    </style>
+</resources>

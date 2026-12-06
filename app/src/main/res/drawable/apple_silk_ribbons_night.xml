@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+
+    <!-- 深色模式：顶部冰蓝极光丝带 -->
+    <path android:pathData="M-40,125 C85,30 225,215 400,75 L400,-30 L-40,-30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="360"
+                android:endY="185"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#3D46BEF5" android:offset="0.0" />
+                <item android:color="#1A267EB0" android:offset="0.55" />
+                <item android:color="#00081320" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 深色模式：中上部月光柔白雾带 -->
+    <path android:pathData="M-40,295 C90,180 230,355 400,210 L400,365 C250,490 110,335 -40,450 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="350"
+                android:endY="420"
+                android:startX="10"
+                android:startY="225"
+                android:type="linear">
+                <item android:color="#1ADCF2FF" android:offset="0.0" />
+                <item android:color="#24FFFFFF" android:offset="0.5" />
+                <item android:color="#00081320" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 深色模式：中下部雾粉丝绸极光 -->
+    <path android:pathData="M-40,565 C105,435 245,585 400,435 L400,625 C255,755 95,625 -40,735 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="20"
+                android:endY="690"
+                android:startX="350"
+                android:startY="450"
+                android:type="linear">
+                <item android:color="#3DE687A7" android:offset="0.0" />
+                <item android:color="#20944162" android:offset="0.55" />
+                <item android:color="#00081320" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 深色模式：底部深空蓝柔光 -->
+    <path android:pathData="M-40,705 C115,615 245,740 400,625 L400,830 L-40,830 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="40"
+                android:endY="800"
+                android:startX="350"
+                android:startY="645"
+                android:type="linear">
+                <item android:color="#383CB4EB" android:offset="0.0" />
+                <item android:color="#1A1D6999" android:offset="0.6" />
+                <item android:color="#00081320" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

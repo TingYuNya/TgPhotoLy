@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_pass_unfinished">历史相册还有未处理的文件</string>
+    <string name="history_pass_unfinished_detail">失败 %1$d 项，归属待核对 %2$d 项，等待写完 %3$d 项，未能读取 %4$d 个存储卷。请查看历史记录并重试。要先发实时内容，可暂停后在历史相册页结束本次历史优先。</string>
+    <string name="end_history_priority">结束本次历史优先</string>
+    <string name="end_history_priority_confirm">本次历史备份还有未完成的内容。结束后，下次手动开启实时同步时，新文件可以先发送。已发送的记录和待核对的回执都会保留。你仍可回到这里补传其余历史文件。</string>
+    <string name="history_pass_unfinished_detail_combined">失败 %1$d 项，归属待核对 %2$d 项，等待写完 %3$d 项，未能读取 %4$d 个存储卷。实时照片正在等这些历史文件。要先发实时照片，可点同步通知里的「先发实时照片」，或在历史相册页结束本次历史优先。</string>
+    <string name="end_history_priority_done">已结束本次历史优先，开始发送实时照片。未完成的历史文件保留在记录里，可以之后再补传。</string>
+    <string name="end_history_priority_running">实时照片正在等历史备份。结束后立即开始发送实时照片，正在发送的文件会照常等待回执。已发送的记录、待核对的回执和未完成的历史文件都会保留，之后可回到这里补传。</string>
+    <string name="end_history_priority_failed">暂时无法结束历史优先，请确认任务已暂停后再试。</string>
+    <string name="live_audio_review_action">核对实时录音收件</string>
+    <string name="home_partial_routes_title">部分来源没有已确认的接收目标</string>
+    <string name="home_partial_routes_message">窗口 %1$s 有已勾选的来源尚未核验接收方。这些来源不会发往未经核验的目标。可以先完善设置，也可以只开启已经核验的方向。</string>
+    <string name="home_partial_routes_start">只开启已核验的方向</string>
+</resources>

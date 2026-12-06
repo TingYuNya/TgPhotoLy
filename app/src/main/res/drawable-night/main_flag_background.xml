@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 深色模式苹果风暗夜极光蓝粉白基底 -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:centerColor="#11192A"
+                android:endColor="#09131F"
+                android:startColor="#07111C"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- 左上深空冰蓝极光 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#331B6E9F"
+                android:centerX="0.08"
+                android:centerY="0.10"
+                android:endColor="#0007111C"
+                android:gradientRadius="68%p"
+                android:startColor="#783CB6F0"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 右上暗夜樱粉极光 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#2E8F3E5D"
+                android:centerX="0.92"
+                android:centerY="0.22"
+                android:endColor="#0007111C"
+                android:gradientRadius="65%p"
+                android:startColor="#6BE282A2"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 中部月光微白柔雾 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#12DFF3FF"
+                android:centerX="0.44"
+                android:centerY="0.46"
+                android:endColor="#0007111C"
+                android:gradientRadius="56%p"
+                android:startColor="#28E5F5FF"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 左下暮粉极光 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#29843855"
+                android:centerX="0.10"
+                android:centerY="0.80"
+                android:endColor="#0007111C"
+                android:gradientRadius="66%p"
+                android:startColor="#61DD7D9E"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 右下深海天蓝极光 -->
+    <item>
+        <shape>
+            <gradient
+                android:centerColor="#2E1C6A99"
+                android:centerX="0.90"
+                android:centerY="0.88"
+                android:endColor="#0007111C"
+                android:gradientRadius="68%p"
+                android:startColor="#7039B2EB"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- 深色丝绸波浪玻璃流光层 -->
+    <item android:drawable="@drawable/apple_silk_ribbons_night" />
+</layer-list>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/app_ripple_secondary">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape>
+                    <solid android:color="@color/app_disabled_surface" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_selected="true" android:state_pressed="true">
+                <shape>
+                    <solid android:color="@color/app_pressed_primary_container" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_pressed="true">
+                <shape>
+                    <solid android:color="@color/app_pressed_surface" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_selected="true" android:state_focused="true">
+                <shape>
+                    <solid android:color="@color/app_primary_container" />
+                    <stroke android:width="@dimen/ui_stroke" android:color="@color/app_accent" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_selected="true">
+                <shape>
+                    <solid android:color="@color/app_primary_container" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:state_focused="true">
+                <shape>
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="@dimen/ui_stroke" android:color="@color/app_accent" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:drawable="@android:color/transparent" />
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+</ripple>

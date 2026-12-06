@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/app_ripple_secondary">
+    <item>
+        <selector>
+            <item android:state_enabled="false" android:drawable="@drawable/button_disabled_background" />
+            <item android:state_pressed="true" android:drawable="@drawable/button_secondary_pressed_bg" />
+            <item android:state_focused="true">
+                <shape>
+                    <solid android:color="@color/app_surface" />
+                    <stroke android:width="@dimen/ui_stroke" android:color="@color/app_accent" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item android:drawable="@drawable/button_secondary_background" />
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+</ripple>

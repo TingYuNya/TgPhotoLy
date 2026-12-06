@@ -1,0 +1,4 @@
+<resources>
+    <string name="gallery_review_uncertain">预览并补选归属待核对的文件</string>
+    <string name="gallery_retry_reads">仅重试原文件读取失败项</string>
+</resources>

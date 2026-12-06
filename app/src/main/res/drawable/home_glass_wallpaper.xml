@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+
+    <path android:pathData="M0,0 H360 V800 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="28" android:startY="24" android:endX="317" android:endY="791">
+                <item android:offset="0" android:color="@color/home_glass_ground_top" />
+                <item android:offset="0.54" android:color="@color/home_glass_ground_middle" />
+                <item android:offset="1" android:color="@color/home_glass_ground_bottom" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 天蓝玻璃从左上方穿过，边缘由白光过渡到蓝色。 -->
+    <path
+        android:pathData="M-110,-98 C-16,-118 92,-64 134,9 C185,97 165,128 254,217 C290,253 276,306 228,327 C144,361 52,277 -64,247 C-122,232 -187,178 -183,99 Z"
+        android:strokeWidth="1.9">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="22" android:startY="25" android:endX="241" android:endY="315">
+                <item android:offset="0" android:color="@color/home_glass_blue_body" />
+                <item android:offset="0.51" android:color="@color/home_glass_blue_core" />
+                <item android:offset="1" android:color="@color/home_glass_blue_tip" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="113" android:startY="-12" android:endX="218" android:endY="335"
+                android:startColor="@color/home_glass_rim_bright"
+                android:endColor="@color/home_glass_blue_rim" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M121,11 C163,86 164,134 244,217 C267,241 275,274 255,298"
+        android:strokeWidth="5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="108" android:startY="16" android:endX="258" android:endY="299">
+                <item android:offset="0" android:color="#00FFFFFF" />
+                <item android:offset="0.42" android:color="@color/home_glass_reflection" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 粉玻璃在右侧折弯，半透明交叠处保留下面的蓝。 -->
+    <path
+        android:pathData="M424,32 C345,15 318,59 310,103 C294,183 332,218 296,264 C260,311 155,323 130,386 C107,444 165,487 236,475 C338,457 385,411 425,424 L505,427 L511,33 Z"
+        android:strokeWidth="1.7">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="382" android:startY="111" android:endX="160" android:endY="475">
+                <item android:offset="0" android:color="@color/home_glass_pink_tip" />
+                <item android:offset="0.47" android:color="@color/home_glass_pink_body" />
+                <item android:offset="0.78" android:color="@color/home_glass_pink_core" />
+                <item android:offset="1" android:color="@color/home_glass_pink_tip" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="347" android:startY="68" android:endX="156" android:endY="469">
+                <item android:offset="0" android:color="@color/home_glass_pink_rim" />
+                <item android:offset="0.58" android:color="@color/home_glass_rim_bright" />
+                <item android:offset="1" android:color="@color/home_glass_pink_rim" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M315,211 C315,267 282,288 210,325 C172,344 145,366 137,393"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="299" android:startY="214" android:endX="143" android:endY="401">
+                <item android:offset="0" android:color="#00FFFFFF" />
+                <item android:offset="0.50" android:color="@color/home_glass_reflection" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 珍珠白玻璃从左下向上拱起。 -->
+    <path
+        android:pathData="M-82,465 C-8,393 56,412 111,473 C162,530 188,553 261,566 C311,575 335,608 326,650 C309,730 208,733 113,677 C37,632 -16,665 -82,677 Z"
+        android:strokeWidth="1.8">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="29" android:startY="449" android:endX="286" android:endY="683">
+                <item android:offset="0" android:color="@color/home_glass_pearl_tip" />
+                <item android:offset="0.49" android:color="@color/home_glass_pearl_body" />
+                <item android:offset="1" android:color="@color/home_glass_pearl_tip" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="48" android:startY="441" android:endX="274" android:endY="693"
+                android:startColor="@color/home_glass_rim_bright"
+                android:endColor="@color/home_glass_pink_rim" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M-9,450 C53,430 85,462 127,507 C189,576 225,567 269,578"
+        android:strokeWidth="5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="0" android:startY="448" android:endX="263" android:endY="588">
+                <item android:offset="0" android:color="#00FFFFFF" />
+                <item android:offset="0.45" android:color="@color/home_glass_reflection" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 右下蓝玻璃叠在白面上，延伸到导航栏背后。 -->
+    <path
+        android:pathData="M425,516 C378,497 346,527 329,565 C294,642 188,647 133,683 C77,719 88,759 134,793 C202,844 333,827 446,846 Z"
+        android:strokeWidth="1.9">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="363" android:startY="537" android:endX="191" android:endY="809">
+                <item android:offset="0" android:color="@color/home_glass_blue_tip" />
+                <item android:offset="0.57" android:color="@color/home_glass_blue_body" />
+                <item android:offset="1" android:color="@color/home_glass_blue_core" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="373" android:startY="531" android:endX="127" android:endY="782">
+                <item android:offset="0" android:color="@color/home_glass_blue_rim" />
+                <item android:offset="0.56" android:color="@color/home_glass_rim_bright" />
+                <item android:offset="1" android:color="@color/home_glass_blue_rim" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M328,593 C292,649 197,662 148,692 C113,713 106,739 127,767"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="325" android:startY="592" android:endX="124" android:endY="768">
+                <item android:offset="0" android:color="#00FFFFFF" />
+                <item android:offset="0.54" android:color="@color/home_glass_reflection" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

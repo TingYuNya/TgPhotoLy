@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/ui_space_8"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/etForwardingYear"
+            android:layout_width="80dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/settings_input_background"
+            android:gravity="center"
+            android:hint="@string/forwarding_year_hint"
+            android:imeOptions="actionNext|flagNoPersonalizedLearning"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:maxLength="4"
+            android:minHeight="52dp"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textColorHint="@color/app_muted"
+            android:textSize="@dimen/ui_control_text" />
+
+        <TextView
+            android:id="@+id/tvForwardingDefaultYear"
+            android:layout_width="74dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:minHeight="52dp"
+            android:text="@string/forwarding_default"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:text="@string/forwarding_arrow"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_control_text" />
+
+        <EditText
+            android:id="@+id/etForwardingTarget"
+            style="@style/Widget.TgPhotoLy.ForwardingTarget"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/btnForwardingDeleteRow"
+            android:layout_width="@dimen/ui_touch_target"
+            android:layout_height="@dimen/ui_touch_target"
+            android:layout_marginStart="@dimen/ui_space_4"
+            android:background="@drawable/glass_press_darken_rounded"
+            android:contentDescription="@string/forwarding_remove_row"
+            android:padding="@dimen/ui_space_12"
+            android:src="@drawable/ic_drawer_close"
+            android:stateListAnimator="@animator/glass_button_press" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvForwardingYearFeedback"
+        style="@style/Widget.TgPhotoLy.ForwardingFeedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/tvForwardingTargetFeedback"
+        style="@style/Widget.TgPhotoLy.ForwardingFeedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <CheckBox
+        android:id="@+id/cbForwardingLookup"
+        style="@style/Widget.TgPhotoLy.ForwardingLookup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

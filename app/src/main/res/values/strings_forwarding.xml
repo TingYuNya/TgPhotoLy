@@ -1,0 +1,90 @@
+<resources>
+    <string name="forwarding_settings_title">转发方向</string>
+    <string name="forwarding_mode_year">按年份</string>
+    <string name="forwarding_mode_unified">统一目标</string>
+    <string name="forwarding_year_help">历史备份只包含已填写年份的照片和视频，按文件保存时间判断年份。要备份所有年份，请选择「统一目标」。</string>
+    <string name="forwarding_history_year_required">请在「历史相册同步 → 转发方向」添加并保存至少一个具体年份，或选择「统一目标」备份所有年份</string>
+    <string name="forwarding_history_unsaved">转发方向有未保存的修改。请先核验并保存当前设置，再开始历史备份。</string>
+    <string name="forwarding_unified_help">历史补传的照片和视频共用一个目标。实时同步可在「设置 → 实时转发方向」选择独立目标，也可沿用历史转发方向。</string>
+    <string name="forwarding_year_header">年份</string>
+    <string name="forwarding_year_hint">2026</string>
+    <string name="forwarding_year_label">%1$s 年</string>
+    <string name="forwarding_arrow">→</string>
+    <string name="forwarding_default">实时兜底</string>
+    <string name="forwarding_add_year">添加年份</string>
+    <string name="forwarding_year_empty">点击「添加年份」设置第一个目标。</string>
+    <string name="forwarding_add_default">添加实时沿用时的兜底目标</string>
+    <string name="forwarding_remove_row">删除此行</string>
+    <string name="forwarding_input_hint">t.me 链接、@用户名或数字 ID</string>
+    <string name="forwarding_target_help">可选个人、群组或频道。按个人用户名或主页链接查找时，请先让对方给机器人发一条私聊，再勾选查找。核验会查询该机器人近期收到的更新。</string>
+    <string name="forwarding_person_lookup">按个人用户名查找</string>
+    <string name="forwarding_verify">核验转发方向</string>
+    <string name="forwarding_verifying">正在核验 Telegram 目标…</string>
+    <string name="forwarding_verifying_progress">正在核验第 %1$d 个目标，共 %2$d 个。</string>
+    <string name="forwarding_verified">核验通过。请核对实际会话后再保存。</string>
+    <string name="forwarding_verification_cancelled">已取消核验。</string>
+    <string name="forwarding_verification_failed">暂时无法核验，请稍后重试。</string>
+    <string name="forwarding_check_rejected">%1$s｜%2$s</string>
+    <string name="forwarding_bad_year">第 %1$d 行的年份缺失或格式不正确。请输入四位年份，例如 2026。</string>
+    <string name="forwarding_target_required">请填写%1$s的转发目标。</string>
+    <string name="forwarding_duplicate_year">%1$s出现多次，请保留一行。</string>
+    <string name="forwarding_no_years_selected">未选择任何年份。保存后，历史相册备份范围为空。</string>
+    <string name="forwarding_unified_required">请填写统一转发目标。</string>
+    <string name="forwarding_field_target_empty">转发目标还未填写。请输入 t.me 链接、@用户名或数字会话 ID，再点「核验转发方向」。</string>
+    <string name="forwarding_field_check_target">请点「核验转发方向」，确认 Telegram 会话后再保存。</string>
+    <string name="forwarding_history_bot_required">还没有可用的历史补传机器人令牌。请先在本页「历史补传机器人」填写并保存 @BotFather 发给你的令牌。</string>
+    <string name="forwarding_pause_first">请先暂停当前同步。任务退出后可核验或保存。</string>
+    <string name="forwarding_verified_target">%1$s → %2$s</string>
+    <string name="forwarding_target_type">%1$s · %2$s</string>
+    <string name="forwarding_target_private">私有会话</string>
+    <string name="forwarding_target_ending">%1$s（会话尾号 %2$s）</string>
+    <string name="forwarding_target_unknown">原接收会话</string>
+    <string name="forwarding_confirm_title">确认转发方向</string>
+    <string name="forwarding_confirm_body">%1$s\n\n确认后，尚未发送的原件将发往以上会话。成员可以保存文件，原件中可能带有拍摄地点。</string>
+    <string name="forwarding_save">保存转发设置</string>
+    <string name="forwarding_saving">正在保存转发设置…</string>
+    <string name="forwarding_saved">已保存，可从「历史相册同步」开始补传。实时同步可在「设置 → 实时转发方向」确认独立目标，也可沿用历史转发方向。</string>
+    <string name="forwarding_stale">机器人或已保存的转发设置发生变化，请重新核验。</string>
+    <string name="forwarding_save_error">暂时无法保存转发设置，请检查存储并重新核验。</string>
+    <style name="Widget.TgPhotoLy.ForwardingTarget" parent="">
+        <item name="android:background">@drawable/settings_input_background</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:hint">@string/forwarding_input_hint</item>
+        <item name="android:imeOptions">actionDone|flagNoPersonalizedLearning</item>
+        <item name="android:importantForAutofill">no</item>
+        <item name="android:inputType">text|textNoSuggestions</item>
+        <item name="android:maxLength">64</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:paddingHorizontal">@dimen/ui_space_12</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textColorHint">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.ForwardingLookup" parent="">
+        <item name="android:background">@drawable/glass_press_darken_rounded</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:text">@string/forwarding_person_lookup</item>
+        <item name="android:textColor">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.SourceOption" parent="">
+        <item name="android:background">@drawable/glass_press_darken_rounded</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.ForwardingFeedback" parent="">
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

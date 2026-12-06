@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="health_ready_surface">@color/app_primary_container</color>
+    <color name="health_ready_text">@color/app_ink</color>
+    <color name="health_blocked_surface">@color/app_secondary_container</color>
+    <color name="health_blocked_icon">#C3203B</color>
+    <color name="health_check_surface">@color/app_background</color>
+    <color name="health_check_text">@color/app_muted</color>
+</resources>

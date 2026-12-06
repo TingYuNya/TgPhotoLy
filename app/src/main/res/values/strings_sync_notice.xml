@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_notice_settings">打开同步通知设置</string>
+    <string name="sync_notice_required">请开启同步通知后再开始备份</string>
+    <string name="sync_notice_help">请在系统设置中允许本应用通知，并开启「相册同步」通知类别。照片、视频和录音备份期间会显示一条静音通知，可从通知暂停。</string>
+    <string name="sync_notice_waiting_history_title">实时照片正在等历史备份</string>
+    <string name="sync_notice_waiting_history">新拍的照片会在历史备份完成后发送。</string>
+    <string name="sync_notice_end_history_action">先发实时照片</string>
+    <string name="sync_notice_active">备份正在运行，可随时暂停。</string>
+    <string name="sync_upload_permission_changed">备份已暂停。请检查相册读取权限和同步通知，再打开应用继续。</string>
+    <string name="sync_system_timeout">系统已用完本时段的后台备份时间。进度已保留，请打开应用继续。</string>
+    <string name="resume_reminder_title">TgPhotoLy 备份已暂停</string>
+    <string name="resume_reminder_body">已保留进度。点此打开应用，查看并继续备份。</string>
+</resources>

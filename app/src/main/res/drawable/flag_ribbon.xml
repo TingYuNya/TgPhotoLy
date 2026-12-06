@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="90dp" android:height="200dp"
+    android:viewportWidth="360" android:viewportHeight="800">
+
+    <!-- 透过薄雾仍能看到底层玻璃的形状，右上和左下保留两处倒影。 -->
+    <path android:pathData="M0,0H360V800H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="10" android:startY="0" android:endX="323" android:endY="800"
+                android:startColor="@color/flag_mist_top" android:centerColor="@color/flag_mist_center"
+                android:endColor="@color/flag_mist_bottom" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H360V800H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="338" android:centerY="44"
+                android:gradientRadius="306" android:startColor="@color/flag_glow_rose"
+                android:endColor="@color/flag_glow_clear_rose" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H360V800H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="28" android:centerY="787"
+                android:gradientRadius="322" android:startColor="@color/flag_glow_sky"
+                android:endColor="@color/flag_glow_clear_sky" />
+        </aapt:attr>
+    </path>
+
+    <!-- 同一椭圆上的五道色带在边缘相融。两端透明，露出原有玻璃与底色。 -->
+    <group android:scaleY="1.36">
+        <path android:pathData="M0,0H360V590H0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="-80" android:centerY="-40"
+                    android:gradientRadius="630">
+                    <item android:offset="0.00" android:color="@color/flag_glow_clear_sky" />
+                    <item android:offset="0.42" android:color="@color/flag_glow_clear_sky" />
+                    <item android:offset="0.50" android:color="@color/flag_band_sky" />
+                    <item android:offset="0.54" android:color="@color/flag_glow_ice" />
+                    <item android:offset="0.561" android:color="@color/flag_glow_rim" />
+                    <item android:offset="0.592" android:color="@color/flag_band_rose" />
+                    <item android:offset="0.635" android:color="@color/flag_glow_blush" />
+                    <item android:offset="0.668" android:color="@color/flag_glow_pearl" />
+                    <item android:offset="0.715" android:color="@color/flag_glow_pearl" />
+                    <item android:offset="0.744" android:color="@color/flag_glow_blush" />
+                    <item android:offset="0.788" android:color="@color/flag_band_rose" />
+                    <item android:offset="0.815" android:color="@color/flag_glow_rim" />
+                    <item android:offset="0.850" android:color="@color/flag_band_sky" />
+                    <item android:offset="0.893" android:color="@color/flag_glow_ice" />
+                    <item android:offset="0.97" android:color="@color/flag_glow_clear_sky" />
+                    <item android:offset="1.00" android:color="@color/flag_glow_clear_sky" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

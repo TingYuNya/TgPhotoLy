@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/realtimeScrollContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:descendantFocusability="beforeDescendants"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/ui_space_16"
+        android:paddingTop="@dimen/ui_space_16"
+        android:paddingEnd="@dimen/ui_space_16"
+        android:paddingBottom="@dimen/ui_space_24">
+
+        <Button
+            android:id="@+id/btnRealtimeBack"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_return_up" />
+
+        <include
+            android:id="@id/realtimeRouteCards"
+            layout="@layout/realtime_route_cards"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12" />
+    </LinearLayout>
+</ScrollView>

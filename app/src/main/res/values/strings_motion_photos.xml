@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_motion_photos">在 Telegram 内播放动态照片</string>
+    <string name="native_motion_photos_help">开启后，兼容的动态照片分为封面与视频，作为一条可播放的消息发送。关闭后，系统按上方选择提供的整个文件作为一份附件发送，适合下载还原。实时和历史相册共用此设置。</string>
+    <string name="motion_resend">重新备份这张照片</string>
+</resources>

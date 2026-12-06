@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:accessibilityHeading="true"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/live_route_photo_sources"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/live_route_photo_hint"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text" />
+
+    <CheckBox
+        android:id="@+id/cbRealtimeSourceCamera"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/origin_camera" />
+
+    <CheckBox
+        android:id="@+id/cbRealtimeSourceScreenshot"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/origin_screenshot" />
+
+    <CheckBox
+        android:id="@+id/cbRealtimeSourceDownload"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/origin_download" />
+
+    <CheckBox
+        android:id="@+id/cbRealtimeSourceOther"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/origin_other" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:accessibilityHeading="true"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/live_route_recording_sources"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text" />
+
+    <CheckBox
+        android:id="@id/cbHomeRecordingCall"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/recording_origin_call" />
+
+    <CheckBox
+        android:id="@id/cbHomeRecordingQq"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/home_sync_recording_qq" />
+
+    <CheckBox
+        android:id="@id/cbHomeRecordingWechat"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/home_sync_recording_wechat" />
+
+    <CheckBox
+        android:id="@id/cbHomeRecordingRecorder"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/recording_origin_recorder" />
+
+    <CheckBox
+        android:id="@id/cbHomeRecordingOther"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/recording_origin_other" />
+
+    <TextView
+        android:id="@+id/tvRealtimeSourcesStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_4"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+</LinearLayout>

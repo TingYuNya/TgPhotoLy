@@ -1,0 +1,5 @@
+<resources>
+    <string name="nav_customize">自定义</string>
+    <string name="shortcut_name_long">昵称最多可填写 12 个字符。</string>
+    <string name="shortcut_name_format">昵称可使用文字、数字、空格、短横线和下划线。</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_caption_settings_title">录音消息隐私</string>
+    <string name="recording_caption_enabled">消息中显示通话对象：已开启</string>
+    <string name="recording_caption_disabled">消息中显示通话对象：已关闭</string>
+    <string name="recording_caption_privacy">开启后，实时和历史录音会把共享录音文件名里明确写出的通话对象附在 Telegram 消息中，例如“去电_张三_20261206.m4a”。实时录音开启多个转发方向时，每个对应会话都能看到。\n\n原附件的文件名和文件内信息仍可能包含通话对象。此设置只影响后续发送。</string>
+    <string name="recording_caption_enable">开启显示</string>
+    <string name="recording_caption_disable">关闭显示</string>
+    <string name="recording_caption_save_failed">录音消息隐私设置保存失败，请检查手机存储后重试。</string>
+</resources>

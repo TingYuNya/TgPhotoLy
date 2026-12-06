@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/realtimeTargetCard"
+        layout="@layout/realtime_route_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_space_8" />
+
+    <include
+        android:id="@+id/secondRealtimeTargetCard"
+        layout="@layout/realtime_route_card" />
+
+    <Button
+        android:id="@+id/btnLiveRecordingCaptionSettings"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:text="@string/recording_caption_settings_title" />
+</LinearLayout>

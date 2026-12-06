@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="home_glass_ground_top">#E1F6FF</color>
+    <color name="home_glass_ground_middle">#F8E4EE</color>
+    <color name="home_glass_ground_bottom">#E8CEE0</color>
+    <color name="home_glass_blue_body">#BF5BCEFA</color>
+    <color name="home_glass_blue_core">#C6AFE8FF</color>
+    <color name="home_glass_blue_tip">#64E6F9FF</color>
+    <color name="home_glass_blue_rim">#B95BCEFA</color>
+    <color name="home_glass_pink_body">#BFF5A9B8</color>
+    <color name="home_glass_pink_core">#BFFBD1E0</color>
+    <color name="home_glass_pink_tip">#88FFF0F5</color>
+    <color name="home_glass_pink_rim">#AAF5A9B8</color>
+    <color name="home_glass_pearl_body">#D4FFFFFF</color>
+    <color name="home_glass_pearl_tip">#5EF9FCFF</color>
+    <color name="home_glass_rim_bright">#F2FFFFFF</color>
+    <color name="home_glass_reflection">#9DFFFFFF</color>
+</resources>

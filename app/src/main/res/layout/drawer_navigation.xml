@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="304dp"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    app:glassVariant="drawer">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/drawerContentInner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/ui_space_16"
+            android:paddingTop="@dimen/ui_space_16"
+            android:paddingEnd="@dimen/ui_space_16"
+            android:paddingBottom="@dimen/ui_space_16">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:paddingBottom="@dimen/ui_space_16">
+
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/brand_background"
+                    android:importantForAccessibility="no"
+                    android:padding="@dimen/ui_space_8"
+                    android:src="@drawable/ic_brand" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/ui_space_12"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/title_rounded_latin"
+                    android:maxLines="1"
+                    android:text="@string/app_name"
+                    android:textColor="@color/app_ink"
+                    android:textSize="22sp" />
+
+                <ImageButton
+                    android:id="@+id/btnCycleTheme"
+                    android:layout_width="@dimen/ui_touch_target"
+                    android:layout_height="@dimen/ui_touch_target"
+                    android:background="@drawable/drawer_theme_background"
+                    android:backgroundTint="@null"
+                    android:contentDescription="@string/theme_switch"
+                    android:padding="@dimen/ui_space_12"
+                    android:scaleType="centerInside"
+                    android:stateListAnimator="@animator/glass_button_press" />
+
+                <ImageButton
+                    android:id="@+id/btnCloseDrawer"
+                    android:layout_width="@dimen/ui_touch_target"
+                    android:layout_height="@dimen/ui_touch_target"
+                    android:background="@drawable/glass_press_darken_rounded"
+                    android:contentDescription="@string/drawer_close_menu"
+                    android:padding="@dimen/ui_space_12"
+                    android:src="@drawable/ic_drawer_close"
+                    android:stateListAnimator="@animator/glass_button_press" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/navOverview"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_overview"
+                android:text="@string/nav_overview" />
+
+            <Button
+                android:id="@+id/navRecordings"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_recording_wave"
+                android:text="@string/recording_title" />
+
+            <Button
+                android:id="@+id/navRecords"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_records"
+                android:text="@string/drawer_records" />
+
+            <Button
+                android:id="@+id/navSettings"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_settings"
+                android:text="@string/nav_settings" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="@dimen/ui_space_8"
+                android:background="@color/app_line"
+                android:importantForAccessibility="no" />
+
+            <Button
+                android:id="@+id/navHelp"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_drawer_help"
+                android:text="@string/drawer_help" />
+
+            <Button
+                android:id="@+id/navDisclaimer"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_drawer_help"
+                android:text="@string/disclaimer_page_title" />
+
+            <Button
+                android:id="@+id/btnContact"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_drawer_disclosure"
+                android:drawableStart="@drawable/ic_drawer_contact"
+                android:text="@string/drawer_contact" />
+
+            <LinearLayout
+                android:id="@+id/drawerContactLinks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="28dp"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/btnContactTelegram"
+                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    android:drawableStart="@drawable/ic_contact_telegram"
+                    android:drawableTint="@color/app_accent"
+                    android:text="@string/contact_telegram" />
+
+                <Button
+                    android:id="@+id/btnContactX"
+                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    android:drawableStart="@drawable/ic_contact_x"
+                    android:drawableTint="@color/app_ink"
+                    android:text="@string/contact_x" />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/drawerVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/ui_space_12"
+                android:paddingEnd="@dimen/ui_space_12"
+                android:paddingBottom="@dimen/ui_space_4"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_body_text"
+                android:ellipsize="end"
+                android:maxLines="1" />
+        </LinearLayout>
+    </ScrollView>
+</com.local.tgphotosync.FrostedGlassLayout>

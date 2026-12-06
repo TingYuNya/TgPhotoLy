@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_target_hint">用户名、t.me 链接或数字 ID</string>
+    <string name="home_target_confirm">确认</string>
+    <string name="home_target_confirm_first">此目标尚未确认。请点「确认」，核对会话后保存。</string>
+    <string name="home_target_required_field">还未填写实时转发方向。请输入 Telegram 用户名、t.me 链接或数字 ID，再点「确认」。</string>
+    <string name="home_target_configure">在「设置」保存机器人令牌并确认实时转发方向。</string>
+    <string name="home_target_invalid">请输入 Telegram 用户名、t.me/用户名链接或数字会话 ID。</string>
+    <string name="home_target_review_cancelled">已取消保存。要使用输入的目标，请重新点「确认」。</string>
+    <string name="home_target_review_message">%1$s\n\n实时同步将把所选照片、视频和录音原件发送到此会话。接收方可保存原件，其中可能保留精确地点。暂停期间新增的录音不会补发。</string>
+    <string name="home_target_save_token_first">实时同步令牌还有未保存的修改。请到「设置」的「机器人令牌」中保存后再核验。</string>
+
+    <string name="start_guard_mode_realtime">实时云同步</string>
+    <string name="start_guard_mode_history">历史补传</string>
+    <string name="start_guard_realtime_title">无法开启实时云同步</string>
+    <string name="start_guard_history_title">无法开始历史补传</string>
+    <string name="token_page_realtime">机器人令牌</string>
+    <string name="token_page_history">历史相册同步</string>
+    <string name="start_guard_token_missing">还没有保存 Telegram 机器人令牌，无法启动%1$s。请先到「%2$s」填写并保存 @BotFather 令牌。</string>
+    <string name="start_guard_token_malformed">已保存的 Telegram 机器人令牌格式不正确，无法启动%1$s。请到「%2$s」核对并重新保存。</string>
+    <string name="start_guard_token_unsaved_valid">「%2$s」中编辑的令牌尚未保存。令牌已通过本地格式检查，尚未通过 Telegram 认证。请先保存修改，并按需重新核验转发方向后再启动%1$s。</string>
+    <string name="start_guard_token_unsaved_invalid">机器人令牌格式不正确且尚未保存，无法启动%1$s。请到「%2$s」修改并保存有效令牌。</string>
+    <string name="start_guard_token_unsaved_empty">机器人令牌已清空且尚未保存，无法启动%1$s。请到「%2$s」填写并保存有效的机器人令牌。</string>
+    <string name="start_guard_go_settings">填写机器人令牌</string>
+    <string name="start_guard_save_token_now">立即保存令牌</string>
+    <string name="start_guard_token_saved_notice">机器人令牌已按本地格式保存（尚未通过 Telegram 认证）。请确认转发方向后再启动。</string>
+
+    <string name="start_guard_realtime_checking">实时转发方向正在核验或等待确认。请到「设置 → 实时转发方向」完成确认并保存后，再开启实时云同步。</string>
+    <string name="start_guard_realtime_cleared">实时转发方向已清空，此前保存的目标为 %1$s。请重新填写并确认，或清除旧目标。</string>
+    <string name="start_guard_realtime_stale">已更换 Telegram 机器人，此前保存的实时转发方向（%1$s）待重新核验。完成重新核验并保存前，不会向旧目标发送。</string>
+    <string name="start_guard_realtime_history_stale">已更换 Telegram 机器人。请先重新核验历史转发方向，或在「设置 → 实时转发方向」确认新的实时目标。</string>
+    <string name="start_guard_realtime_history_missing">要沿用历史转发方向，请先核验历史目标。也可在「设置 → 实时转发方向」确认独立目标。</string>
+    <string name="start_guard_realtime_choose_or_history">请在「设置 → 实时转发方向」确认独立目标，或选定并保存「沿用历史转发方向」。</string>
+    <string name="start_guard_realtime_missing">请到「设置 → 实时转发方向」填写 Telegram 用户名、t.me 链接或数字 ID，点「确认」核验并保存。</string>
+    <string name="start_guard_fill_realtime">去填写方向</string>
+    <string name="start_guard_confirm_realtime">去确认方向</string>
+    <string name="start_guard_reverify_realtime">去重新核验</string>
+    <string name="start_guard_use_history">沿用历史方向</string>
+    <string name="start_guard_understood">知道了</string>
+
+    <string name="start_guard_history_realtime_only">历史补传转发方向不可用：%1$s。实时目标在「设置 → 实时转发方向」单独设置。</string>
+    <string name="start_guard_history_missing">历史补传转发方向不可用：%1$s。</string>
+    <string name="start_guard_go_forwarding">去配置转发方向</string>
+    <string name="sync_rules_restore">确认恢复规则</string>
+    <string name="sync_rules_restore_default">本机同步规则已损坏。确认后恢复以下默认规则，并可手动重开相册同步。恢复可能扩大同步范围和照片说明内容。\n\n%1$s</string>
+    <string name="sync_rules_restore_previous">本机同步规则已损坏。确认后恢复以下上一版规则，并可手动重开相册同步。请核对同步范围和照片说明。\n\n%1$s</string>
+    <string name="sync_rules_restored">规则已恢复。请重新开始相册同步。</string>
+    <string name="sync_rules_restore_failed">无法恢复规则。请暂停相册同步后重试。</string>
+
+    <string name="media_permission_dialog_title">需要完整相册权限</string>
+    <string name="media_permission_dialog_denied">尚未授予完整的照片和视频读取权限，同步任务未启动。请前往系统应用设置允许访问所有照片和视频，返回应用后会自动重新检查。</string>
+    <string name="media_permission_dialog_partial">当前仅授权了部分照片和视频，同步任务未启动。需要完整访问「所有照片和视频」，请前往系统应用设置修改权限，返回应用后会自动重新检查。</string>
+    <string name="media_permission_open_settings">去系统设置</string>
+</resources>

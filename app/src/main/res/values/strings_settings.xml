@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_realtime_token_title">实时同步机器人</string>
+    <string name="settings_realtime_token_help">此令牌用于实时同步。保存后返回「设置」确认实时转发方向。</string>
+    <string name="settings_history_token_title">历史补传机器人</string>
+    <string name="settings_history_token_help">在这里填写并保存历史补传用的机器人令牌，再在本页核验转发方向。</string>
+    <string name="settings_save_history_token">保存历史机器人令牌</string>
+    <string name="settings_device_permissions">系统权限</string>
+    <string name="settings_media_access">授权访问所有照片和视频，应用才能统计并同步共享相册。</string>
+    <string name="settings_manage_media">管理相册权限</string>
+    <string name="settings_notice_access">允许系统通知，即可在后台收到同步失败原因。</string>
+    <string name="settings_manage_notices">管理通知权限</string>
+</resources>
