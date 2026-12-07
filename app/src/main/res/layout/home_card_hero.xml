@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expressive Bento Hero Card with Pure Badge-Free Adaptive Ceramic Narutomaki -->
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/homeHeroCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    app:glassVariant="hero">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="true">
+
+        <!-- Soft static blue-pink organic scalloped wash behind the right half -->
+        <com.local.tgphotosync.ui.HeroWaveView
+            android:id="@+id/liveHeroWaveBg"
+            android:layout_width="220dp"
+            android:layout_height="220dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-36dp"
+            android:layout_marginEnd="-42dp"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/ui_hero_padding_h"
+            android:paddingTop="@dimen/ui_hero_padding_v"
+            android:paddingEnd="@dimen/ui_hero_padding_h"
+            android:paddingBottom="@dimen/ui_hero_padding_v">
+
+            <!-- Row 1: [pulse icon] 状态 + Status Pill (Warm Rose Running / Calm Sky Paused) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_hero_pulse"
+                    app:tint="@color/app_secondary_ink" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/hero_status_heading"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_body_text" />
+
+                <TextView
+                    android:id="@+id/tvHomeSyncState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="9dp"
+                    android:background="@drawable/status_pill_paused"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:minHeight="26dp"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="3dp"
+                    android:text="@string/hero_status_paused_pill"
+                    android:textColor="?attr/tgSkyInk"
+                    android:textSize="@dimen/ui_caption_text" />
+
+                <com.local.tgphotosync.SyncStatusIndicator
+                    android:id="@+id/homeSyncIndicator"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="6dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Row 2: 4-Lobe Clover + Protected Total + Sub-Pill | Plump Adaptive Ceramic 🍥 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="@dimen/ui_hero_clover_size"
+                        android:layout_height="@dimen/ui_hero_clover_size"
+                        android:layout_marginEnd="@dimen/ui_hero_clover_margin">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_clover_4" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.02"
+                            android:text="@string/hero_clover_live"
+                            android:textColor="?attr/tgCloverInk"
+                            android:textSize="@dimen/ui_hero_subpill_text" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvHomeHeroTotal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="-0.02"
+                            android:maxLines="1"
+                            android:textColor="@color/app_ink"
+                            android:textSize="@dimen/ui_hero_title_size" />
+
+                        <TextView
+                            android:id="@+id/tvRouteStatusChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/subpill_bg"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:text="@string/hero_subpill_paused"
+                            android:textColor="?attr/tgSubpillInk"
+                            android:textSize="@dimen/ui_hero_subpill_text" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Pure Badge-Free Adaptive Ceramic 🍥 Narutomaki Primary Toggle -->
+                <com.local.tgphotosync.ui.NarutomakiToggleView
+                    android:id="@+id/btnLiveNarutomaki"
+                    android:layout_width="@dimen/ui_hero_narutomaki_size"
+                    android:layout_height="@dimen/ui_hero_narutomaki_size"
+                    android:layout_marginStart="6dp" />
+            </LinearLayout>
+
+            <!-- Row 3: 2-Column Hero Telemetry Footer (Top-aligned baselines; preserves btnOverviewRealtime contract) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
+                android:gravity="top"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvHomeElapsed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:text="@string/hero_footer_uptime"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+
+                    <Button
+                        android:id="@+id/btnOverviewRealtime"
+                        style="@style/Widget.AppCompat.Button.Borderless"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/glass_press_darken_rounded"
+                        android:backgroundTint="@null"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="start|top"
+                        android:includeFontPadding="false"
+                        android:maxLines="2"
+                        android:minHeight="32dp"
+                        android:minWidth="48dp"
+                        android:paddingStart="0dp"
+                        android:paddingTop="0dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="6dp"
+                        android:text="@string/overview_realtime_start"
+                        android:textAllCaps="false"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_body_text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/homeHeroActiveWindowBox"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1.2"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:minHeight="48dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/hero_footer_windows"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+
+                    <TextView
+                        android:id="@+id/tvHomeActiveWindowSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/home_window_not_configured"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_body_text" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Optional Inline Transfer Alert Row -->
+            <include layout="@layout/home_transfer_alert" />
+        </LinearLayout>
+    </FrameLayout>
+</com.local.tgphotosync.FrostedGlassLayout>

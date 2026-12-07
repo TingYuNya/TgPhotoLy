@@ -1,18 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Spacing -->
     <dimen name="ui_space_4">4dp</dimen>
     <dimen name="ui_space_8">8dp</dimen>
     <dimen name="ui_space_12">12dp</dimen>
     <dimen name="ui_space_16">16dp</dimen>
     <dimen name="ui_space_24">24dp</dimen>
+    <dimen name="ui_page_padding_h">14dp</dimen>
+    <dimen name="ui_section_gap">11dp</dimen>
+    <dimen name="ui_hero_padding_h">17dp</dimen>
+    <dimen name="ui_hero_padding_v">15dp</dimen>
+    <dimen name="ui_tonal_padding_h">14dp</dimen>
+    <dimen name="ui_tonal_padding_v">13dp</dimen>
+    <dimen name="ui_row_padding_v">9dp</dimen>
     <dimen name="ui_touch_target">48dp</dimen>
-    <dimen name="ui_card_radius">16dp</dimen>
-    <dimen name="ui_control_radius">12dp</dimen>
-    <dimen name="ui_tag_radius">8dp</dimen>
+    <dimen name="ui_bottom_nav_height">62dp</dimen>
+    <dimen name="ui_top_bar_height">48dp</dimen>
+    <dimen name="ui_dock_clearance">88dp</dimen>
+
+    <!-- Responsive Expressive Hero & Nested Archive Card Dimens (Phone) -->
+    <dimen name="ui_hero_clover_size">48dp</dimen>
+    <dimen name="ui_hero_clover_margin">11dp</dimen>
+    <dimen name="ui_hero_narutomaki_size">84dp</dimen>
+    <dimen name="ui_hero_title_size">20sp</dimen>
+    <dimen name="ui_hero_subpill_text">12sp</dimen>
+    <dimen name="ui_archive_subtile_h_pad">13dp</dimen>
+    <dimen name="ui_archive_subtile_bottom_pad">18dp</dimen>
+    <dimen name="ui_archive_sub_text">12sp</dimen>
+    <dimen name="ui_spark_width">56dp</dimen>
+    <dimen name="ui_spark_height">20dp</dimen>
+
+    <!-- Plump Q-Bouncy Expressive Bento Radii -->
+    <dimen name="ui_radius_hero">28dp</dimen>
+    <dimen name="ui_card_radius">26dp</dimen>
+    <dimen name="ui_radius_subtile">22dp</dimen>
+    <dimen name="ui_radius_tile_4">18dp</dimen>
+    <dimen name="ui_radius_tile_5">16dp</dimen>
+    <dimen name="ui_radius_banner">18dp</dimen>
+    <dimen name="ui_control_radius">16dp</dimen>
+    <dimen name="ui_radius_chip">14dp</dimen>
+    <dimen name="ui_radius_segment_inner">999dp</dimen>
+    <dimen name="ui_radius_pill">999dp</dimen>
+    <dimen name="ui_tag_radius">12dp</dimen>
     <dimen name="ui_stroke">1dp</dimen>
-    <dimen name="ui_page_title">28sp</dimen>
-    <dimen name="ui_section_title">18sp</dimen>
-    <dimen name="ui_control_text">16sp</dimen>
+    <dimen name="ui_hairline">1dp</dimen>
+
+    <!-- Typography (all >= 12sp) -->
+    <dimen name="ui_hero_number">24sp</dimen>
+    <dimen name="ui_page_title">21sp</dimen>
+    <dimen name="ui_metric_value">24sp</dimen>
+    <dimen name="ui_control_text">15sp</dimen>
+    <dimen name="ui_section_title">15sp</dimen>
     <dimen name="ui_body_text">14sp</dimen>
+    <dimen name="ui_subhead_text">13sp</dimen>
     <dimen name="ui_caption_text">12sp</dimen>
 </resources>

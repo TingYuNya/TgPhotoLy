@@ -1,27 +1,95 @@
 <resources>
     <style name="TgPhotoLySystemBars" parent="Theme.AppCompat.DayNight.NoActionBar" />
+
     <style name="Theme.TgPhotoLy" parent="TgPhotoLySystemBars">
         <item name="android:soundEffectsEnabled">false</item>
-        <item name="colorPrimary">@color/app_flag_blue</item>
+        <item name="colorPrimary">?attr/tgAccent</item>
         <item name="colorPrimaryDark">@android:color/transparent</item>
-        <item name="colorAccent">@color/app_accent</item>
+        <item name="colorAccent">?attr/tgAccent</item>
         <item name="colorControlHighlight">@color/app_ripple_secondary</item>
-        <item name="android:colorBackground">@color/app_background</item>
-        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">?attr/tgBackground</item>
+        <item name="android:windowBackground">?attr/tgBackground</item>
         <item name="android:textColorPrimary">@color/app_ink</item>
         <item name="android:textColorSecondary">@color/app_muted</item>
-        <item name="android:colorBackgroundFloating">@color/glass_dialog_bg</item>
+        <item name="android:colorBackgroundFloating">@color/app_surface</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/app_light_bars</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.TgPhotoLy.GlassDialog</item>
+
+        <!-- Base tokens (Light in values/, Theme B Plum-Taro Velvet in values-night/) -->
+        <item name="tgBackground">@color/app_background</item>
+        <item name="tgSurfaceTonal">@color/app_surface_tonal</item>
+        <item name="tgAccent">@color/app_accent</item>
+        <item name="tgAccentBtn">@color/app_accent_btn</item>
+        <item name="tgAccentBtnPressed">@color/app_accent_btn_pressed</item>
+        <item name="tgAccentInk">@color/app_accent_ink</item>
+        <item name="tgPrimaryContainer">@color/app_primary_container</item>
+        <item name="tgSecondaryContainer">@color/app_secondary_container</item>
+        <item name="tgAudioInk">@color/app_audio_ink</item>
+        <item name="tgSwitchTrackOn">@color/switch_track_on</item>
+        <item name="tgMixPhoto">@color/mix_bar_photo</item>
+        <item name="tgMixVideo">@color/mix_bar_video</item>
+        <item name="tgMixAudio">@color/mix_bar_audio</item>
+
+        <item name="tgSubtileSky">@color/app_subtile_sky</item>
+        <item name="tgSubtilePink">@color/app_subtile_pink</item>
+        <item name="tgSubtileNeutral">@color/app_subtile_neutral</item>
+        <item name="tgRecessed">@color/app_recessed</item>
+        <item name="tgCloverBg">@color/app_clover_bg</item>
+        <item name="tgCloverInk">@color/app_clover_ink</item>
+        <item name="tgSubpillBg">@color/app_subpill_bg</item>
+        <item name="tgSubpillInk">@color/app_subpill_ink</item>
+        <item name="tgSkySoft">@color/app_sky_soft</item>
+        <item name="tgSkyInk">@color/app_sky_ink</item>
+        <item name="tgPinkAccent">@color/app_pink_accent</item>
+        <item name="tgPinkSoft">@color/app_pink_soft</item>
+        <item name="tgPinkInk">@color/app_pink_ink</item>
+        <item name="tgDockBg">@color/app_dock_bg</item>
+        <item name="tgCheckTick">@color/app_check_tick</item>
+        <item name="tgWaveStart">@color/app_wave_start</item>
+        <item name="tgWaveEnd">@color/app_wave_end</item>
+    </style>
+
+    <!-- Appearance.FLAG Signature Blue-Pink-White Overlay -->
+    <style name="ThemeOverlay.TgPhotoLy.Flag" parent="">
+        <item name="tgBackground">@color/flag_background</item>
+        <item name="tgSurfaceTonal">@color/flag_surface_tonal</item>
+        <item name="tgAccent">@color/flag_accent</item>
+        <item name="tgAccentBtn">@color/flag_accent_btn</item>
+        <item name="tgAccentBtnPressed">@color/flag_accent_btn_pressed</item>
+        <item name="tgAccentInk">@color/flag_accent_ink</item>
+        <item name="tgPrimaryContainer">@color/flag_primary_container</item>
+        <item name="tgSecondaryContainer">@color/flag_secondary_container</item>
+        <item name="tgAudioInk">@color/flag_audio_ink</item>
+        <item name="tgSwitchTrackOn">@color/flag_switch_track_on</item>
+        <item name="tgMixPhoto">@color/flag_mix_bar_photo</item>
+        <item name="tgMixVideo">@color/flag_mix_bar_video</item>
+        <item name="tgMixAudio">@color/flag_mix_bar_audio</item>
+
+        <item name="tgSubtileSky">@color/flag_subtile_sky</item>
+        <item name="tgSubtilePink">@color/flag_subtile_pink</item>
+        <item name="tgSubtileNeutral">@color/flag_surface_tonal</item>
+        <item name="tgRecessed">@color/flag_recessed</item>
+        <item name="tgCloverBg">@color/flag_clover_bg</item>
+        <item name="tgCloverInk">@color/flag_clover_ink</item>
+        <item name="tgSubpillBg">@color/flag_subpill_bg</item>
+        <item name="tgSubpillInk">@color/flag_subpill_ink</item>
+        <item name="tgSkySoft">@color/flag_primary_container</item>
+        <item name="tgSkyInk">@color/flag_accent_ink</item>
+        <item name="tgPinkAccent">@color/flag_pink_accent</item>
+        <item name="tgPinkSoft">@color/flag_secondary_container</item>
+        <item name="tgPinkInk">@color/flag_audio_ink</item>
+        <item name="tgDockBg">@color/flag_dock_bg</item>
+        <item name="tgWaveStart">@color/flag_wave_start</item>
+        <item name="tgWaveEnd">@color/flag_wave_end</item>
     </style>
 
     <style name="ThemeOverlay.TgPhotoLy.GlassDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:soundEffectsEnabled">false</item>
         <item name="android:windowBackground">@drawable/dialog_glass_background</item>
-        <item name="colorAccent">@color/app_accent</item>
+        <item name="colorAccent">?attr/tgAccent</item>
         <item name="android:textColorPrimary">@color/app_ink</item>
         <item name="android:textColorSecondary">@color/app_muted</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.TgPhotoLy.DialogButton</item>
@@ -38,12 +106,13 @@
         <item name="android:textColor">@color/primary_text</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/ui_body_text</item>
-        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>
         <item name="android:paddingStart">@dimen/ui_space_16</item>
         <item name="android:paddingEnd">@dimen/ui_space_16</item>
         <item name="android:paddingTop">@dimen/ui_space_12</item>
         <item name="android:paddingBottom">@dimen/ui_space_12</item>
+        <item name="android:elevation">0dp</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">2</item>
         <item name="android:stateListAnimator">@animator/glass_button_press</item>
@@ -52,34 +121,93 @@
     <style name="Widget.TgPhotoLy.Secondary" parent="Widget.TgPhotoLy.Primary">
         <item name="android:background">@drawable/button_secondary</item>
         <item name="android:textColor">@color/secondary_text</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
+        <item name="android:minHeight">44dp</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.TextButton" parent="Widget.TgPhotoLy.Secondary">
+    <style name="Widget.TgPhotoLy.SecondaryOnTonal" parent="Widget.TgPhotoLy.Secondary">
+        <item name="android:background">@drawable/button_secondary_on_tonal</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.TextButton" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/glass_press_darken_rounded</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/tgSkyInk</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
+        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minWidth">@dimen/ui_touch_target</item>
         <item name="android:paddingStart">@dimen/ui_space_12</item>
         <item name="android:paddingEnd">@dimen/ui_space_12</item>
+        <item name="android:paddingTop">@dimen/ui_space_8</item>
+        <item name="android:paddingBottom">@dimen/ui_space_8</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">2</item>
     </style>
 
     <style name="Widget.TgPhotoLy.DrawerItem" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginBottom">@dimen/ui_space_4</item>
-        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>
         <item name="android:gravity">start|center_vertical</item>
         <item name="android:paddingStart">@dimen/ui_space_16</item>
         <item name="android:paddingEnd">@dimen/ui_space_16</item>
-        <item name="android:paddingTop">@dimen/ui_space_8</item>
-        <item name="android:paddingBottom">@dimen/ui_space_8</item>
+        <item name="android:paddingTop">@dimen/ui_row_padding_v</item>
+        <item name="android:paddingBottom">@dimen/ui_row_padding_v</item>
         <item name="android:drawablePadding">@dimen/ui_space_12</item>
-        <item name="android:drawableTint">@color/nav_text</item>
-        <item name="android:background">@drawable/nav_background</item>
+        <item name="android:drawableTint">@color/app_secondary_ink</item>
+        <item name="android:background">@drawable/glass_press_darken_rounded</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">@color/nav_text</item>
+        <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_body_text</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">2</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:stateListAnimator">@animator/glass_button_press</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.SegmentItem" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/segment_item_bg</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:minWidth">@dimen/ui_touch_target</item>
+        <item name="android:paddingStart">@dimen/ui_space_12</item>
+        <item name="android:paddingEnd">@dimen/ui_space_12</item>
+        <item name="android:paddingTop">@dimen/ui_space_8</item>
+        <item name="android:paddingBottom">@dimen/ui_space_8</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/segment_text</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.ScopeChip" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/scope_chip_bg</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">@dimen/ui_space_4</item>
+        <item name="android:paddingBottom">@dimen/ui_space_4</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/chip_photo_text</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.SectionLabel" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_caption_text</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:accessibilityHeading">true</item>
     </style>
 </resources>

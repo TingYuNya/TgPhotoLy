@@ -3,24 +3,30 @@
     <item>
         <selector>
             <item android:state_enabled="false" android:drawable="@drawable/button_disabled_background" />
-            <item android:state_activated="true" android:state_pressed="true" android:drawable="@drawable/button_realtime_active_pressed_bg" />
-            <item android:state_pressed="true" android:drawable="@drawable/button_primary_pressed_bg" />
-            <item android:state_activated="true" android:state_focused="true">
+            <item android:state_activated="true" android:state_pressed="true">
                 <shape>
-                    <solid android:color="@color/button_glow_rose" />
-                    <stroke android:width="@dimen/ui_stroke" android:color="@color/button_focus_ring" />
+                    <solid android:color="?attr/tgAccentBtnPressed" />
                     <corners android:radius="@dimen/ui_control_radius" />
                 </shape>
             </item>
-            <item android:state_activated="true" android:drawable="@drawable/button_realtime_active_bg" />
-            <item android:state_focused="true">
+            <item android:state_activated="true">
                 <shape>
-                    <solid android:color="@color/app_flag_blue" />
-                    <stroke android:width="@dimen/ui_stroke" android:color="@color/button_focus_ring" />
+                    <solid android:color="?attr/tgAccentBtn" />
                     <corners android:radius="@dimen/ui_control_radius" />
                 </shape>
             </item>
-            <item android:drawable="@drawable/button_primary_background" />
+            <item android:state_pressed="true">
+                <shape>
+                    <solid android:color="@color/app_paused_cta_bg_pressed" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="@color/app_paused_cta_bg" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
         </selector>
     </item>
     <item android:id="@android:id/mask">

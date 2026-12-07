@@ -61,5 +61,67 @@ internal fun recordingCaption(file: RecordingFile, participant: String? = null, 
     }
     val details = listOfNotNull(timestamp, duration, participant?.let(TextUtils::htmlEncode))
         .joinToString(" ").takeIf { it.isNotEmpty() }
-    return listOfNotNull(details, part).joinToString("\n")
+    val encodedPart = part?.let(TextUtils::htmlEncode)
+    return truncateTelegramHtmlCaption(listOfNotNull(details, encodedPart).joinToString("\n"))
+}
+
+private const val TELEGRAM_CAPTION_MAX_CODE_POINTS = 1024
+private val htmlEntityPrefix = Regex("""^&(?:#[0-9]{1,7}|#x[0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,15});""")
+
+/** 按 Unicode 码点安全截断 Telegram HTML Caption（≤ 1024），保留完整实体、代理对及 `<u>` 标签闭合。 */
+internal fun truncateTelegramHtmlCaption(
+    html: String,
+    maxCodePoints: Int = TELEGRAM_CAPTION_MAX_CODE_POINTS
+): String {
+    if (maxCodePoints <= 0) return ""
+    if (html.codePointCount(0, html.length) <= maxCodePoints) return html
+    val out = StringBuilder(html.length.coerceAtMost(maxCodePoints * 2))
+    var used = 0
+    var openUnderline = 0
+    var i = 0
+    val len = html.length
+    while (i < len) {
+        val reserved = openUnderline * 4 // "</u>" 占 4 个码点
+        if (html.startsWith("<u>", i)) {
+            // 至少为 "<u>" + 1 个码点 + "</u>" 预留空间，避免截断后留下未闭合或空标签。
+            if (used + 3 + 1 + reserved + 4 > maxCodePoints) break
+            out.append("<u>")
+            used += 3
+            openUnderline++
+            i += 3
+            continue
+        }
+        if (html.startsWith("</u>", i) && openUnderline > 0) {
+            out.append("</u>")
+            used += 4
+            openUnderline--
+            i += 4
+            continue
+        }
+        if (html[i] == '&') {
+            val entity = htmlEntityPrefix.find(html.substring(i, minOf(len, i + 20)))?.value
+            if (entity != null) {
+                val cpCount = entity.codePointCount(0, entity.length)
+                if (used + cpCount + reserved > maxCodePoints) break
+                out.append(entity)
+                used += cpCount
+                i += entity.length
+                continue
+            }
+        }
+        val cp = Character.codePointAt(html, i)
+        if (used + 1 + reserved > maxCodePoints) break
+        out.appendCodePoint(cp)
+        used += 1
+        i += Character.charCount(cp)
+    }
+    while (openUnderline > 0) {
+        if (out.length >= 3 && out.substring(out.length - 3) == "<u>") {
+            out.setLength(out.length - 3)
+        } else {
+            out.append("</u>")
+        }
+        openUnderline--
+    }
+    return out.toString()
 }

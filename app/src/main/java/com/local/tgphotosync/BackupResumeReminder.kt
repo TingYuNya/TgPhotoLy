@@ -38,7 +38,11 @@ class BackupResumeReminder : JobService() {
                 .setContentTitle(context.getString(R.string.resume_reminder_title))
                 .setContentText(context.getString(R.string.resume_reminder_body))
                 .setContentIntent(open).setAutoCancel(true).setSilent(true).build()
-            context.getSystemService(NotificationManager::class.java).notify(ID, notice)
+            try {
+                context.getSystemService(NotificationManager::class.java).notify(ID, notice)
+            } catch (_: SecurityException) {
+                // 系统可能在权限检查与发送通知之间撤销通知权限。
+            }
         }
     }
 

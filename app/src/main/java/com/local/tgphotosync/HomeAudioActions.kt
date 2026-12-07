@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import com.local.tgphotosync.ui.SafeIntents
 import java.util.concurrent.Executors
 
 /** 主页只控制用户选定的新增录音。历史录音由原录音机页面显式开启。 */
@@ -21,7 +22,8 @@ internal class HomeAudioActions(
     private val startSelected: () -> Unit,
     private val openRealtimeTarget: () -> Unit,
     private val refresh: () -> Unit
-) {
+) : AutoCloseable {
+    private val io = Executors.newSingleThreadExecutor()
     private var permissionRoute = savedState?.getString("homeAudioPermissionRoute")
     private var authorizedStart = savedState?.getString("homeAudioAuthorizedStart")
     private var receipt: RecordingReceipt? = null
@@ -200,15 +202,13 @@ internal class HomeAudioActions(
         }
         if (missing.isNotEmpty() || !SyncContinuity.canShowSyncNotification(activity)) {
             val audioMissing = !RecordingLibrary.granted(activity)
-            val intent = if (audioMissing) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", activity.packageName, null))
-            else Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
-                .putExtra(Settings.EXTRA_CHANNEL_ID, SyncService.CHANNEL)
             AlertDialog.Builder(activity)
                 .setMessage(if (audioMissing) R.string.home_audio_access_needed else R.string.home_audio_notice_needed)
                 .setNegativeButton(R.string.cancel_action, null)
-                .setPositiveButton(R.string.nav_settings) { _, _ -> activity.startActivity(intent) }.show()
+                .setPositiveButton(R.string.nav_settings) { _, _ ->
+                    if (audioMissing) SafeIntents.openAppDetails(activity)
+                    else SafeIntents.openChannelNotifications(activity, SyncService.CHANNEL)
+                }.show()
             return
         }
         authorizedStart = route.key
@@ -248,7 +248,7 @@ internal class HomeAudioActions(
 
     private fun notice(message: String) = Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
 
-    private companion object {
-        val io = Executors.newSingleThreadExecutor()
+    override fun close() {
+        io.shutdownNow()
     }
 }

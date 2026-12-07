@@ -24,6 +24,12 @@ internal enum class LogMediaScope(val storedValue: String) {
 
 internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 18) {
 
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.rawQuery("PRAGMA busy_timeout = 5000", null).use { it.moveToFirst() }
+    }
+
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
 

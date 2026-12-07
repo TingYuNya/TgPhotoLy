@@ -45,6 +45,7 @@ internal class LargeFileActivity : AppCompatActivity() {
             finish()
             return
         }
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_large_file)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnLargeFileBack, R.id.largeFileScrollContent)

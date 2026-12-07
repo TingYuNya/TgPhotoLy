@@ -16,17 +16,39 @@
         android:descendantFocusability="beforeDescendants"
         android:focusableInTouchMode="true"
         android:orientation="vertical"
-        android:paddingStart="@dimen/ui_space_16"
-        android:paddingTop="@dimen/ui_space_16"
-        android:paddingEnd="@dimen/ui_space_16"
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
         android:paddingBottom="@dimen/ui_space_24">
 
-        <Button
-            android:id="@+id/btnRealtimeBack"
-            style="@style/Widget.TgPhotoLy.TextButton"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/nav_return_up" />
+            android:layout_marginBottom="@dimen/ui_space_8"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnRealtimeBack"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:text="@string/nav_return_up"
+                android:textColor="@color/app_ink" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btnReturnHome"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_return_home" />
+        </LinearLayout>
 
         <include
             android:id="@id/realtimeRouteCards"

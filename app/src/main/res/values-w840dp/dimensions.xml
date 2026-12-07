@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Airy Tablet (>=840dp) Hero & Subtile Scaling -->
+    <dimen name="ui_hero_padding_h">17dp</dimen>
+    <dimen name="ui_hero_clover_size">46dp</dimen>
+    <dimen name="ui_hero_clover_margin">11dp</dimen>
+    <dimen name="ui_hero_narutomaki_size">82dp</dimen>
+    <dimen name="ui_hero_title_size">20sp</dimen>
+    <dimen name="ui_hero_subpill_text">12sp</dimen>
+    <dimen name="ui_archive_subtile_h_pad">13dp</dimen>
+    <dimen name="ui_archive_subtile_bottom_pad">18dp</dimen>
+    <dimen name="ui_archive_sub_text">12sp</dimen>
+    <dimen name="ui_spark_width">56dp</dimen>
+    <dimen name="ui_spark_height">20dp</dimen>
+</resources>

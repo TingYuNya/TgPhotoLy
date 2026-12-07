@@ -21,9 +21,13 @@ internal object ForwardingRoutes {
     private const val LEGACY_BOT = "legacy_history_bot"
     private const val HISTORY_CREDENTIAL_REVISION = "history_credential_revision"
     private const val LIVE_CREDENTIAL_REVISION = "live_credential_revision"
+    private const val REJECTED_PREFIX = "rejected_"
+    private const val REJECTED_ORDER_KEY = "credential_rejected_order"
+    private const val MAX_REJECTED_CREDENTIALS = 32
     private const val MAX_CHAT_ID = 4_503_599_627_370_495L
     private const val INVALID = "请到「历史相册同步 → 转发方向」核验并保存目标"
     private val yearPattern = Regex("[0-9]{4}")
+    private val rejectionLock = Any()
 
     private data class Saved(val bot: String, val options: ForwardingOptions, val credentialRevision: Long)
 
@@ -35,12 +39,33 @@ internal object ForwardingRoutes {
 
     private fun rejectionKey(token: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
-        return "rejected_" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+        return REJECTED_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
     }
 
     fun recordRejectedCredential(context: Context, token: String, code: Int = 401): Boolean {
         if (code != 401) return false
-        return credentialPrefs(context).edit().putInt(rejectionKey(token), code).commit()
+        synchronized(rejectionLock) {
+            val prefs = credentialPrefs(context)
+            val key = rejectionKey(token)
+            val order = prefs.getString(REJECTED_ORDER_KEY, null)
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filterTo(ArrayList()) { it.startsWith(REJECTED_PREFIX) }
+                ?: ArrayList()
+            for (existing in prefs.all.keys) {
+                if (existing.startsWith(REJECTED_PREFIX) && existing !in order) {
+                    order.add(existing)
+                }
+            }
+            order.remove(key)
+            order.add(key)
+            val editor = prefs.edit().putInt(key, code)
+            while (order.size > MAX_REJECTED_CREDENTIALS) {
+                editor.remove(order.removeAt(0))
+            }
+            editor.putString(REJECTED_ORDER_KEY, order.joinToString(","))
+            return editor.commit()
+        }
     }
 
     fun credentialRejection(context: Context, token: String): String? {
@@ -56,6 +81,10 @@ internal object ForwardingRoutes {
     // 录音和相册传输会频繁核对令牌是否变化。按密文缓存解密结果，避免每次都调用 Keystore。
     private val opened = HashMap<String, String>()
 
+    fun clearDecryptedCache() = synchronized(tokenLock) {
+        opened.clear()
+    }
+
     // 令牌以 Keystore 密文保存。旧版明文在首次读取时改写为密文；安全存储暂不可用时保留原值，下次再试。
     private fun storedToken(context: Context, key: String): String? = synchronized(tokenLock) {
         val prefs = credentialPrefs(context)
@@ -69,12 +98,14 @@ internal object ForwardingRoutes {
         }
         if (raw == null || !BotTokenVault.isSealed(raw)) return@synchronized raw
         opened[raw]?.let { return@synchronized it }
-        BotTokenVault.open(raw).also { token ->
-            // 解不开时不缓存，系统恢复安全存储后可以再次读取。实时与历史两个令牌各占一项。
-            if (!token.isNullOrEmpty()) {
+        when (val result = BotTokenVault.openDetailed(raw)) {
+            is BotTokenVault.OpenResult.Plain -> {
+                // 解不开时不缓存，系统恢复安全存储后可以再次读取。实时与历史两个令牌各占一项。
                 if (opened.size >= 4) opened.clear()
-                opened[raw] = token
+                opened[raw] = result.value
+                result.value
             }
+            BotTokenVault.OpenResult.Empty, BotTokenVault.OpenResult.Unavailable -> ""
         }
     }
 
@@ -85,29 +116,42 @@ internal object ForwardingRoutes {
 
     fun saveBotToken(context: Context, token: String, history: Boolean): Boolean =
         SyncService.withPausedSync {
-            if (credentialRejection(context, token) != null) return@withPausedSync false
+            val normalized = if (token.isEmpty()) "" else runCatching { SyncConfig.validateToken(token) }.getOrNull()
+                ?: return@withPausedSync false
+            if (normalized.isNotEmpty() && credentialRejection(context, normalized) != null) {
+                return@withPausedSync false
+            }
             synchronized(tokenLock) {
                 val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
                 val oldRealtimeRaw = prefs.getString(SyncConfig.KEY_TOKEN, null)
                 val oldHistoryRaw = prefs.getString(SyncConfig.KEY_HISTORY_TOKEN, null)
-                val oldRealtime = BotTokenVault.open(oldRealtimeRaw)
-                val oldHistory = BotTokenVault.open(oldHistoryRaw)
+                val oldRealtimeResult = BotTokenVault.openDetailed(oldRealtimeRaw)
+                val oldHistoryResult = BotTokenVault.openDetailed(oldHistoryRaw)
+                // 历史令牌尚未独立保存且旧实时密文暂不可解开时，拒绝继承为空串，避免覆盖历史凭据。
+                if (!history && oldHistoryRaw == null && oldRealtimeResult is BotTokenVault.OpenResult.Unavailable) {
+                    return@withPausedSync false
+                }
+                val oldRealtime = (oldRealtimeResult as? BotTokenVault.OpenResult.Plain)?.value
+                    ?: if (oldRealtimeRaw == null) null else ""
+                val oldHistory = (oldHistoryResult as? BotTokenVault.OpenResult.Plain)?.value
+                    ?: if (oldHistoryRaw == null) null else ""
                 val oldLegacyBot = prefs.getString(LEGACY_BOT, null)
                 val oldToken = if (history) oldHistory ?: oldRealtime else oldRealtime
                 val revisionKey = if (history) HISTORY_CREDENTIAL_REVISION else LIVE_CREDENTIAL_REVISION
                 val oldRevision = credentialRevision(context, history)
                 // 加密失败时不保存，绝不退回明文。
-                val sealed = try { BotTokenVault.seal(token) } catch (_: BotTokenVault.VaultUnavailable) {
+                val sealed = try { BotTokenVault.seal(normalized) } catch (_: BotTokenVault.VaultUnavailable) {
                     return@withPausedSync false
                 }
                 val editor = prefs.edit()
-                if (oldToken != token) editor.putLong(revisionKey, oldRevision + 1L)
+                if (oldToken != normalized) editor.putLong(revisionKey, oldRevision + 1L)
                 if (history) {
                     editor.putString(SyncConfig.KEY_HISTORY_TOKEN, sealed)
                 } else {
                     editor.putString(SyncConfig.KEY_TOKEN, sealed)
                     if (oldHistoryRaw == null) {
-                        val inherited = try { BotTokenVault.seal(oldRealtime.orEmpty()) } catch (_: BotTokenVault.VaultUnavailable) {
+                        val inheritedPlain = (oldRealtimeResult as? BotTokenVault.OpenResult.Plain)?.value.orEmpty()
+                        val inherited = try { BotTokenVault.seal(inheritedPlain) } catch (_: BotTokenVault.VaultUnavailable) {
                             return@withPausedSync false
                         }
                         editor.putString(SyncConfig.KEY_HISTORY_TOKEN, inherited)
@@ -116,7 +160,12 @@ internal object ForwardingRoutes {
                 if (oldLegacyBot == null && legacyRaw(context).isNotBlank()) {
                     editor.putString(LEGACY_BOT, botId((oldHistory ?: oldRealtime).orEmpty()).orEmpty())
                 }
-                if (editor.commit()) true else {
+                if (editor.commit()) {
+                    // 令牌变更或清空后立即清除失效密文对应的明文缓存。
+                    if (history) oldHistoryRaw?.let(opened::remove) else oldRealtimeRaw?.let(opened::remove)
+                    if (normalized.isEmpty() && oldHistoryRaw == null) opened.clear()
+                    true
+                } else {
                     prefs.edit().putString(SyncConfig.KEY_TOKEN, oldRealtimeRaw)
                         .putString(SyncConfig.KEY_HISTORY_TOKEN, oldHistoryRaw)
                         .putLong(revisionKey, oldRevision)

@@ -17,9 +17,9 @@ class TgPhotoLyApplication : Application() {
 }
 
 internal enum class Appearance(@StringRes val label: Int, val nightMode: Int, @DrawableRes val icon: Int) {
+    FLAG(R.string.theme_flag, AppCompatDelegate.MODE_NIGHT_NO, R.drawable.ic_theme_palette),
     LIGHT(R.string.theme_light, AppCompatDelegate.MODE_NIGHT_NO, R.drawable.ic_theme_light),
-    DARK(R.string.theme_dark, AppCompatDelegate.MODE_NIGHT_YES, R.drawable.ic_theme_dark),
-    FLAG(R.string.theme_flag, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, R.drawable.ic_theme_palette);
+    DARK(R.string.theme_dark, AppCompatDelegate.MODE_NIGHT_YES, R.drawable.ic_theme_dark);
 
     val next: Appearance get() = entries[(ordinal + 1) % entries.size]
 
@@ -28,21 +28,27 @@ internal enum class Appearance(@StringRes val label: Int, val nightMode: Int, @D
         prefs.edit().putString(KEY, name).apply()
         val currentNight = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val targetNight = when (this) {
-            LIGHT -> Configuration.UI_MODE_NIGHT_NO
+            FLAG, LIGHT -> Configuration.UI_MODE_NIGHT_NO
             DARK -> Configuration.UI_MODE_NIGHT_YES
-            FLAG -> activity.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         }
         AppCompatDelegate.setDefaultNightMode(nightMode)
-        // 明暗未变时 AppCompat 不会重建窗口，但旗帜底图和卡片仍需重新加载。
+        // 明暗未变（例如 蓝粉白 <-> 浅色）时 AppCompat 不会重建窗口，需要手动重建以刷新主题覆盖和底图。
         if (currentNight == targetNight) activity.recreate()
     }
 
     companion object {
         private const val PREFS = "appearance"
         private const val KEY = "palette"
+
         fun current(context: Context): Appearance {
             val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             return entries.firstOrNull { it.name == saved } ?: FLAG
+        }
+
+        fun applyThemeOverlay(activity: AppCompatActivity) {
+            if (current(activity) == FLAG) {
+                activity.theme.applyStyle(R.style.ThemeOverlay_TgPhotoLy_Flag, true)
+            }
         }
     }
 }

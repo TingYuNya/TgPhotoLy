@@ -17,7 +17,7 @@
         android:paddingStart="@dimen/ui_space_16"
         android:paddingTop="@dimen/ui_space_4"
         android:paddingEnd="@dimen/ui_space_16"
-        android:paddingBottom="@dimen/ui_space_16">
+        android:paddingBottom="@dimen/ui_dock_clearance">
 
         <TextView
             android:layout_width="match_parent"

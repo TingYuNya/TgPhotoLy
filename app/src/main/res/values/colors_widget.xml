@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg_start">#FFFFFF</color>
+    <color name="widget_bg_end">#EEF7FE</color>
+    <color name="widget_wide_bg">#F7FFFFFF</color>
+    <color name="widget_ink">#172231</color>
+    <color name="widget_muted">#5C6E84</color>
+    <color name="widget_sky_chip">#E7F6FE</color>
+    <color name="widget_sky_ink">#0A618A</color>
+    <color name="widget_pink_chip">#FDEEF3</color>
+    <color name="widget_pink_ink">#9A2E4B</color>
+</resources>

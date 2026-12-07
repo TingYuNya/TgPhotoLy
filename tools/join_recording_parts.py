@@ -16,13 +16,28 @@ PART_BYTES = 45 * 1024 * 1024
 SINGLE_LIMIT = 50_000_000
 COPY_BUFFER = 1024 * 1024
 PART_NAME = re.compile(r"(.+)\.([0-9a-f]{12})\.part([0-9]+)-of-([1-9][0-9]*)", re.DOTALL)
+WINDOWS_RESERVED_NAMES = frozenset({
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+})
 
 
 class JoinError(Exception):
     pass
 
 
-def parse_part(path):
+def validate_output_name(name):
+    if not name or name in {".", ".."}:
+        raise JoinError("还原后的文件名无效。请使用 --output 指定安全的输出文件名。")
+    if name.endswith((" ", ".")):
+        raise JoinError("还原后的文件名不能以空格或点结尾。请使用 --output 指定安全的输出文件名。")
+    stem = name.split(".", 1)[0].rstrip(" ").upper()
+    if stem in WINDOWS_RESERVED_NAMES:
+        raise JoinError("还原后的文件名包含 Windows 保留设备名。请使用 --output 指定安全的输出文件名。")
+
+
+def parse_part(path, validate_default_output=True):
     match = PART_NAME.fullmatch(path.name)
     if match is None:
         raise JoinError("分片文件名格式不完整。请使用从 Telegram 下载的原名。")
@@ -34,6 +49,8 @@ def parse_part(path):
     width = max(3, len(count_text))
     if original_name in {".", ".."} or count < 2 or not 1 <= number <= count or number_text != f"{number:0{width}d}":
         raise JoinError("分片编号与总片数不符。请检查下载的文件名。")
+    if validate_default_output:
+        validate_output_name(original_name)
     if not path.is_file():
         raise JoinError(f"找不到分片「{path.name}」。请先下载文件。")
     return original_name, checksum, count_text, count, width
@@ -103,8 +120,13 @@ def publish(staged, destination):
 
 
 def restore(part, destination):
-    original_name, checksum, count_text, count, width = parse_part(part)
-    destination = destination if destination is not None else part.with_name(original_name)
+    original_name, checksum, count_text, count, width = parse_part(
+        part, validate_default_output=(destination is None)
+    )
+    if destination is None:
+        destination = part.with_name(original_name)
+    else:
+        validate_output_name(destination.name)
     if os.path.lexists(destination):
         raise FileExistsError(destination)
     if not destination.parent.is_dir():

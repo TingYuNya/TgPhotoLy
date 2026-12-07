@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <!-- Group 2: Bot Token & Privacy Security -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_security" />
+
+    <com.local.tgphotosync.FrostedGlassLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp"
+        app:glassVariant="card">
+
+        <Button
+            android:id="@+id/btnSettingsBotToken"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_chevron_right"
+            android:drawableStart="@drawable/ic_contact_telegram"
+            android:text="@string/nav_bot_token" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/settings_privacy_shield_title"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/settings_privacy_shield_desc"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+    </com.local.tgphotosync.FrostedGlassLayout>
+
+    <!-- Group 3: Sync Preferences -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_preferences" />
+
+    <com.local.tgphotosync.FrostedGlassLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp"
+        app:glassVariant="card">
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/swOriginalAttachment"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:minHeight="@dimen/ui_touch_target"
+            android:paddingHorizontal="16dp"
+            android:text="@string/attachment_require_original"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            app:thumbTint="@color/switch_thumb_tint"
+            app:trackTint="@color/switch_track_tint" />
+
+        <TextView
+            android:id="@+id/attachmentPrivacyHelp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="10dp"
+            android:text="@string/attachment_privacy_help"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_caption_text" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/swNativeMotionPhotos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:minHeight="@dimen/ui_touch_target"
+            android:paddingHorizontal="16dp"
+            android:text="@string/native_motion_photos"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text"
+            app:thumbTint="@color/switch_thumb_tint"
+            app:trackTint="@color/switch_track_tint" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="10dp"
+            android:text="@string/native_motion_photos_help"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_caption_text" />
+    </com.local.tgphotosync.FrostedGlassLayout>
+
+    <!-- Group 4: Advanced Tools, Guides, Disclaimer & Contacts -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_tools" />
+
+    <com.local.tgphotosync.FrostedGlassLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingVertical="4dp"
+        app:glassVariant="card">
+
+        <Button
+            android:id="@+id/btnSettingsCustomize"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_chevron_right"
+            android:drawableStart="@drawable/ic_brand"
+            android:drawableTint="@null"
+            android:text="@string/nav_customize" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <Button
+            android:id="@+id/btnSettingsAdvanced"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_chevron_right"
+            android:drawableStart="@drawable/ic_settings"
+            android:text="@string/nav_advanced_settings" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <Button
+            android:id="@+id/btnSettingsGuides"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_chevron_right"
+            android:drawableStart="@drawable/ic_drawer_help"
+            android:text="@string/drawer_help" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <Button
+            android:id="@+id/btnSettingsDisclaimer"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_chevron_right"
+            android:drawableStart="@drawable/ic_drawer_help"
+            android:text="@string/disclaimer_page_title" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <Button
+            android:id="@+id/btnContact"
+            style="@style/Widget.TgPhotoLy.DrawerItem"
+            android:drawableEnd="@drawable/ic_drawer_disclosure"
+            android:drawableStart="@drawable/ic_drawer_contact"
+            android:text="@string/drawer_contact" />
+
+        <LinearLayout
+            android:id="@+id/drawerContactLinks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="28dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnContactTelegram"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_contact_telegram"
+                android:drawableTint="?attr/tgAccent"
+                android:text="@string/contact_telegram" />
+
+            <Button
+                android:id="@+id/btnContactX"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableStart="@drawable/ic_contact_x"
+                android:drawableTint="@color/app_ink"
+                android:text="@string/contact_x" />
+        </LinearLayout>
+    </com.local.tgphotosync.FrostedGlassLayout>
+
+    <TextView
+        android:id="@+id/drawerVersion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:fontFamily="monospace"
+        android:gravity="center"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_caption_text" />
+</LinearLayout>

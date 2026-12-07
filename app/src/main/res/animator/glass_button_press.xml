@@ -3,26 +3,26 @@
     <item android:state_pressed="true">
         <set>
             <objectAnimator
-                android:duration="70"
+                android:duration="80"
                 android:propertyName="scaleX"
-                android:valueTo="0.972"
+                android:valueTo="0.99"
                 android:valueType="floatType" />
             <objectAnimator
-                android:duration="70"
+                android:duration="80"
                 android:propertyName="scaleY"
-                android:valueTo="0.972"
+                android:valueTo="0.99"
                 android:valueType="floatType" />
         </set>
     </item>
     <item>
         <set>
             <objectAnimator
-                android:duration="130"
+                android:duration="90"
                 android:propertyName="scaleX"
                 android:valueTo="1.0"
                 android:valueType="floatType" />
             <objectAnimator
-                android:duration="130"
+                android:duration="90"
                 android:propertyName="scaleY"
                 android:valueTo="1.0"
                 android:valueType="floatType" />

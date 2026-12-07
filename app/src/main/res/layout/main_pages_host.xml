@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <include android:id="@+id/homeScreen" layout="@layout/screen_home" />
+
+    <include android:id="@+id/overviewScreen" layout="@layout/screen_overview" android:visibility="gone" />
+
+    <include android:id="@+id/recordsScreen" layout="@layout/screen_records" android:visibility="gone" />
+
+    <include android:id="@+id/settingsScreen" layout="@layout/screen_settings" android:visibility="gone" />
+
+    <include android:id="@+id/botTokenScreen" layout="@layout/screen_bot_token" android:visibility="gone" />
+
+    <include android:id="@+id/advancedSettingsScreen" layout="@layout/screen_advanced_settings" android:visibility="gone" />
+
+    <include android:id="@+id/permissionsScreen" layout="@layout/screen_permissions" android:visibility="gone" />
+
+    <include android:id="@+id/helpScreen" layout="@layout/screen_help" android:visibility="gone" />
+
+    <include android:id="@+id/guidesLandingScreen" layout="@layout/screen_guides_landing" android:visibility="gone" />
+
+    <include android:id="@+id/developerGuideScreen" layout="@layout/screen_developer_guide" android:visibility="gone" />
+
+    <include android:id="@+id/disclaimerScreen" layout="@layout/screen_disclaimer" android:visibility="gone" />
+</merge>

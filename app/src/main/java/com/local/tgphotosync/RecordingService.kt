@@ -145,6 +145,7 @@ internal class RecordingService : BackupForegroundService() {
     private val main = Handler(Looper.getMainLooper())
     private var latestStartId = 0
     @Volatile private var session: String? = null
+    @Volatile private var sessionStartedWallMs = 0L
     private var homeMode = false
     @Volatile private var homeEvents: ArrayBlockingQueue<Unit>? = null
     private var task: Future<*>? = null
@@ -195,6 +196,9 @@ internal class RecordingService : BackupForegroundService() {
             }
         }
         if (wanted == null) { stopSelfResult(startId); return START_NOT_STICKY }
+        if (session != wanted || sessionStartedWallMs == 0L) {
+            sessionStartedWallMs = System.currentTimeMillis()
+        }
         try {
             startForeground(NOTICE, notice(wanted, homeRequested))
         } catch (_: RuntimeException) {
@@ -212,6 +216,7 @@ internal class RecordingService : BackupForegroundService() {
         activeSession = wanted
         activeHomeSession = wanted.takeIf { homeRequested }
         progress = "正在检查录音"
+        LiveCapsuleNotifier.notifyWidgets(this, force = true)
         task = worker.submit {
             var reason: String? = null
             try {
@@ -244,6 +249,7 @@ internal class RecordingService : BackupForegroundService() {
     private fun finish(run: String, home: Boolean, message: String) {
         if (home) HomeRecordingSync.finish(this, run, message)
         else if (RecordingSettings.prefs(this).getString("session", null) == run) paused(this, message)
+        LiveCapsuleNotifier.notifyWidgets(this, force = true)
     }
 
     private fun synchronize(run: String, home: Boolean): String? {
@@ -307,6 +313,9 @@ internal class RecordingService : BackupForegroundService() {
                     onRejectedCredential = { code -> ForwardingRoutes.recordRejectedCredential(this, token, code) },
                     includeCallParticipant = { RecordingCaptionSettings.includesCallParticipant(this) })
                 val liveTargets = homeRoute?.targets.orEmpty()
+                if (home && liveTargets.isEmpty()) {
+                    throw RecordingProblem("未配置有效的实时录音接收方向，请先在设置中核验转发方向。")
+                }
                 val livePumps = liveTargets.keys.associateWith(::pump)
                 val historyPump = historicalTarget?.let(::pump)
                 val blocked = mutableMapOf<String, String>()
@@ -359,7 +368,10 @@ internal class RecordingService : BackupForegroundService() {
                                             { file -> candidates[file]?.currentFile(this) }, open, sender,
                                             selected = { file -> candidates[file]?.selected(this) == true },
                                             guard = { beforeDelivery = it },
-                                            onParentSent = { HomeRecordingSync.refreshCount(this, journal) })
+                                            onParentSent = {
+                                                HomeRecordingSync.refreshCount(this, journal)
+                                                LiveCapsuleNotifier.notifyWidgets(this, force = false)
+                                            })
                                     } catch (hold: RecordingTargetBlocked) {
                                         blocked[target] = checkNotNull(hold.message)
                                     }
@@ -420,22 +432,25 @@ internal class RecordingService : BackupForegroundService() {
         val pause = PendingIntent.getService(this, NOTICE, Intent(this, RecordingService::class.java)
             .setAction(PAUSE).putExtra("session", run), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val twoTargets = home && runCatching { RecordingConsent.liveRoute(this).targets.size == 2 }.getOrDefault(false)
-        val public = NotificationCompat.Builder(this, SyncService.CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("录音备份运行中").setContentText(if (twoTargets) "备份至两个方向，可在通知中暂停" else "可在通知中暂停").setContentIntent(open)
-            .addAction(0, "暂停", pause).setSilent(true).build()
-        return NotificationCompat.Builder(this, SyncService.CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(getString(R.string.lock_notice_recording))
-            .setContentText(if (twoTargets) "备份至两个已核验的接收方向，可在通知中暂停" else getString(R.string.lock_notice_active))
-            .setContentIntent(open)
-            .addAction(0, "暂停", pause).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setOnlyAlertOnce(true).setSilent(true).setOngoing(true).build()
+        return LiveCapsuleNotifier.buildRecordingNotification(
+            context = this,
+            channelId = SyncService.CHANNEL,
+            title = getString(R.string.lock_notice_recording),
+            contentText = if (twoTargets) "备份至两个已核验的接收方向，可在通知中暂停" else getString(R.string.lock_notice_active),
+            publicTitle = "录音备份运行中",
+            publicText = if (twoTargets) "备份至两个方向，可在通知中暂停" else "可在通知中暂停",
+            openIntent = open,
+            pauseIntent = pause,
+            startedAtWallMs = sessionStartedWallMs,
+            shortCriticalText = if (home) "实时录音" else "历史录音"
+        )
     }
 
-    private fun checkingNotice(): Notification = NotificationCompat.Builder(this, SyncService.CHANNEL)
-        .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("正在核对录音备份授权")
-        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setSilent(true).setOngoing(true)
-        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build()
+    private fun checkingNotice(): Notification = LiveCapsuleNotifier.buildRecordingCheckingNotification(
+        context = this,
+        channelId = SyncService.CHANNEL,
+        title = "正在核对录音备份授权"
+    )
 
     override fun onDataSyncTimeout() {
         session?.let { finish(it, homeMode, "系统后台备份时间已用完，已暂停。请打开应用重新确认后继续。") }
@@ -456,6 +471,7 @@ internal class RecordingService : BackupForegroundService() {
                     activeSession = null
                     activeHomeSession = null
                     progress = ""
+                    LiveCapsuleNotifier.notifyWidgets(this, force = true)
                 }
             }
         }

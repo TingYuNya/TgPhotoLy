@@ -18,7 +18,7 @@ internal class TelegramRateGate(context: Context) {
         awaitAvailability(state, "channel_" + hashTarget(target), checkActive)
 
     fun serverWaitRemainingMs(): Long = synchronized(state) {
-        (state.globalDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        (state.globalDeadline - SystemClock.elapsedRealtime()).coerceIn(0L, MAX_RATE_WAIT_MS)
     }
 
     private fun awaitAvailability(gate: RateState, key: String, checkActive: () -> Unit) {
@@ -26,7 +26,7 @@ internal class TelegramRateGate(context: Context) {
             checkActive()
             val delay = synchronized(gate) { gate.remaining(key) }
             if (delay <= 0L) return
-            Thread.sleep(delay)
+            Thread.sleep(minOf(delay, WAIT_SLICE_MS))
         }
     }
 
@@ -63,7 +63,8 @@ internal class TelegramRateGate(context: Context) {
     fun deferAll(seconds: Int) {
         val gate = state
         synchronized(gate) {
-            val until = SystemClock.elapsedRealtime() + seconds.coerceAtLeast(1).toLong() * 1000L
+            val clamped = seconds.coerceIn(1, MAX_RATE_WAIT_SECONDS)
+            val until = SystemClock.elapsedRealtime() + clamped.toLong() * 1000L
             if (until > gate.globalDeadline) {
                 gate.globalDeadline = until
                 gate.save(GLOBAL_KEY, until)
@@ -73,7 +74,11 @@ internal class TelegramRateGate(context: Context) {
 
     private class RateState(context: Context) {
         private val prefs = context.getSharedPreferences("tg_sync_rate", Context.MODE_PRIVATE)
-        private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        private val boot = try {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        } catch (_: SecurityException) {
+            -1
+        }
         private val initializedAt = SystemClock.elapsedRealtime()
         val channels = HashMap<String, Long>()
         var globalDeadline = restore(GLOBAL_KEY)
@@ -96,7 +101,8 @@ internal class TelegramRateGate(context: Context) {
         }
 
         fun remaining(key: String): Long =
-            maxOf(channels.getOrPut(key) { restoreChannel(key) }, globalDeadline) - SystemClock.elapsedRealtime()
+            (maxOf(channels.getOrPut(key) { restoreChannel(key) }, globalDeadline) - SystemClock.elapsedRealtime())
+                .coerceAtMost(MAX_RATE_WAIT_MS)
 
         fun save(key: String, until: Long) {
             val edit = prefs.edit()
@@ -105,7 +111,7 @@ internal class TelegramRateGate(context: Context) {
         }
 
         private fun putDeadline(edit: SharedPreferences.Editor, key: String, until: Long) {
-            val remaining = (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            val remaining = (until - SystemClock.elapsedRealtime()).coerceIn(0L, MAX_RATE_WAIT_MS)
             edit.putLong("${key}elapsed", until)
                 .putLong("${key}wall", System.currentTimeMillis() + remaining)
                 .putInt("${key}boot", boot)
@@ -114,21 +120,28 @@ internal class TelegramRateGate(context: Context) {
         private fun restore(key: String): Long {
             val wall = prefs.getLong("${key}wall", 0L)
             if (wall == 0L) return 0L
-            return if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val restored = if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
                 prefs.getLong("${key}elapsed", 0L)
             } else {
-                SystemClock.elapsedRealtime() + (wall - System.currentTimeMillis()).coerceAtLeast(0L)
+                val nowWall = System.currentTimeMillis()
+                val remaining = if (wall <= nowWall) 0L else minOf(wall - nowWall, MAX_RATE_WAIT_MS)
+                nowElapsed + remaining
             }
+            return restored.coerceAtMost(nowElapsed + MAX_RATE_WAIT_MS)
         }
     }
 
-    private companion object {
-        const val MIN_INTERVAL_MS = 3050L
-        const val GLOBAL_KEY = "global_"
-        val sharedLock = Any()
-        var sharedState: RateState? = null
+    internal companion object {
+        const val MAX_RATE_WAIT_SECONDS = 3600
+        private const val MAX_RATE_WAIT_MS = MAX_RATE_WAIT_SECONDS * 1000L
+        private const val WAIT_SLICE_MS = 1000L
+        private const val MIN_INTERVAL_MS = 3050L
+        private const val GLOBAL_KEY = "global_"
+        private val sharedLock = Any()
+        private var sharedState: RateState? = null
 
-        fun hashTarget(target: String): String =
+        private fun hashTarget(target: String): String =
             MessageDigest.getInstance("SHA-256")
                 .digest(target.trim().lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) } + "_"

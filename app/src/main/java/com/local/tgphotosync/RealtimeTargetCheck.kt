@@ -282,7 +282,8 @@ private class RealtimeTargetChecker(
         val code = if (status in 200..299) reportedCode ?: status else status
         val http = if (status in 100..599) "（HTTP $status）" else ""
         if (code == 429) {
-            val seconds = (response?.optJSONObject("parameters")?.optInt("retry_after", 15) ?: 15).coerceAtLeast(1)
+            val seconds = (response?.optJSONObject("parameters")?.optLong("retry_after", 15L) ?: 15L)
+                .coerceIn(1L, TelegramRateGate.MAX_RATE_WAIT_SECONDS.toLong()).toInt()
             cooldownUntil = SystemClock.elapsedRealtime() + seconds * 1_000L
             rate.deferAll(seconds)
             fail("[TG-429] Telegram 检查请求限流$http，请至少等 $seconds 秒后重试。")

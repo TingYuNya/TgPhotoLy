@@ -62,6 +62,7 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_background_health)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnBackgroundHealthBack, R.id.backgroundHealthScrollContent)
@@ -78,10 +79,8 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
         networkStatus = findViewById(R.id.backgroundHealthNetworkState)
         btnDataSaver = findViewById(R.id.btnBackgroundHealthDataSaver)
         lastExitStatus.isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-        findViewById<View>(R.id.backgroundHealthRedmiCard).isVisible =
-            BackgroundAccessState.read(this).manufacturerAutostartNeedsCheck
-        findViewById<TextView>(R.id.backgroundHealthRedmiState)
-            .updateStatus(HealthStatus.CHECK, R.string.background_health_redmi_status)
+        bindMultiOemGuide()
+        findViewById<View>(R.id.backgroundHealthRedmiCard).isVisible = false
         SyncContinuity.ensureSyncNotificationChannel(this)
 
         findViewById<View>(R.id.btnBackgroundHealthMedia).setOnClickListener { openSettings(appDetails()) }
@@ -99,6 +98,41 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
             openSettings(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, appUri()), appDetails())
         }
         findViewById<View>(R.id.btnBackgroundHealthRedmi).setOnClickListener { openSettings(appDetails()) }
+    }
+
+    private fun bindMultiOemGuide() {
+        val guide = OemBackgroundGuide.detectGuide(this)
+        findViewById<TextView>(R.id.tvOemBrandPill).text = guide.brandLabel
+        findViewById<TextView>(R.id.tvOemRomLabel).text = guide.romLabel
+        findViewById<TextView>(R.id.tvOemStepsChecklist).text = guide.steps
+            .mapIndexed { idx, step -> "${idx + 1}. $step" }
+            .joinToString("\n")
+        findViewById<TextView>(R.id.tvOemLiveCapsuleNote).text = guide.liveCapsuleNote
+
+        val btnAutoStart = findViewById<View>(R.id.btnOemAutoStart)
+        btnAutoStart.isVisible = guide.hasAutoStartIntent
+        btnAutoStart.setOnClickListener {
+            if (!OemBackgroundGuide.openAutoStartSettings(this)) {
+                Toast.makeText(this, R.string.background_health_settings_unavailable, Toast.LENGTH_LONG).show()
+            }
+        }
+        val btnBgPolicy = findViewById<View>(R.id.btnOemBackgroundPolicy)
+        btnBgPolicy.isVisible = guide.hasBackgroundIntent
+        btnBgPolicy.setOnClickListener {
+            if (!OemBackgroundGuide.openBackgroundPolicySettings(this)) {
+                Toast.makeText(this, R.string.background_health_settings_unavailable, Toast.LENGTH_LONG).show()
+            }
+        }
+        findViewById<View>(R.id.btnOemBattery).setOnClickListener {
+            if (!OemBackgroundGuide.openBatteryOptimizationSettings(this)) {
+                Toast.makeText(this, R.string.background_health_settings_unavailable, Toast.LENGTH_LONG).show()
+            }
+        }
+        findViewById<View>(R.id.btnOemNotifications).setOnClickListener {
+            if (!OemBackgroundGuide.openNotificationSettings(this)) {
+                openNotificationSettings()
+            }
+        }
     }
 
     override fun onResume() {

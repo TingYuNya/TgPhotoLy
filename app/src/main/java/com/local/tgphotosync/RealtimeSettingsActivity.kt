@@ -29,6 +29,7 @@ internal class RealtimeSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_realtime_settings)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             findViewById<View>(android.R.id.content).importantForContentCapture =

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 4-Tab Bottom Navigation / Left Rail -->
+    <string name="tab_live">实时</string>
+    <string name="tab_history">历史</string>
+    <string name="tab_records">记录</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Root Tab Titles -->
+    <string name="tab_title_live">仪表盘</string>
+    <string name="tab_title_history">历史补传</string>
+    <string name="tab_title_records">同步记录</string>
+    <string name="tab_title_settings">设置</string>
+
+    <!-- Top Route Status -->
+    <string name="route_chip_direct">直连</string>
+    <string name="route_chip_direct_first">直连优先</string>
+    <string name="route_chip_node_first">节点优先</string>
+    <string name="route_chip_node_only">节点代理</string>
+
+    <!-- Tab 1: Expressive Bento Live Hero -->
+    <string name="hero_status_heading">状态</string>
+    <string name="hero_status_running_pill">✓ 运行中</string>
+    <string name="hero_status_paused_pill">已暂停</string>
+    <string name="hero_status_needs_config_pill">待配置</string>
+    <string name="hero_clover_live">TG</string>
+    <string name="hero_clover_history">相册</string>
+    <string name="hero_protected_total">已守护 %1$s 份</string>
+    <string name="hero_subpill_running">双通道 · %1$s</string>
+    <string name="hero_subpill_paused">断点已保存 · 点击恢复</string>
+    <string name="hero_subpill_needs_config">请先在设置核验接收窗口</string>
+    <string name="hero_footer_uptime">实时开关</string>
+    <string name="hero_footer_windows">活跃接收窗口</string>
+    <string name="narutomaki_toggle_cd">切换同步运行或暂停状态</string>
+
+    <string name="home_state_running">实时同步运行中</string>
+    <string name="home_state_paused">实时同步已暂停</string>
+    <string name="home_state_needs_config">待配置转发窗口</string>
+    <string name="home_elapsed_badge">%1$02d:%2$02d:%3$02d</string>
+    <string name="home_elapsed_idle">未开启</string>
+    <string name="home_hero_unit">份</string>
+    <string name="home_hero_records_link">零待核对 · 查看记录 →</string>
+    <string name="home_hero_alerts_summary">待核对 %1$d · 失败 %2$d →</string>
+    <string name="home_hero_pending_only">待核对 %1$d →</string>
+    <string name="home_hero_failed_only">失败 %1$d →</string>
+    <string name="home_archive_heading">实时归档</string>
+    <string name="home_archive_photos_title">照片与视频</string>
+    <string name="home_archive_audio_title">录音归档</string>
+    <string name="home_archive_photos_unit">张</string>
+    <string name="home_archive_audio_unit">条</string>
+    <string name="home_archive_sub_photos">含 %1$s 视频 · 窗口 1</string>
+    <string name="home_archive_sub_audio">%1$s · 窗口 2</string>
+    <string name="home_archive_audio_ok">零待核对</string>
+    <string name="home_archive_audio_pending">待核对 %1$d</string>
+    <string name="home_metric_photos_val">%1$s 张</string>
+    <string name="home_metric_videos_val">%1$s 段</string>
+    <string name="home_metric_audio_val">%1$s 条</string>
+    <string name="home_metric_photos_label">照片原件</string>
+    <string name="home_metric_videos_label">视频文件</string>
+    <string name="home_metric_audio_label">录音分片</string>
+
+    <!-- Tab 1: Verified Windows Summary -->
+    <string name="home_windows_heading">已核验转发窗口</string>
+    <string name="home_windows_adjust">管理窗口 →</string>
+    <string name="home_window_1_prefix">窗口 1 · %1$s</string>
+    <string name="home_window_2_prefix">窗口 2 · %1$s</string>
+    <string name="home_window_not_configured">尚未核验目标</string>
+    <string name="home_window_empty_hint">点击前往设置核验接收会话</string>
+    <string name="home_window_optional_hint">可选第二接收方向</string>
+    <string name="home_window_uses_history">沿用历史转发方向</string>
+    <string name="home_window_needs_reverify">已换令牌 · 待重新核验</string>
+    <string name="home_window_badge_photo_audio">已核验</string>
+    <string name="home_window_badge_photo">照片通道</string>
+    <string name="home_window_badge_audio">录音通道</string>
+    <string name="home_window_badge_idle">未选来源</string>
+    <string name="home_active_windows_multi">%1$s +1</string>
+
+    <!-- Tab 1: Realtime Sources (strictly avoids forbidden test word on homeScreen) -->
+    <string name="home_sources_heading">自动同步范围</string>
+    <string name="home_sources_enabled_count">已启用 %1$d 项</string>
+    <string name="home_sources_photo_group">相册通道 · 窗口 1</string>
+    <string name="home_sources_audio_group">录音通道 · 窗口 2</string>
+    <string name="home_sources_count_ratio">%1$d/%2$d</string>
+    <string name="home_tile_other_short">其他</string>
+    <string name="home_tile_recorder_short">录音</string>
+    <string name="home_latest_idle">暂无最近送达记录</string>
+    <string name="home_latest_view">记录 →</string>
+
+    <!-- Tab 2: History -->
+    <string name="history_tab_album">历史相册补传</string>
+    <string name="history_tab_audio">历史录音补传</string>
+    <string name="history_hero_uploaded">已补传 %1$s 份</string>
+    <string name="history_hero_sub">共 %1$s · 断点续传</string>
+    <string name="history_progress_card_title">补传进度与配置</string>
+    <string name="history_remaining_label">剩余待补传</string>
+    <string name="history_remaining_unit">份</string>
+    <string name="history_failed_skipped_label">失败与跳过</string>
+    <string name="history_failed_skipped_tail">失败 · %1$s 跳过</string>
+    <string name="history_retry_link">去处理重试 →</string>
+    <string name="history_config_card_title">令牌与转发配置</string>
+    <string name="history_config_expand_link">展开配置 →</string>
+    <string name="history_tile_token_title">历史机器人令牌</string>
+    <string name="history_tile_route_title">转发方向</string>
+    <string name="history_tile_token_ready">令牌已加密</string>
+    <string name="history_tile_token_unsaved">令牌有未保存修改</string>
+    <string name="history_tile_token_missing">待配置令牌</string>
+    <string name="history_tile_route_unified">统一目标 · 已核验</string>
+    <string name="history_tile_route_years">按年份分流 · %1$d 目标</string>
+    <string name="history_tile_route_missing">待配置方向</string>
+    <string name="history_order_hint">按年份分流</string>
+    <string name="history_percent_fmt">%1$s%%</string>
+    <string name="history_view_all_logs">完整日志 →</string>
+
+    <!-- Tab 3: Records -->
+    <string name="records_chip_realtime">实时</string>
+    <string name="records_chip_history">历史</string>
+    <string name="records_chip_legacy">旧版</string>
+    <string name="records_refresh_short">刷新</string>
+
+    <!-- Tab 4: Settings -->
+    <string name="settings_group_routes">转发与接收窗口</string>
+    <string name="settings_group_security">机器人令牌与隐私安全</string>
+    <string name="settings_group_preferences">同步偏好</string>
+    <string name="settings_group_tools">高级工具与说明</string>
+    <string name="settings_privacy_shield_title">最近任务防截屏与内容捕获保护</string>
+    <string name="settings_privacy_shield_desc">已默认开启，阻止令牌、频道名与日志进入系统缩略图</string>
+    <string name="settings_theme_section">外观主题（仅在此切换）</string>
+    <string name="settings_theme_light_full">浅色</string>
+    <string name="settings_theme_dark_full">深色</string>
+    <string name="settings_theme_flag_full">蓝粉白</string>
+    <string name="settings_unavailable_toast">当前设备未找到可用的系统设置入口。</string>
+
+    <!-- Multi-OEM Background Health Guide -->
+    <string name="oem_guide_card_title">本机后台保活与实况胶囊指引</string>
+    <string name="oem_guide_autostart_btn">自启动管理</string>
+    <string name="oem_guide_bg_policy_btn">后台运行策略</string>
+    <string name="oem_guide_battery_btn">电池优化设置</string>
+    <string name="oem_guide_notify_btn">通知与实况设置</string>
+    <string name="oem_guide_capsule_title">实况胶囊与常驻通知说明</string>
+
+    <!-- Home Screen App Widgets -->
+    <string name="widget_name">TgPhotoLy 蓝粉鱼板中控</string>
+    <string name="widget_description">快速查看双通道同步计数并一键切换实时同步状态</string>
+    <string name="widget_status_running">运行中</string>
+    <string name="widget_status_paused">已暂停</string>
+    <string name="widget_protected_label">已守护原件</string>
+    <string name="widget_protected_wide">已守护 %1$s 份原件</string>
+    <string name="widget_dual_running">双通道实时保活中</string>
+    <string name="widget_paused_hint">轻点鱼板恢复实时同步</string>
+    <string name="widget_channel_photo">相册 · 窗口 1</string>
+    <string name="widget_channel_audio">录音 · 窗口 2</string>
+    <string name="widget_count_photos">%1$s 张</string>
+    <string name="widget_count_audio">%1$s 条</string>
+</resources>

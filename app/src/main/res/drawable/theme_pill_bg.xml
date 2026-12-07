@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/app_ripple_secondary">
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <shape>
+                    <solid android:color="@color/app_pressed_surface" />
+                    <corners android:radius="@dimen/ui_radius_chip" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="?attr/tgSurfaceTonal" />
+                    <corners android:radius="@dimen/ui_radius_chip" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="@dimen/ui_radius_chip" />
+        </shape>
+    </item>
+</ripple>

@@ -12,8 +12,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
+import java.util.concurrent.Executors
 
 internal class CustomizeActivity : AppCompatActivity() {
+    private val worker = Executors.newSingleThreadExecutor()
     private lateinit var nickname: EditText
     private lateinit var options: List<RadioButton>
     private lateinit var previewName: TextView
@@ -30,6 +32,7 @@ internal class CustomizeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_customize)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.customizeHome, R.id.customizeContent)
@@ -71,14 +74,14 @@ internal class CustomizeActivity : AppCompatActivity() {
             setEditingEnabled(false)
             status.renderFieldFeedback(getString(R.string.customize_loading))
             val context = applicationContext
-            Thread {
+            worker.execute {
                 val saved = HomeAppearance.load(context)
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     pinned = saved
                     showDraft(saved?.first.orEmpty(), saved?.second ?: 0)
                 }
-            }.start()
+            }
         }
     }
 
@@ -111,7 +114,7 @@ internal class CustomizeActivity : AppCompatActivity() {
         applying = true
         setEditingEnabled(false)
         val context = applicationContext
-        Thread {
+        worker.execute {
             val result = HomeAppearance.apply(context, value, icon, pinOnCurrentLauncher)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -127,7 +130,7 @@ internal class CustomizeActivity : AppCompatActivity() {
                 }
                 status.renderFieldFeedback(getString(message), tone)
             }
-        }.start()
+        }
     }
 
     private fun setEditingEnabled(enabled: Boolean) {
@@ -153,5 +156,10 @@ internal class CustomizeActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         GlassWindowHelper.dismissKeyboardOnOutsideTap(this, event)
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
     }
 }

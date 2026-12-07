@@ -15,20 +15,20 @@
         android:accessibilityHeading="true"
         android:fontFamily="sans-serif-medium"
         android:textColor="@color/app_ink"
-        android:textSize="@dimen/ui_control_text" />
+        android:textSize="@dimen/ui_section_title" />
 
     <TextView
         android:id="@+id/liveRouteTargetLabel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
-        android:textColor="@color/app_ink"
-        android:textSize="@dimen/ui_control_text" />
+        android:layout_marginTop="6dp"
+        android:textColor="@color/app_secondary_ink"
+        android:textSize="@dimen/ui_subhead_text" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -39,9 +39,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:hint="@string/home_target_hint"
-            android:saveEnabled="false"
             android:minHeight="@dimen/ui_touch_target"
-            android:paddingHorizontal="@dimen/ui_space_12" />
+            android:paddingHorizontal="@dimen/ui_space_12"
+            android:saveEnabled="false" />
 
         <Button
             android:id="@+id/btnHomeRealtimeTarget"
@@ -57,30 +57,31 @@
         android:id="@+id/tvHomeHistoryRoute"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="6"
         android:textColor="@color/app_ink"
-        android:textSize="@dimen/ui_body_text"
+        android:textSize="@dimen/ui_subhead_text"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/tvHomeRealtimeTargetStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
+        android:layout_marginTop="8dp"
         android:accessibilityLiveRegion="polite"
         android:ellipsize="end"
         android:maxLines="6"
         android:textColor="@color/app_muted"
-        android:textSize="@dimen/ui_body_text"
+        android:textSize="@dimen/ui_subhead_text"
         android:visibility="gone" />
 
     <Button
         android:id="@+id/btnLiveRouteDiscardDraft"
         style="@style/Widget.TgPhotoLy.TextButton"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:paddingStart="0dp"
         android:text="@string/live_route_discard_draft"
         android:visibility="gone" />
 
@@ -89,7 +90,7 @@
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8" />
+        android:layout_marginTop="8dp" />
 
     <include
         android:id="@+id/liveRouteSources"
@@ -98,16 +99,19 @@
     <Button
         android:id="@+id/btnRealtimeUseHistory"
         style="@style/Widget.TgPhotoLy.TextButton"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:paddingStart="0dp"
         android:text="@string/realtime_use_history"
         android:visibility="gone" />
 
     <Button
         android:id="@+id/btnRealtimeResetTarget"
         style="@style/Widget.TgPhotoLy.TextButton"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:paddingStart="0dp"
         android:text="@string/live_route_clear"
+        android:textColor="@color/app_danger"
         android:visibility="gone" />
 </com.local.tgphotosync.FrostedGlassLayout>

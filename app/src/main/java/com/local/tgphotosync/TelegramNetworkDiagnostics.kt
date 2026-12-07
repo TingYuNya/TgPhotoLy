@@ -41,7 +41,7 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
 
     fun cancel() {
         cancelled.set(true)
-        active?.let { connection -> Thread { connection.disconnect() }.start() }
+        NetworkCancelExecutor.disconnect(active)
     }
 
     private fun ensureActive() {

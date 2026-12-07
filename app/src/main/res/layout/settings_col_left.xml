@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <!-- Exclusive Appearance Theme Switcher (蓝粉白 / 浅色 / 深色) — NO top-right pill anywhere! -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_theme_section" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/segment_track_bg"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <Button
+            android:id="@+id/btnSettingsThemeFlag"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_flag_full" />
+
+        <Button
+            android:id="@+id/btnSettingsThemeLight"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_light_full" />
+
+        <Button
+            android:id="@+id/btnSettingsThemeDark"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_dark_full" />
+    </LinearLayout>
+
+    <!-- Group 1: Realtime Forwarding Windows -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_routes" />
+
+    <include
+        android:id="@+id/realtimeRouteCards"
+        layout="@layout/realtime_route_cards"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

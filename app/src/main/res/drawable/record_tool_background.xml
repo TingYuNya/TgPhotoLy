@@ -4,18 +4,15 @@
         <selector>
             <item android:state_pressed="true">
                 <shape>
-                    <solid android:color="@color/app_pressed_surface" />
-                    <stroke android:width="@dimen/ui_stroke" android:color="@color/app_line" />
-                    <corners android:radius="@dimen/ui_card_radius" />
+                    <solid android:color="?attr/tgSurfaceTonal" />
                 </shape>
             </item>
-            <item android:drawable="@drawable/record_panel" />
+            <item android:drawable="@android:color/transparent" />
         </selector>
     </item>
     <item android:id="@android:id/mask">
         <shape>
             <solid android:color="@android:color/white" />
-            <corners android:radius="@dimen/ui_card_radius" />
         </shape>
     </item>
 </ripple>

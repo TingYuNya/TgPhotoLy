@@ -29,6 +29,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.local.tgphotosync.ui.SafeIntents
 import java.util.concurrent.Executors
 
 internal class HistoricalRecordingDraft : ViewModel() {
@@ -60,7 +61,7 @@ internal class RecordingActivity : AppCompatActivity() {
         if (!granted && !shouldShowRequestPermissionRationale(RecordingLibrary.permission)) {
             AlertDialog.Builder(this).setMessage(R.string.recording_access_settings).setNegativeButton("取消", null)
                 .setPositiveButton("打开设置") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    SafeIntents.openAppDetails(this)
                 }.show()
         }
         render()
@@ -78,6 +79,7 @@ internal class RecordingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_recordings)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             findViewById<View>(android.R.id.content).importantForContentCapture =
@@ -415,7 +417,7 @@ internal class RecordingActivity : AppCompatActivity() {
     private fun notificationHelp() {
         AlertDialog.Builder(this).setMessage("请在系统设置中打开本应用及「相册同步」频道的通知，以便查看和暂停后台录音同步。")
             .setNegativeButton("取消", null).setPositiveButton("打开设置") { _, _ ->
-                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                SafeIntents.openAppNotifications(this)
             }.show()
     }
 

@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.StringRes
@@ -34,8 +33,7 @@ internal data class BackgroundAccessState(
                 powerSaving = power?.isPowerSaveMode,
                 reminderChannelDisabled = notifications?.getNotificationChannel(BackgroundAccessReminder.CHANNEL)
                     ?.importance == NotificationManager.IMPORTANCE_NONE,
-                manufacturerAutostartNeedsCheck = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true) ||
-                    Build.BRAND.equals("redmi", ignoreCase = true) || Build.BRAND.equals("poco", ignoreCase = true)
+                manufacturerAutostartNeedsCheck = OemBackgroundGuide.needsOemKeepAliveCheck()
             )
         }
     }

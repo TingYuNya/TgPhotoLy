@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="999dp" />
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/flag_ribbon_mid"
+        android:endColor="@color/app_flag_pink"
+        android:startColor="@color/app_flag_blue"
+        android:type="linear" />
+</shape>

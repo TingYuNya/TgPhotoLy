@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="tgBackground" format="color|reference" />
+    <attr name="tgSurfaceTonal" format="color|reference" />
+    <attr name="tgAccent" format="color|reference" />
+    <attr name="tgAccentBtn" format="color|reference" />
+    <attr name="tgAccentBtnPressed" format="color|reference" />
+    <attr name="tgAccentInk" format="color|reference" />
+    <attr name="tgPrimaryContainer" format="color|reference" />
+    <attr name="tgSecondaryContainer" format="color|reference" />
+    <attr name="tgAudioInk" format="color|reference" />
+    <attr name="tgSwitchTrackOn" format="color|reference" />
+    <attr name="tgMixPhoto" format="color|reference" />
+    <attr name="tgMixVideo" format="color|reference" />
+    <attr name="tgMixAudio" format="color|reference" />
+
+    <!-- Expressive Blue-Pink-White Bento & Theme B Tokens -->
+    <attr name="tgSubtileSky" format="color|reference" />
+    <attr name="tgSubtilePink" format="color|reference" />
+    <attr name="tgSubtileNeutral" format="color|reference" />
+    <attr name="tgRecessed" format="color|reference" />
+    <attr name="tgCloverBg" format="color|reference" />
+    <attr name="tgCloverInk" format="color|reference" />
+    <attr name="tgSubpillBg" format="color|reference" />
+    <attr name="tgSubpillInk" format="color|reference" />
+    <attr name="tgSkySoft" format="color|reference" />
+    <attr name="tgSkyInk" format="color|reference" />
+    <attr name="tgPinkAccent" format="color|reference" />
+    <attr name="tgPinkSoft" format="color|reference" />
+    <attr name="tgPinkInk" format="color|reference" />
+    <attr name="tgDockBg" format="color|reference" />
+    <attr name="tgCheckTick" format="color|reference" />
+    <attr name="tgWaveStart" format="color|reference" />
+    <attr name="tgWaveEnd" format="color|reference" />
+</resources>

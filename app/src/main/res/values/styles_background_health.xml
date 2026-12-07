@@ -5,14 +5,14 @@
     </style>
 
     <style name="Widget.TgPhotoLy.BackgroundHealth.Title" parent="">
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_section_title</item>
-        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="Widget.TgPhotoLy.BackgroundHealth.Detail" parent="">
         <item name="android:textColor">@color/app_muted</item>
-        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
         <item name="android:layout_marginTop">@dimen/ui_space_8</item>
     </style>
 

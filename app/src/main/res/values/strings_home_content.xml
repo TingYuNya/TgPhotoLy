@@ -9,10 +9,23 @@
     <style name="Widget.TgPhotoLy.HomeSourceOption" parent="Widget.TgPhotoLy.SourceOption">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:button">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">38dp</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>
         <item name="android:maxLines">1</item>
-        <item name="android:paddingStart">0dp</item>
-        <item name="android:paddingEnd">0dp</item>
-        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
+        <item name="android:background">@drawable/chip_source_photo</item>
+        <item name="android:textColor">@color/chip_photo_text</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.HomeAudioChip" parent="Widget.TgPhotoLy.HomeSourceOption">
+        <item name="android:background">@drawable/chip_source_audio</item>
+        <item name="android:textColor">@color/chip_audio_text</item>
     </style>
 </resources>

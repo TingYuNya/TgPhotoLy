@@ -136,7 +136,7 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
                 card(second).findViewById<CheckBox>(R.id.cbHomeRecordingQq).let { it.isShown && it.isChecked }
         }
         onMain {
-            click(R.id.btnOpenDrawer)
+            click(R.id.navTabLive)
             check(!activity.get().findViewById<CheckBox>(R.id.cbHomeRecordingQq).isChecked)
             click(R.id.btnOverviewRealtime)
         }

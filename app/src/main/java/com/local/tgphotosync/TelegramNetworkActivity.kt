@@ -32,6 +32,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     private var probe: DeviceTelegramProbe? = null
     private var worker: Thread? = null
     private var selectedTarget: DiagnosticChoice? = null
+    private var networkCallbackRegistered = false
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val networkUpdates = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
@@ -49,6 +50,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_telegram_network)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             findViewById<View>(android.R.id.content).importantForContentCapture =
@@ -229,7 +231,9 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         super.onStart()
         if (!::settings.isInitialized) return
         renderCurrentNetwork()
-        connectivity.registerDefaultNetworkCallback(networkUpdates)
+        networkCallbackRegistered = runCatching {
+            connectivity.registerDefaultNetworkCallback(networkUpdates)
+        }.isSuccess
     }
 
     override fun onResume() {
@@ -245,7 +249,10 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        if (::settings.isInitialized) connectivity.unregisterNetworkCallback(networkUpdates)
+        if (::settings.isInitialized && networkCallbackRegistered) {
+            networkCallbackRegistered = false
+            runCatching { connectivity.unregisterNetworkCallback(networkUpdates) }
+        }
         if (probe != null) {
             val session = probe
             probe = null

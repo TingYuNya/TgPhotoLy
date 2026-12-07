@@ -108,10 +108,10 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
         await("历史超限提醒") { activity.findViewById<View>(alertId).isShown && title().contains("超限") }
         click(detailsId)
         await("历史跳过日志") {
-            val log = activity.findViewById<View>(R.id.historyRecordsHost)
+            val log = activity.findViewById<View>(R.id.recordsScreen)
             log.isShown && log.containsTransferText("[MEDIA-SIZE]") && log.containsTransferText("oversized-fixture.mp4")
         }
-        click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("返回主页") { activity.findViewById<View>(alertId).isShown }
         click(closeId)
         await("历史提醒关闭") { !activity.findViewById<View>(alertId).isShown }
@@ -127,11 +127,11 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
         await("历史待核对警告") { activity.findViewById<View>(alertId).isShown && title().contains("待核对") }
         click(detailsId)
         await("历史待核对页面") {
-            val log = activity.findViewById<View>(R.id.historyRecordsHost)
+            val log = activity.findViewById<View>(R.id.recordsScreen)
             log.isShown && log.containsTransferText("held-fixture.jpg") && log.containsTransferText("NET-TIMEOUT")
         }
         SyncDbHelper(app).use { check(it.resolvePendingDelivery(pendingPhoto, false, LogMediaScope.HISTORY)) }
-        click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("已处理的相册待核对消失") { !activity.findViewById<View>(alertId).isShown }
 
         val recording = RecordingFile("aud_fixture", Uri.EMPTY, "transfer-fixture.m4a", 1024, 0)

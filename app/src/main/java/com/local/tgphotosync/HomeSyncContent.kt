@@ -17,10 +17,17 @@ private fun sourceFeedback(root: View, message: Int, tone: FieldFeedback) {
     else if (tone == FieldFeedback.ERROR) Toast.makeText(root.context, message, Toast.LENGTH_SHORT).show()
 }
 
+private fun CheckBox.applyChipText(baseLabel: CharSequence, checked: Boolean, chipStyle: Boolean) {
+    if (!chipStyle) return
+    val target = if (checked) "✓ $baseLabel" else baseLabel.toString()
+    if (text.toString() != target) text = target
+}
+
 internal class RealtimePhotoSourceControls(
     private val root: View,
     private val slot: LiveRouteSlot = LiveRouteSlot.FIRST,
-    private val onChange: () -> Unit = {}
+    private val onChange: () -> Unit = {},
+    private val chipStyle: Boolean = false
 ) {
     private val context = root.context
     private val boxes = mapOf(
@@ -29,6 +36,7 @@ internal class RealtimePhotoSourceControls(
         PhotoOrigin.DOWNLOAD to root.findViewById<CheckBox>(R.id.cbRealtimeSourceDownload),
         PhotoOrigin.OTHER to root.findViewById<CheckBox>(R.id.cbRealtimeSourceOther)
     )
+    private val baseLabels = boxes.mapValues { (_, box) -> box.text.toString() }
 
     init {
         boxes.forEach { (origin, box) -> box.setOnClickListener { changeSource(origin, box.isChecked) } }
@@ -36,7 +44,11 @@ internal class RealtimePhotoSourceControls(
 
     fun reload() {
         val saved = LiveForwardRoutes.photoSources(context, slot)
-        boxes.forEach { (origin, box) -> box.isChecked = origin in saved }
+        boxes.forEach { (origin, box) ->
+            val selected = origin in saved
+            box.isChecked = selected
+            box.applyChipText(baseLabels.getValue(origin), selected, chipStyle)
+        }
     }
 
     private fun changeSource(origin: PhotoOrigin, checked: Boolean) {
@@ -60,7 +72,8 @@ internal class RealtimePhotoSourceControls(
 internal class HomeRecordingSourceControls(
     private val root: View,
     private val slot: LiveRouteSlot = LiveRouteSlot.FIRST,
-    private val onChange: () -> Unit = {}
+    private val onChange: () -> Unit = {},
+    private val chipStyle: Boolean = false
 ) {
     private val context = root.context
     private val boxes = mapOf(
@@ -70,6 +83,7 @@ internal class HomeRecordingSourceControls(
         HomeRecordingOrigin.RECORDER to root.findViewById<CheckBox>(R.id.cbHomeRecordingRecorder),
         HomeRecordingOrigin.OTHER to root.findViewById<CheckBox>(R.id.cbHomeRecordingOther)
     )
+    private val baseLabels = boxes.mapValues { (_, box) -> box.text.toString() }
 
     init {
         boxes.forEach { (origin, box) ->
@@ -79,7 +93,11 @@ internal class HomeRecordingSourceControls(
 
     fun reload() {
         val saved = LiveForwardRoutes.recordingSources(context, slot)
-        boxes.forEach { (origin, box) -> box.isChecked = origin in saved }
+        boxes.forEach { (origin, box) ->
+            val selected = origin in saved
+            box.isChecked = selected
+            box.applyChipText(baseLabels.getValue(origin), selected, chipStyle)
+        }
     }
 
     private fun changeSource(origin: HomeRecordingOrigin, checked: Boolean) {

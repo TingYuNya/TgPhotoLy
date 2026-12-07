@@ -11,6 +11,12 @@ internal data class RecordingReceipt(val id: String, val name: String, val targe
 internal class RecordingJournal(context: Context, live: Boolean = false) : SQLiteOpenHelper(
     context, if (live) "recording_live_receipts.db" else "recording_receipts.db", null, 5
 ) {
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.rawQuery("PRAGMA busy_timeout = 5000", null).use { it.moveToFirst() }
+    }
+
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
 
     override fun getWritableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getWritableDatabase() }

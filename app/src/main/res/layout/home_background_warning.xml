@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/homeBackgroundWarning"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/ui_section_gap"
     android:orientation="vertical"
     android:visibility="gone">
 
+    <!-- Expanded Details State -->
     <LinearLayout
         android:id="@+id/homeWarningExpanded"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_12"
         android:background="@drawable/home_warning_background"
         android:orientation="vertical"
-        android:padding="@dimen/ui_space_16">
+        android:padding="@dimen/ui_space_12"
+        android:visibility="gone">
 
         <LinearLayout
             android:id="@+id/homeWarningHeader"
@@ -24,16 +27,17 @@
             android:contentDescription="@string/home_warning_collapse"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:minHeight="@dimen/ui_touch_target"
+            android:minHeight="40dp"
             android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/ui_space_4">
+            android:paddingHorizontal="2dp">
 
             <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="@dimen/ui_space_8"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_home_warning" />
+                android:src="@drawable/ic_home_warning"
+                app:tint="@color/home_warning_ink" />
 
             <TextView
                 android:id="@+id/tvHomeWarningTitle"
@@ -44,59 +48,62 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/home_warning_title"
                 android:textColor="@color/home_warning_ink"
-                android:textSize="@dimen/ui_section_title" />
+                android:textSize="@dimen/ui_subhead_text" />
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
                 android:layout_marginStart="@dimen/ui_space_8"
                 android:importantForAccessibility="no"
                 android:rotation="180"
-                android:src="@drawable/ic_home_warning_chevron" />
+                android:src="@drawable/ic_home_warning_chevron"
+                app:tint="@color/home_warning_ink" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tvHomeWarningReasons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_8"
-            android:lineSpacingExtra="@dimen/ui_space_4"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="3dp"
             android:textColor="@color/home_warning_ink"
-            android:textSize="@dimen/ui_body_text" />
+            android:textSize="@dimen/ui_subhead_text" />
 
         <Button
             android:id="@+id/btnHomeWarningSettings"
-            style="@style/Widget.TgPhotoLy.Secondary"
-            android:layout_width="match_parent"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_8"
-            android:text="@string/home_warning_settings" />
+            android:layout_marginTop="4dp"
+            android:paddingStart="0dp"
+            android:text="@string/home_warning_settings"
+            android:textColor="@color/home_warning_ink" />
     </LinearLayout>
 
+    <!-- Default Collapsed Single-Line Warning Strip -->
     <Button
         android:id="@+id/btnHomeWarningExpand"
+        style="@style/Widget.AppCompat.Button.Borderless"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="start"
-        android:layout_marginBottom="@dimen/ui_space_4"
         android:background="@drawable/home_warning_compact_background"
         android:backgroundTint="@null"
         android:contentDescription="@string/home_warning_expand"
-        android:drawableEnd="@drawable/ic_home_warning_chevron"
+        android:drawableEnd="@drawable/ic_chevron_right"
         android:drawablePadding="@dimen/ui_space_8"
         android:drawableStart="@drawable/ic_home_warning"
+        android:drawableTint="@color/home_warning_ink"
         android:ellipsize="end"
         android:focusable="true"
         android:fontFamily="sans-serif-medium"
         android:gravity="start|center_vertical"
         android:maxLines="1"
-        android:minHeight="@dimen/ui_touch_target"
+        android:minHeight="44dp"
         android:minWidth="0dp"
-        android:paddingHorizontal="@dimen/ui_space_8"
-        android:paddingVertical="@dimen/ui_space_8"
-        android:stateListAnimator="@animator/glass_button_press"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
         android:text="@string/home_warning_compact"
+        android:textAllCaps="false"
         android:textColor="@color/home_warning_ink"
-        android:textSize="@dimen/ui_body_text"
-        android:visibility="gone" />
+        android:textSize="@dimen/ui_subhead_text" />
 </LinearLayout>

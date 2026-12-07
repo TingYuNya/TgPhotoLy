@@ -21,8 +21,6 @@ import android.view.inspector.WindowInspector
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import java.io.Closeable
 import java.nio.file.Files
 import java.util.UUID
@@ -58,7 +56,7 @@ internal fun checkAdvancedToolsHandoff(test: Instrumentation, result: Bundle, re
             ui.current.recreate()
         }
         ui.page(R.id.settingsScreen)
-        ui.click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         ui.page(R.id.homeScreen)
         ui.settings()
         ui.enterAdvanced()
@@ -220,14 +218,11 @@ private class AdvancedToolsHandoffUi(private val test: Instrumentation) : Applic
     }
 
     fun page(id: Int) = await(test.targetContext.resources.getResourceEntryName(id)) {
-        it is MainActivity && it.hasWindowFocus() && it.findViewById<View>(id).isShown &&
-            !it.findViewById<DrawerLayout>(R.id.mainDrawer).isDrawerVisible(GravityCompat.START)
+        it is MainActivity && it.hasWindowFocus() && it.findViewById<View>(id).isShown
     }
 
     fun settings() {
-        click(R.id.btnOpenDrawer)
-        await("侧栏") { it.findViewById<DrawerLayout>(R.id.mainDrawer).isDrawerOpen(GravityCompat.START) }
-        click(R.id.navSettings)
+        click(R.id.navTabSettings)
         page(R.id.settingsScreen)
     }
 

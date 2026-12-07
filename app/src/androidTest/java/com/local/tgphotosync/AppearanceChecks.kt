@@ -5,10 +5,6 @@ import android.app.Application
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Rect
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -17,14 +13,10 @@ import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageButton
 import android.widget.Spinner
 import android.widget.TextView
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 
-/** 在无账号的预览模拟器检查真实窗口的重建、侧栏状态与每个应用内入口。 */
+/** 在无账号的预览模拟器检查真实窗口的重建、响应式导航、设置页独占主题切换与每个应用内入口。 */
 internal fun checkAppearance(test: Instrumentation, result: Bundle) {
     val app = test.targetContext.applicationContext as Application
     check(app.packageName == "com.local.tgphotosync.preview")
@@ -59,123 +51,120 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
             "控件不可用：${app.resources.getResourceEntryName(id)}"
         }
     }
-    fun Activity.drawerLayout() = findViewById<DrawerLayout>(R.id.mainDrawer)
-    fun drawer() {
-        click(R.id.btnOpenDrawer)
-        await("侧栏已打开") { it.drawerLayout().isDrawerOpen(GravityCompat.START) }
-    }
-    fun awaitHome() = await("主页及侧栏入口") {
+    fun awaitHome() = await("主页及导航入口") {
         it is MainActivity && it.findViewById<View>(R.id.homeScreen).isShown &&
             !it.findViewById<View>(R.id.realtimeTargetCard).isShown &&
-            it.findViewById<View>(R.id.btnOpenDrawer).isShown && !it.drawerLayout().isDrawerVisible(GravityCompat.START)
+            it.findViewById<View>(R.id.bottomNavBar).isShown &&
+            it.findViewById<View>(R.id.btnLiveNarutomaki).isShown
     }
-    fun awaitPage(page: Int) = await(app.resources.getResourceEntryName(page)) {
+    fun awaitTab(page: Int) = await(app.resources.getResourceEntryName(page)) {
         it is MainActivity && it.findViewById<View>(page).isShown &&
-            it.findViewById<View>(R.id.btnNavigateUp).isShown && !it.drawerLayout().isDrawerVisible(GravityCompat.START)
+            it.findViewById<View>(R.id.bottomNavBar).isShown
+    }
+    fun awaitSubpage(page: Int) = await(app.resources.getResourceEntryName(page)) {
+        it is MainActivity && it.findViewById<View>(page).isShown &&
+            it.findViewById<View>(R.id.btnNavigateUp).isShown
     }
     fun awaitWindow(page: Class<out Activity>, control: Int) = await(page.simpleName) {
         page.isInstance(it) && it.hasWindowFocus() && it.findViewById<View>(control).isShown
     }
     fun systemBack() = test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-    fun checkTheme(state: Appearance, next: Appearance) = onMain {
+    fun themeButtonId(state: Appearance): Int = when (state) {
+        Appearance.FLAG -> R.id.btnSettingsThemeFlag
+        Appearance.LIGHT -> R.id.btnSettingsThemeLight
+        Appearance.DARK -> R.id.btnSettingsThemeDark
+    }
+    fun checkSettingsThemeSelection(expected: Appearance) = onMain {
         val activity = resumed.get()
-        val icon = activity.findViewById<ImageButton>(R.id.btnCycleTheme)
-        val close = activity.findViewById<View>(R.id.btnCloseDrawer)
-        val iconBounds = Rect()
-        val closeBounds = Rect()
-        check(icon.getGlobalVisibleRect(iconBounds) && close.getGlobalVisibleRect(closeBounds) &&
-            iconBounds.right <= closeBounds.left && iconBounds.centerY() in closeBounds.top until closeBounds.bottom) {
-            "主题图标应位于关闭按钮左侧：$iconBounds、$closeBounds"
-        }
-        check(icon.contentDescription == activity.getString(R.string.theme_switch_description,
-            activity.getString(state.label), activity.getString(next.label))) { "主题图标读屏提示与当前主题不符：$state" }
-        val iconId = when (state) {
-            Appearance.LIGHT -> R.drawable.ic_theme_light
-            Appearance.DARK -> R.drawable.ic_theme_dark
-            Appearance.FLAG -> R.drawable.ic_theme_palette
-        }
-        val expected = checkNotNull(AppCompatResources.getDrawable(activity, iconId))
-        check(drawableMask(checkNotNull(icon.drawable)).contentEquals(drawableMask(expected))) {
-            "显示的主题图标与当前主题不符：$state"
+        for (item in Appearance.entries) {
+            val button = activity.findViewById<Button>(themeButtonId(item))
+            check(button != null && button.isShown) { "设置页缺少主题按钮：$item" }
+            check(button.isSelected == (item == expected)) {
+                "主题按钮选中状态不符：expected=$expected, button=$item, selected=${button.isSelected}"
+            }
         }
     }
     app.registerActivityLifecycleCallbacks(observer)
     try {
         test.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         awaitHome()
+
+        // Open Settings tab and verify exclusive theme switcher across FLAG / LIGHT / DARK
+        click(R.id.navTabSettings)
+        awaitTab(R.id.settingsScreen)
         val original = Appearance.current(app)
-        val cycle = listOf(Appearance.LIGHT, Appearance.DARK, Appearance.FLAG)
-        val startingIndex = cycle.indexOf(original)
-        drawer()
-        onMain {
-            val menu = resumed.get().findViewById<View>(R.id.drawerNavigation)
-            val removed = listOf("主页", "机器人令牌", "云端 AI 插件", "自定义", "Telegram 网络", "权限", "开发者日志")
-            for (label in removed) check(!menu.containsText(label)) { "侧栏仍有入口：$label" }
-            check(menu.containsText("设置")) { "侧栏缺少设置入口" }
-        }
-        for (step in 0..cycle.size) {
-            val expected = cycle[(startingIndex + step) % cycle.size]
-            val next = cycle[(startingIndex + step + 1) % cycle.size]
-            checkTheme(expected, next)
+        val sequence = listOf(Appearance.FLAG, Appearance.LIGHT, Appearance.DARK)
+        val startIdx = sequence.indexOf(original).coerceAtLeast(0)
+        for (step in 0..sequence.size) {
+            val expected = sequence[(startIdx + step) % sequence.size]
+            val next = sequence[(startIdx + step + 1) % sequence.size]
+            checkSettingsThemeSelection(expected)
             check(Appearance.current(app) == expected) { "主题保存失败：$expected" }
             val night = resumed.get().resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             if (expected == Appearance.DARK) check(night == Configuration.UI_MODE_NIGHT_YES)
-            if (expected == Appearance.LIGHT) check(night == Configuration.UI_MODE_NIGHT_NO)
-            if (step == cycle.size) break
+            if (expected == Appearance.LIGHT || expected == Appearance.FLAG) {
+                check(night == Configuration.UI_MODE_NIGHT_NO)
+            }
+            if (step == sequence.size) break
             val old = resumed.get()
-            click(R.id.btnCycleTheme)
-            await("主题 ${next.name} 切换后仍打开侧栏") { activity ->
+            click(themeButtonId(next))
+            await("主题 ${next.name} 切换完成") { activity ->
                 activity !== old && activity is MainActivity &&
-                    activity.drawerLayout().isDrawerOpen(GravityCompat.START) &&
-                    activity.findViewById<View>(R.id.btnCycleTheme).isLaidOut
+                    activity.findViewById<View>(R.id.settingsScreen).isShown &&
+                    activity.findViewById<View>(themeButtonId(next)).isLaidOut
             }
         }
-        click(R.id.btnCloseDrawer)
+        click(R.id.navTabLive)
         awaitHome()
 
-        val pages = listOf(
-            R.id.navOverview to R.id.overviewScreen,
-            R.id.navRecords to R.id.recordsScreen,
-            R.id.navHelp to R.id.guidesLandingScreen
+        val tabs = listOf(
+            R.id.navTabHistory to R.id.overviewScreen,
+            R.id.navTabRecords to R.id.recordsScreen,
+            R.id.navTabSettings to R.id.settingsScreen
         )
-        for ((entry, page) in pages) {
-            drawer()
+        for ((entry, page) in tabs) {
             click(entry)
-            awaitPage(page)
-            click(R.id.btnNavigateUp)
+            awaitTab(page)
+            systemBack()
             awaitHome()
         }
 
-        drawer()
-        click(R.id.navHelp)
-        awaitPage(R.id.guidesLandingScreen)
+        // History -> RecordingActivity
+        click(R.id.navTabHistory)
+        awaitTab(R.id.overviewScreen)
+        click(R.id.btnHistoryAudioTab)
+        awaitWindow(RecordingActivity::class.java, R.id.recordingAddress)
+        click(R.id.recordingHome)
+        awaitTab(R.id.overviewScreen)
+        click(R.id.navTabLive)
+        awaitHome()
+
+        // Settings -> Guides -> User Guide -> Return to Token -> Recreate -> Back stack -> Dev Guide -> Live Tab
+        click(R.id.navTabSettings)
+        awaitTab(R.id.settingsScreen)
+        click(R.id.btnSettingsGuides)
+        awaitSubpage(R.id.guidesLandingScreen)
         click(R.id.btnUserGuide)
-        awaitPage(R.id.helpScreen)
+        awaitSubpage(R.id.helpScreen)
         click(R.id.btnGuideReturnToToken)
-        awaitPage(R.id.overviewScreen)
+        awaitTab(R.id.overviewScreen)
         val beforeRecreation = resumed.get()
         onMain { beforeRecreation.recreate() }
         await("重建后仍显示历史相册与令牌设置") {
             it !== beforeRecreation && it.findViewById<View>(R.id.overviewScreen).isShown
         }
-        click(R.id.btnNavigateUp)
-        awaitPage(R.id.helpScreen)
         systemBack()
-        awaitPage(R.id.guidesLandingScreen)
+        awaitSubpage(R.id.helpScreen)
+        systemBack()
+        awaitSubpage(R.id.guidesLandingScreen)
         click(R.id.btnDeveloperGuide)
-        awaitPage(R.id.developerGuideScreen)
-        click(R.id.btnOpenDrawer)
+        awaitSubpage(R.id.developerGuideScreen)
+        click(R.id.navTabLive)
         awaitHome()
 
-        drawer()
-        click(R.id.navRecordings)
-        awaitWindow(RecordingActivity::class.java, R.id.recordingAddress)
-        click(R.id.recordingHome)
-        awaitHome()
-
-        drawer()
-        click(R.id.navSettings)
-        awaitPage(R.id.settingsScreen)
+        // Settings -> Realtime target draft preservation across Bot Token & Guide
+        click(R.id.navTabSettings)
+        awaitTab(R.id.settingsScreen)
         val targetDraft = "-10000000000001"
         var savedAddress = ""
         onMain {
@@ -187,13 +176,13 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
             input.setText(targetDraft)
         }
         click(R.id.btnSettingsBotToken)
-        awaitPage(R.id.botTokenScreen)
+        awaitSubpage(R.id.botTokenScreen)
         click(R.id.btnRealtimeTokenGuide)
-        awaitPage(R.id.helpScreen)
+        awaitSubpage(R.id.helpScreen)
         click(R.id.btnGuideReturnToToken)
-        awaitPage(R.id.botTokenScreen)
+        awaitSubpage(R.id.botTokenScreen)
         click(R.id.btnNavigateUp)
-        awaitPage(R.id.settingsScreen)
+        awaitTab(R.id.settingsScreen)
         onMain {
             val input = resumed.get().findViewById<EditText>(R.id.etHomeRealtimeTarget)
             check(input.isShown && input.text.toString() == targetDraft) { "切换设置页后应保留转发方向草稿" }
@@ -205,18 +194,19 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
             check(!settings.containsText("云端 AI 插件"))
         }
 
+        // CustomizeActivity back & return home
         click(R.id.btnSettingsCustomize)
         awaitWindow(CustomizeActivity::class.java, R.id.customizeHome)
         click(R.id.customizeHome)
-        awaitPage(R.id.settingsScreen)
+        awaitTab(R.id.settingsScreen)
         click(R.id.btnSettingsCustomize)
-        awaitWindow(CustomizeActivity::class.java, R.id.btnOpenDrawer)
-        click(R.id.btnOpenDrawer)
+        awaitWindow(CustomizeActivity::class.java, R.id.btnReturnHome)
+        click(R.id.btnReturnHome)
         awaitHome()
-        drawer()
-        click(R.id.navSettings)
-        awaitPage(R.id.settingsScreen)
 
+        // Settings -> Advanced -> TelegramNetwork -> Permissions
+        click(R.id.navTabSettings)
+        awaitTab(R.id.settingsScreen)
         click(R.id.btnSettingsAdvanced)
         await("高级功能或风险确认") { activity ->
             if (activity.findViewById<View>(R.id.advancedSettingsScreen).isShown) return@await true
@@ -224,45 +214,31 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
                 .mapNotNull { it.findViewById<Button>(android.R.id.button1) }.firstOrNull { it.isShown }
             confirm?.performClick() == true
         }
-        awaitPage(R.id.advancedSettingsScreen)
+        awaitSubpage(R.id.advancedSettingsScreen)
         click(R.id.btnAdvancedTelegramNetwork)
         awaitWindow(TelegramNetworkActivity::class.java, R.id.btnNetworkBack)
         onMain { checkNetworkCards(resumed.get()) }
         click(R.id.btnNetworkBack)
-        awaitPage(R.id.advancedSettingsScreen)
+        awaitSubpage(R.id.advancedSettingsScreen)
 
         click(R.id.btnAdvancedPermissions)
-        awaitPage(R.id.permissionsScreen)
+        awaitSubpage(R.id.permissionsScreen)
         click(R.id.btnNavigateUp)
-        awaitPage(R.id.advancedSettingsScreen)
+        awaitSubpage(R.id.advancedSettingsScreen)
 
         onMain {
             val advanced = resumed.get().findViewById<View>(R.id.advancedSettingsScreen)
             check(listOf("开发者日志", "回执诊断", "锁屏测试").none(advanced::containsText))
         }
         click(R.id.btnNavigateUp)
-        awaitPage(R.id.settingsScreen)
-        click(R.id.btnOpenDrawer)
+        awaitTab(R.id.settingsScreen)
+        click(R.id.navTabLive)
         awaitHome()
-        result.putString("appearance", "PASS: themes, drawer, target drafts, and network cards")
-        result.putString("navigation", "PASS: exact previous page after recreation, system back, and fish from separate activities")
+        result.putString("appearance", "PASS: exclusive settings theme switcher (FLAG/LIGHT/DARK), floating nav, narutomaki, target drafts, and network cards")
+        result.putString("navigation", "PASS: exact previous page after recreation, system back, and return-home from separate activities")
     } finally {
         test.finishPreviewTask(resumed.get())
         app.unregisterActivityLifecycleCallbacks(observer)
-    }
-}
-
-private fun drawableMask(drawable: Drawable): ByteArray {
-    val size = 48
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val previousBounds = Rect(drawable.bounds)
-    try {
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(Canvas(bitmap))
-        return ByteArray(size * size) { (bitmap.getPixel(it % size, it / size) ushr 24).toByte() }
-    } finally {
-        drawable.bounds = previousBounds
-        bitmap.recycle()
     }
 }
 

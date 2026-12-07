@@ -6,6 +6,7 @@ import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -28,7 +29,8 @@ internal class SyncRecordsScreen(
     root: View,
     private val primaryScope: LogMediaScope = LogMediaScope.REALTIME,
     embedded: Boolean = false,
-    private val onPendingReviewChanged: () -> Unit
+    private val onPendingReviewChanged: () -> Unit,
+    private val onScopeChanged: (LogMediaScope) -> Unit = {}
 ) : AutoCloseable {
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private val mediaExecutor = Executors.newSingleThreadExecutor()
@@ -36,6 +38,8 @@ internal class SyncRecordsScreen(
     private val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private val list = root.findViewById<ListView>(R.id.syncLogList)
     private val scopeTitle = root.findViewById<TextView>(R.id.recordScopeTitle)
+    private val scopeRealtimeButton = root.findViewById<Button?>(R.id.btnScopeRealtime)
+    private val scopeHistoryButton = root.findViewById<Button?>(R.id.btnScopeHistory)
     private val switchScopeButton = root.findViewById<Button>(R.id.btnRecordLegacyScope)
     private val legacyHint = root.findViewById<TextView>(R.id.recordLegacyScopeHint)
     private val logButton = root.findViewById<Button>(R.id.btnRecordLog)
@@ -93,7 +97,6 @@ internal class SyncRecordsScreen(
 
     init {
         if (embedded) {
-            // 两个实例复用布局 ID，嵌入实例不把列表位置写进独立页面的状态。
             root.isSaveFromParentEnabled = false
             root.setPaddingRelative(0, root.paddingTop, 0, root.paddingBottom)
             list.setPaddingRelative(list.paddingStart, list.paddingTop, list.paddingEnd, 0)
@@ -107,9 +110,29 @@ internal class SyncRecordsScreen(
         logButton.setOnClickListener { if (mode != Mode.LOG) showMode(Mode.LOG) }
         failureButton.setOnClickListener { if (mode != Mode.FAILURES) showMode(Mode.FAILURES) }
         pendingButton.setOnClickListener { if (mode != Mode.PENDING) showMode(Mode.PENDING) }
+
+        scopeRealtimeButton?.setOnClickListener {
+            if (scope != LogMediaScope.REALTIME) {
+                selectScope(LogMediaScope.REALTIME)
+                load(0)
+            }
+        }
+        scopeHistoryButton?.setOnClickListener {
+            if (scope != LogMediaScope.HISTORY) {
+                selectScope(LogMediaScope.HISTORY)
+                load(0)
+            }
+        }
         switchScopeButton.setOnClickListener {
-            selectScope(if (scope == LogMediaScope.LEGACY) primaryScope else LogMediaScope.LEGACY)
-            load(0)
+            val nextScope = if (scopeRealtimeButton != null) {
+                LogMediaScope.LEGACY
+            } else {
+                if (scope == LogMediaScope.LEGACY) primaryScope else LogMediaScope.LEGACY
+            }
+            if (scope != nextScope) {
+                selectScope(nextScope)
+                load(0)
+            }
         }
         refreshButton.setOnClickListener { refresh() }
         previous.setOnClickListener { load((offset - PAGE_SIZE).coerceAtLeast(0)) }
@@ -151,11 +174,14 @@ internal class SyncRecordsScreen(
     }
 
     private fun selectScope(next: LogMediaScope) {
-        require(next == primaryScope || next == LogMediaScope.LEGACY)
-        if (scope == next) return
+        if (scope == next) {
+            onScopeChanged(scope)
+            return
+        }
         scope = next
         currentFilter = null
         loaded = false
+        onScopeChanged(scope)
     }
 
     private fun showMode(next: Mode) {
@@ -171,7 +197,14 @@ internal class SyncRecordsScreen(
     private fun updateControls() {
         scopeTitle.setText(scopeLabel(scope))
         val viewingLegacy = scope == LogMediaScope.LEGACY
-        switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
+        if (scopeRealtimeButton != null && scopeHistoryButton != null) {
+            scopeRealtimeButton.isSelected = scope == LogMediaScope.REALTIME
+            scopeHistoryButton.isSelected = scope == LogMediaScope.HISTORY
+            switchScopeButton.isSelected = viewingLegacy
+            switchScopeButton.setText(R.string.records_chip_legacy)
+        } else {
+            switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
+        }
         legacyHint.isVisible = viewingLegacy
         logButton.isSelected = mode == Mode.LOG
         failureButton.isSelected = mode == Mode.FAILURES
@@ -258,7 +291,6 @@ internal class SyncRecordsScreen(
         if (pending.isEmpty()) return Page(position, emptyList(), false)
         val channels = currentTargets(context, scope).associateByTo(mutableMapOf(), ::telegramChannelKey)
         if (scope != LogMediaScope.LEGACY && pending.any { it.channelKey !in channels }) {
-            // 原映射可能已经删除。另一项任务已配置的相同数字会话仍能与原回执的哈希精确匹配。
             val otherScope = if (scope == LogMediaScope.HISTORY) LogMediaScope.REALTIME else LogMediaScope.HISTORY
             currentTargets(context, otherScope).filter { it.toLongOrNull() != null }
                 .associateByTo(channels, ::telegramChannelKey)
@@ -293,7 +325,6 @@ internal class SyncRecordsScreen(
             val saved = LiveRouteSlot.entries.mapNotNull { slot ->
                 RealtimeSyncSettings.load(context, slot).target?.toLongOrNull()?.toString()
             }
-            // The digest must still identify the original channel when its source or bot approval has changed.
             return saved + config?.channels?.values.orEmpty() + LiveForwardRoutes.photoRoutes(context, restoring = true).targets
         }
         return when (scope) {
@@ -335,22 +366,35 @@ internal class SyncRecordsScreen(
         summary.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0)
     }
 
+    private fun resolveAccentInk(): Int {
+        val out = TypedValue()
+        return if (activity.theme.resolveAttribute(R.attr.tgAccentInk, out, true)) {
+            if (out.resourceId != 0) ContextCompat.getColor(activity, out.resourceId) else out.data
+        } else {
+            ContextCompat.getColor(activity, R.color.app_accent_ink)
+        }
+    }
+
     private inner class RecordsAdapter(rows: List<Row>) : ArrayAdapter<Row>(activity, R.layout.item_sync_record, rows) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_sync_record, parent, false)
             val row = requireNotNull(getItem(position))
             view.findViewById<TextView>(R.id.failureFileName).text = name(row)
+            val statusLabel = statusLabel(row)
+            val timeLabel = dateFormat.format(Date(row.time))
+            val timeView = view.findViewById<TextView?>(R.id.recordRowTime)
             view.findViewById<TextView>(R.id.recordRowMeta).apply {
-                text = metadata(row)
+                text = if (timeView != null) statusLabel else metadata(row)
                 val color = when (row.status) {
-                    "ok" -> R.color.app_success
-                    "fail" -> R.color.app_danger
-                    "skip", "pending" -> R.color.app_warning
-                    "retry" -> R.color.app_ink
-                    else -> R.color.app_muted
+                    "ok" -> ContextCompat.getColor(activity, R.color.app_muted)
+                    "fail" -> ContextCompat.getColor(activity, R.color.app_danger)
+                    "skip", "pending" -> ContextCompat.getColor(activity, R.color.app_warning)
+                    "retry" -> resolveAccentInk()
+                    else -> ContextCompat.getColor(activity, R.color.app_muted)
                 }
-                setTextColor(ContextCompat.getColor(activity, color))
+                setTextColor(color)
             }
+            timeView?.text = timeLabel
             view.findViewById<TextView>(R.id.failureDescription).apply {
                 isVisible = row.detail.isNotBlank() || row.status == "fail"
                 text = reason(row)
@@ -636,7 +680,7 @@ internal class SyncRecordsScreen(
     private fun name(row: Row): String = row.fileName?.takeIf { it.isNotBlank() }
         ?: activity.getString(R.string.failure_no_name)
 
-    private fun metadata(row: Row): String {
+    private fun statusLabel(row: Row): String {
         val label = when (row.status) {
             "ok" -> R.string.sync_log_succeeded
             "fail" -> R.string.sync_log_failed
@@ -645,8 +689,11 @@ internal class SyncRecordsScreen(
             "pending" -> R.string.records_pending_status
             else -> R.string.sync_log_unknown
         }
-        return activity.getString(R.string.records_item_meta, activity.getString(label), dateFormat.format(Date(row.time)))
+        return activity.getString(label)
     }
+
+    private fun metadata(row: Row): String =
+        activity.getString(R.string.records_item_meta, statusLabel(row), dateFormat.format(Date(row.time)))
 
     private val Row.isOversized get() = status == "skip" && UploadIssue.fromLegacyDetail(detail).code == "MEDIA-SIZE"
 

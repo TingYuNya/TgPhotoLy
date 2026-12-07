@@ -27,6 +27,7 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
@@ -83,12 +84,50 @@ class SyncService : BackupForegroundService() {
         const val EXTRA_REJECTED_TARGET = "com.local.tgphotosync.REJECTED_TARGET"
         const val EXTRA_REJECTED_TOKEN = "com.local.tgphotosync.REJECTED_TOKEN"
         private const val WAKE_WINDOW_MS = 15 * 60_000L
+        /** 同步快照变更监听。通过主线程 Handler 合并派发，避免在服务锁内回调并可直接更新界面。 */
+        internal fun interface SnapshotListener {
+            fun onSnapshotChanged(snapshot: SyncSnapshot)
+        }
+
         private val queue = Executors.newSingleThreadExecutor()
         private val activeSessions = AtomicInteger()
         private val startLock = Any()
+        private val stopLock = Object()
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val snapshotListeners = CopyOnWriteArraySet<SnapshotListener>()
+        private val pendingNotify = AtomicBoolean(false)
         @Volatile internal var snapshot = SyncSnapshot()
             private set
         @Volatile private var activeService: SyncService? = null
+
+        internal fun addSnapshotListener(listener: SnapshotListener) {
+            snapshotListeners.add(listener)
+        }
+
+        internal fun removeSnapshotListener(listener: SnapshotListener) {
+            snapshotListeners.remove(listener)
+        }
+
+        private fun notifySnapshotListeners() {
+            if (snapshotListeners.isEmpty()) return
+            if (pendingNotify.compareAndSet(false, true)) {
+                mainHandler.post {
+                    pendingNotify.set(false)
+                    val latest = snapshot
+                    for (listener in snapshotListeners) {
+                        try {
+                            listener.onSnapshotChanged(latest)
+                        } catch (_: Throwable) {
+                            // 单个界面监听异常不得影响同步服务或其他监听者。
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun signalStopWaiters() = synchronized(stopLock) {
+            stopLock.notifyAll()
+        }
 
         internal fun pause(context: Context) = synchronized(startLock) {
             val saved = SyncContinuity.recordPaused(context)
@@ -131,11 +170,15 @@ class SyncService : BackupForegroundService() {
         }
 
         internal fun awaitStoppedForRules(timeoutMs: Long): Boolean {
+            if (!snapshot.running && activeSessions.get() == 0) return true
+            if (timeoutMs <= 0L) return false
             val deadline = SystemClock.elapsedRealtime() + timeoutMs
-            while (snapshot.running || activeSessions.get() != 0) {
-                val delay = deadline - SystemClock.elapsedRealtime()
-                if (delay <= 0) return false
-                Thread.sleep(minOf(delay, 100))
+            synchronized(stopLock) {
+                while (snapshot.running || activeSessions.get() != 0) {
+                    val remaining = deadline - SystemClock.elapsedRealtime()
+                    if (remaining <= 0L) return false
+                    stopLock.wait(remaining)
+                }
             }
             return true
         }
@@ -217,21 +260,30 @@ class SyncService : BackupForegroundService() {
     private val workerStages = HashMap<String, MediaQueueTrace>()
     private var serverLimitUntil = 0L
 
-    private fun publishQueueHead() {
-        if (stopped) return
-        snapshot = snapshot.copy(queueHead = queueItems.head(workerStages, serverLimitUntil),
+    private fun publishQueueHeadLocked(): Boolean {
+        if (stopped) return false
+        val updated = snapshot.copy(queueHead = queueItems.head(workerStages, serverLimitUntil),
             targetHeads = queueItems.targetHeads(workerStages, serverLimitUntil))
+        if (updated == snapshot) return false
+        snapshot = updated
+        return true
     }
 
-    private fun stage(entry: RoutedItem, reason: String, connecting: Boolean = false) = synchronized(stateLock) {
-        workerStages[entry.queueId] = MediaQueueTrace(entry.item.name, reason, connecting)
-        publishQueueHead()
+    private fun stage(entry: RoutedItem, reason: String, connecting: Boolean = false) {
+        val changed = synchronized(stateLock) {
+            workerStages[entry.queueId] = MediaQueueTrace(entry.item.name, reason, connecting)
+            publishQueueHeadLocked()
+        }
+        if (changed) notifySnapshotListeners()
     }
 
-    private fun leaveQueue(id: String, completed: Boolean) = synchronized(stateLock) {
-        workerStages.remove(id)
-        if (completed) queueItems.remove(id)
-        publishQueueHead()
+    private fun leaveQueue(id: String, completed: Boolean) {
+        val changed = synchronized(stateLock) {
+            workerStages.remove(id)
+            if (completed) queueItems.remove(id)
+            publishQueueHeadLocked()
+        }
+        if (changed) notifySnapshotListeners()
     }
     private val cancelScan = CancellationSignal()
     @Volatile private var stopped = false
@@ -240,6 +292,7 @@ class SyncService : BackupForegroundService() {
     private val senders = ConcurrentHashMap.newKeySet<TelegramSender>()
     private val recentFailureNotices = HashMap<Pair<LogMediaScope, String>, Long>()
     private var nextProgressNotification = 0L
+    @Volatile private var sessionStartedWallMs = 0L
     private var registered = false
     private var networkRegistered = false
     @Volatile private var stopReason = "已停止"
@@ -401,10 +454,12 @@ class SyncService : BackupForegroundService() {
                 return finishSync("无法保存同步模式，请检查设备存储后重试")
             }
             sessionMode = mode
-            snapshot = SyncSnapshot(status = "正在扫描相册",
+            sessionStartedWallMs = System.currentTimeMillis()
+            val started = SyncSnapshot(status = "正在扫描相册",
                 detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新同步",
                 running = true, mode = mode,
                 realtimeStartedAtElapsedMs = if (realtimeEnabled) SystemClock.elapsedRealtime() else null)
+            synchronized(stateLock) { snapshot = started }
             rules
         }
         try {
@@ -414,7 +469,9 @@ class SyncService : BackupForegroundService() {
             // 系统回调不可用时保留发送队列自身的重试。
         }
         activeService = this
-        manager.notify(NOTIFICATION, notification(snapshot.status))
+        notifySnapshotListeners()
+        notifySafely(NOTIFICATION, notification(snapshot.status, snapshot))
+        LiveCapsuleNotifier.notifyWidgets(this, force = true)
         main.post(checkBackgroundAccess)
         events.offer(Unit)
         task = queue.submit {
@@ -431,7 +488,7 @@ class SyncService : BackupForegroundService() {
             } catch (_: Exception) {
                 finishWith("[SYNC-INTERNAL] 同步遇到内部错误并已暂停。请重开应用后重试。")
             } finally {
-                activeSessions.decrementAndGet()
+                if (activeSessions.decrementAndGet() == 0) signalStopWaiters()
             }
         }
         return START_STICKY
@@ -877,12 +934,13 @@ class SyncService : BackupForegroundService() {
                         nextQueue.add(entry.queueId, entry.target, MediaQueueTrace(item.name, reason))
                     }
                     historyObservations.keys.retainAll(nextQueue.ids)
-                    synchronized(stateLock) {
+                    val queueChanged = synchronized(stateLock) {
                         queueItems = nextQueue
                         workerStages.keys.retainAll(queueItems.ids)
                         serverLimitUntil = limitedUntil
-                        publishQueueHead()
+                        publishQueueHeadLocked()
                     }
+                    if (queueChanged) notifySnapshotListeners()
                     val channels = lanes.count { lane -> lane.first().target != null }
                         .coerceAtMost(rules.maxChannels)
                     val status = if (channels > 1) "$channels 个频道并行同步" else if (historyOnly) "历史补传" else "实时同步"
@@ -926,7 +984,7 @@ class SyncService : BackupForegroundService() {
                                 uploadLock.setReferenceCounted(false)
                                 uploadLock.acquire(WAKE_WINDOW_MS)
                                 try {
-                                    sendLane(db, config, rules, rate, ready, changing, AtomicLong(Long.MAX_VALUE),
+                                    sendLane(db, config, rules, rate, ready, changing, nextRetry,
                                         waitingCount, blocked, holds, authProblem, { uploadLock.acquire(WAKE_WINDOW_MS) }) {
                                         feed.latest !== frame
                                     }
@@ -949,7 +1007,15 @@ class SyncService : BackupForegroundService() {
                             try { completion.take().get() } catch (e: ExecutionException) { throw e.cause ?: e }
                         }
                     }
-                    retryAt = nextRetry.get()
+                    val retryNow = SystemClock.elapsedRealtime()
+                    val eligibleChangingIds = pending.asSequence()
+                        .filter { !holds.hasHold(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) }
+                        .mapTo(HashSet()) { it.item.id }
+                    val pendingChangingRetry = changing.entries.asSequence()
+                        .filter { (id, file) -> id in eligibleChangingIds && file.retryAt > retryNow }
+                        .minOfOrNull { (_, file) -> file.retryAt }
+                        ?: Long.MAX_VALUE
+                    retryAt = minOf(nextRetry.get(), pendingChangingRetry)
                     if (activeUploads.isNotEmpty()) continue
                     authProblem.get()?.let { reason ->
                         change { it.copy(detail = reason) }
@@ -1085,10 +1151,14 @@ class SyncService : BackupForegroundService() {
         }, { detail ->
             if (detail.startsWith("[TG-429]")) {
                 val until = SystemClock.elapsedRealtime() + rate.serverWaitRemainingMs()
-                synchronized(stateLock) {
+                val changed = synchronized(stateLock) {
                     serverLimitUntil = until
-                    currentEntry?.let { stage(it, "等待发送下一次请求", connecting = true) }
+                    currentEntry?.let { entry ->
+                        workerStages[entry.queueId] = MediaQueueTrace(entry.item.name, "等待发送下一次请求", true)
+                        publishQueueHeadLocked()
+                    } == true
                 }
+                if (changed) notifySnapshotListeners()
             }
             change { it.copy(detail = detail) }
         }, rate, connectionRetry)
@@ -1279,18 +1349,17 @@ class SyncService : BackupForegroundService() {
             }
             Unit
         }
-        lateinit var annotation: MediaAnnotation
         OriginalMediaStage.withStaged(cacheDir, {
             checkActive()
             checkRoute()
         }, { copy ->
             mediaReader.read(item, access) { input ->
                 copy(java.security.DigestInputStream(input, digest))
-                annotation = mediaAnnotations.describe(item, local, rules)
             }
         }) { staged, _ ->
             val revision = digest.galleryHex()
             if (entry.review != null && revision != entry.review.revision) throw GalleryReviewChanged()
+            val annotation = mediaAnnotations.describe(item, local, rules, staged = staged, accessOriginal = access.original)
             val motion = inspectMotionPhoto(staged, item)
             recordObservedStage(db, entry, MediaTraceStage.READABLE)
             stage(entry, "准备按频道顺序投递", connecting = true)
@@ -1406,10 +1475,28 @@ class SyncService : BackupForegroundService() {
     }
 
     private fun change(transform: (SyncSnapshot) -> SyncSnapshot) {
-        synchronized(stateLock) { if (!stopped) snapshot = transform(snapshot) }
+        val changed = synchronized(stateLock) {
+            if (stopped) false
+            else {
+                val next = transform(snapshot)
+                if (next == snapshot) false else {
+                    snapshot = next
+                    true
+                }
+            }
+        }
+        if (changed) notifySnapshotListeners()
     }
 
-    private fun notification(text: String): Notification {
+    private fun notifySafely(id: Int, notification: Notification) {
+        try {
+            manager.notify(id, notification)
+        } catch (_: SecurityException) {
+            // 系统可能在通知检查与发送之间撤销通知权限。
+        }
+    }
+
+    private fun notification(text: String, state: SyncSnapshot = snapshot): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val pause = PendingIntent.getService(
             this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
@@ -1419,20 +1506,40 @@ class SyncService : BackupForegroundService() {
         val endHistory = PendingIntent.getService(
             this, 3, Intent(this, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY), PendingIntent.FLAG_IMMUTABLE
         )
-        fun base() = NotificationCompat.Builder(this, CHANNEL)
-            .setSilent(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(if (waitingForHistory) getString(R.string.sync_notice_waiting_history_title)
-                else getString(R.string.sync_notification_title, getString(R.string.app_name)))
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true)
-            .setOnlyAlertOnce(true).setContentIntent(open)
-            .apply { if (waitingForHistory) addAction(0, getString(R.string.sync_notice_end_history_action), endHistory) }
-            .addAction(0, getString(R.string.dashboard_pause), pause)
-        val publicNotice = base().setContentText(getString(if (waitingForHistory)
-            R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
+        val title = if (waitingForHistory) getString(R.string.sync_notice_waiting_history_title)
+            else getString(R.string.sync_notification_title, getString(R.string.app_name))
+        val publicText = getString(if (waitingForHistory) R.string.sync_notice_waiting_history else R.string.sync_notice_active)
         val shown = if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text
-        return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
-            .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
+        val activeRun = state.running && !finishing
+        val indeterminate = !finishing && (!state.running || (!state.scanComplete && state.total == 0))
+        val showDeterminate = activeRun && state.total > 0 &&
+            (state.mode != SyncMode.REALTIME_ONLY || state.queueHead != null)
+        val progressMax = if (showDeterminate) state.total else 0
+        val progressCurrent = if (showDeterminate) (state.uploaded + state.skipped + state.failed).coerceIn(0, state.total) else 0
+        val liveSent = state.realtimeUploadedImages + state.realtimeUploadedVideos
+        val shortText = when {
+            waitingForHistory -> "等待历史"
+            state.mode == SyncMode.HISTORY_ONLY && state.total > 0 -> "补传 ${state.uploaded}/${state.total}"
+            state.mode == SyncMode.HISTORY_ONLY -> "历史补传"
+            liveSent > 0 -> "已发 $liveSent"
+            else -> "实时同步"
+        }
+        return LiveCapsuleNotifier.buildSyncNotification(
+            context = this,
+            channelId = CHANNEL,
+            title = title,
+            contentText = shown,
+            publicText = publicText,
+            openIntent = open,
+            pauseIntent = pause,
+            waitingForHistory = waitingForHistory,
+            endHistoryIntent = endHistory,
+            startedAtWallMs = if (activeRun) sessionStartedWallMs else 0L,
+            progressCurrent = progressCurrent,
+            progressMax = progressMax,
+            indeterminate = indeterminate,
+            shortCriticalText = shortText
+        )
     }
 
     private fun notifyStatus(force: Boolean = false) {
@@ -1442,8 +1549,9 @@ class SyncService : BackupForegroundService() {
             nextProgressNotification = now + 1500
             val state = snapshot
             val progress = "${state.displayStatus} · 已同步 ${state.uploaded} / ${state.total}"
-            manager.notify(NOTIFICATION, notification(progress))
+            notifySafely(NOTIFICATION, notification(progress, state))
         }
+        LiveCapsuleNotifier.notifyWidgets(this, force = false)
     }
 
     private fun notifyFailure(reason: String, scope: LogMediaScope, needsVerification: Boolean = false,
@@ -1481,7 +1589,7 @@ class SyncService : BackupForegroundService() {
                 .setAutoCancel(true)
                 .setContentIntent(open)
             val notice = base().setVisibility(NotificationCompat.VISIBILITY_SECRET).build()
-            manager.notify(FAILURE_NOTIFICATION, notice)
+            notifySafely(FAILURE_NOTIFICATION, notice)
         }
     }
 
@@ -1496,9 +1604,12 @@ class SyncService : BackupForegroundService() {
                 waitingForReceiptReview = false
             )
         }
+        signalStopWaiters()
+        notifySnapshotListeners()
+        LiveCapsuleNotifier.notifyWidgets(this, force = true)
         main.removeCallbacks(checkBackgroundAccess)
         if (registered) contentResolver.unregisterContentObserver(observer)
-        if (networkRegistered) connectivity.unregisterNetworkCallback(networkObserver)
+        if (networkRegistered) runCatching { connectivity.unregisterNetworkCallback(networkObserver) }
         task?.cancel(true)
         senders.forEach { it.cancel() }
         cancelScan.cancel()

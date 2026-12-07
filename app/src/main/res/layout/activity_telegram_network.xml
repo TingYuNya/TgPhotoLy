@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clipToPadding="false"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:id="@+id/networkContent"
@@ -12,29 +13,55 @@
         android:layout_height="wrap_content"
         android:focusableInTouchMode="true"
         android:orientation="vertical"
-        android:padding="@dimen/ui_space_16">
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
+        android:paddingBottom="@dimen/ui_space_24">
 
-        <Button
-            android:id="@+id/btnNetworkBack"
-            style="@style/Widget.TgPhotoLy.TextButton"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/nav_return_up" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnNetworkBack"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:text="@string/nav_return_up"
+                android:textColor="@color/app_ink" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btnReturnHome"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_return_home" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginVertical="@dimen/ui_space_12"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="@dimen/ui_section_gap"
+            android:accessibilityHeading="true"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/network_title"
             android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title"
-            android:textStyle="bold" />
+            android:textSize="@dimen/ui_page_title" />
 
         <com.local.tgphotosync.FrostedGlassLayout
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:glassVariant="card">
+            app:glassVariant="hero">
 
             <TextView
                 style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
@@ -47,11 +74,28 @@
                 android:id="@+id/networkModes"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:orientation="vertical">
-                <RadioButton android:id="@+id/networkDirectOnly" style="@style/Widget.TgPhotoLy.NetworkRadio" android:text="@string/network_direct_only" />
-                <RadioButton android:id="@+id/networkDirectFirst" style="@style/Widget.TgPhotoLy.NetworkRadio" android:text="@string/network_direct_first" />
-                <RadioButton android:id="@+id/networkNodeFirst" style="@style/Widget.TgPhotoLy.NetworkRadio" android:text="@string/network_node_first" />
-                <RadioButton android:id="@+id/networkNodeOnly" style="@style/Widget.TgPhotoLy.NetworkRadio" android:text="@string/network_node_only" />
+
+                <RadioButton
+                    android:id="@+id/networkDirectOnly"
+                    style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/network_direct_only" />
+
+                <RadioButton
+                    android:id="@+id/networkDirectFirst"
+                    style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/network_direct_first" />
+
+                <RadioButton
+                    android:id="@+id/networkNodeFirst"
+                    style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/network_node_first" />
+
+                <RadioButton
+                    android:id="@+id/networkNodeOnly"
+                    style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/network_node_only" />
             </RadioGroup>
 
             <TextView
@@ -63,30 +107,49 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:text="@string/network_node_help" />
-                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/networkNodeHost" android:text="@string/network_node_host" />
+
+                <TextView
+                    style="@style/Widget.TgPhotoLy.NetworkText"
+                    android:text="@string/network_node_help" />
+
+                <TextView
+                    style="@style/Widget.TgPhotoLy.NetworkText"
+                    android:labelFor="@id/networkNodeHost"
+                    android:text="@string/network_node_host" />
+
                 <EditText
                     android:id="@+id/networkNodeHost"
-                    android:importantForAutofill="no"
                     style="@style/Widget.TgPhotoLy.FieldInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:imeOptions="actionNext|flagNoPersonalizedLearning"
+                    android:importantForAutofill="no"
                     android:inputType="textUri|textNoSuggestions"
                     android:maxLines="1" />
-                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/networkNodePort" android:text="@string/network_node_port" />
+
+                <TextView
+                    style="@style/Widget.TgPhotoLy.NetworkText"
+                    android:labelFor="@id/networkNodePort"
+                    android:text="@string/network_node_port" />
+
                 <EditText
                     android:id="@+id/networkNodePort"
-                    android:importantForAutofill="no"
                     style="@style/Widget.TgPhotoLy.FieldInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                    android:importantForAutofill="no"
                     android:inputType="number"
                     android:maxLines="1" />
             </LinearLayout>
 
-            <TextView android:id="@+id/networkSaveFeedback" style="@style/Widget.TgPhotoLy.NetworkResult" android:visibility="gone" />
+            <TextView
+                android:id="@+id/networkSaveFeedback"
+                style="@style/Widget.TgPhotoLy.NetworkResult"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/btnNetworkSave"
                 style="@style/Widget.TgPhotoLy.Secondary"
@@ -94,31 +157,44 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
                 android:text="@string/network_save" />
-            <TextView android:id="@+id/networkCurrentBearer" style="@style/Widget.TgPhotoLy.NetworkText" />
-            <TextView android:id="@+id/networkLastUpload" style="@style/Widget.TgPhotoLy.NetworkText" />
+
+            <TextView
+                android:id="@+id/networkCurrentBearer"
+                style="@style/Widget.TgPhotoLy.NetworkText" />
+
+            <TextView
+                android:id="@+id/networkLastUpload"
+                style="@style/Widget.TgPhotoLy.NetworkText" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
+        <!-- Preserves AppearanceChecks.checkNetworkCards exact sibling order & IDs -->
         <com.local.tgphotosync.FrostedGlassLayout
             android:id="@+id/networkTargetCard"
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
+            android:layout_marginTop="@dimen/ui_section_gap"
             app:glassVariant="card">
+
             <TextView
                 style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:labelFor="@id/networkTargetChoice"
                 android:text="@string/network_check_target_label" />
-            <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:text="@string/network_check_target_help" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.NetworkText"
+                android:text="@string/network_check_target_help" />
+
             <Spinner
                 android:id="@+id/networkTargetChoice"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
                 android:minHeight="@dimen/ui_touch_target"
-                android:spinnerMode="dialog"
-                android:prompt="@string/network_check_target_label" />
+                android:prompt="@string/network_check_target_label"
+                android:spinnerMode="dialog" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
         <com.local.tgphotosync.FrostedGlassLayout
@@ -126,18 +202,35 @@
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
+            android:layout_marginTop="@dimen/ui_section_gap"
             app:glassVariant="card">
+
             <TextView
                 style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/network_check_title" />
-            <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:text="@string/network_check_help" />
-            <TextView android:id="@+id/networkCheckConnection" style="@style/Widget.TgPhotoLy.NetworkResult" />
-            <TextView android:id="@+id/networkCheckHttps" style="@style/Widget.TgPhotoLy.NetworkResult" />
-            <TextView android:id="@+id/networkCheckToken" style="@style/Widget.TgPhotoLy.NetworkResult" />
-            <TextView android:id="@+id/networkCheckTarget" style="@style/Widget.TgPhotoLy.NetworkResult" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.NetworkText"
+                android:text="@string/network_check_help" />
+
+            <TextView
+                android:id="@+id/networkCheckConnection"
+                style="@style/Widget.TgPhotoLy.NetworkResult" />
+
+            <TextView
+                android:id="@+id/networkCheckHttps"
+                style="@style/Widget.TgPhotoLy.NetworkResult" />
+
+            <TextView
+                android:id="@+id/networkCheckToken"
+                style="@style/Widget.TgPhotoLy.NetworkResult" />
+
+            <TextView
+                android:id="@+id/networkCheckTarget"
+                style="@style/Widget.TgPhotoLy.NetworkResult" />
+
             <Button
                 android:id="@+id/btnNetworkCheck"
                 style="@style/Widget.TgPhotoLy.Primary"

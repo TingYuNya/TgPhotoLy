@@ -2,7 +2,7 @@
     <string name="background_health_title">后台运行诊断</string>
     <string name="background_health_sync_title">同步与开机续传</string>
     <string name="background_health_sync_running">同步服务正在运行 · %1$s</string>
-    <string name="background_health_sync_stopped">同步服务未运行。可回主页开启实时同步，或从侧栏补传历史相册。</string>
+    <string name="background_health_sync_stopped">同步服务未运行。可回主页开启实时同步，或在「历史」页补传历史相册。</string>
     <string name="background_health_boot_ready">开机续传已就绪。重启解锁后由系统尝试恢复。</string>
     <string name="background_health_boot_restricted">Android 已限制本应用后台运行，可能无法开机续传。</string>
     <string name="background_health_exit_unknown">Android 暂无上一次进程退出记录。</string>

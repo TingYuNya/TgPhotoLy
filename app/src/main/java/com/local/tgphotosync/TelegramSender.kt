@@ -59,7 +59,7 @@ private val captionTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"
 
 internal fun formatMediaCaption(
     time: LocalDateTime, city: String? = null, source: String? = null
-): String = buildString {
+): String = truncateTelegramHtmlCaption(buildString {
     append(time.format(captionTimestamp))
     if (!city.isNullOrBlank()) {
         append(' ')
@@ -70,7 +70,7 @@ internal fun formatMediaCaption(
         append(escapeCaptionText(source))
         append("</u>")
     }
-}
+})
 
 private fun escapeCaptionText(value: String): String =
     value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -90,8 +90,7 @@ internal class TelegramSender(
     private val routes = TelegramRouteSettings(context)
 
     fun cancel() {
-        val active = connection ?: return
-        Thread { active.disconnect() }.start()
+        NetworkCancelExecutor.disconnect(connection)
     }
 
     fun sendDivider(
@@ -376,7 +375,8 @@ internal class TelegramSender(
                 else -> "未收到有效的 HTTP 状态码或发送回执。"
             })
         if (apiCode == 429) {
-            val retry = (receipt.retryAfter ?: 15).coerceAtLeast(1)
+            val retry = (receipt.retryAfter ?: 15L)
+                .coerceIn(1L, TelegramRateGate.MAX_RATE_WAIT_SECONDS.toLong()).toInt()
             rate.deferAll(retry)
             definitelyNotDelivered()
             onRetry(UploadLogStage.RESPONSE, UploadIssue.of("TG-429", code))
@@ -481,7 +481,7 @@ private data class DeliveryReceipt(
     val ok: Boolean?,
     val messageId: Long?,
     val errorCode: Int?,
-    val retryAfter: Int?,
+    val retryAfter: Long?,
     val description: String,
     val chatId: Long?,
     val method: String?,
@@ -504,7 +504,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var ok: Boolean? = null
         var messageId: Long? = null
         var errorCode: Int? = null
-        var retryAfter: Int? = null
+        var retryAfter: Long? = null
         var description = ""
         var chatId: Long? = null
         var method: String? = null
@@ -547,7 +547,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                 }
                 "error_code" -> errorCode = reader.readWholeNumber().toIntExact()
                 "parameters" -> reader.readUniqueFields {
-                    if (it == "retry_after") retryAfter = reader.readWholeNumber().toIntExact()
+                    if (it == "retry_after") retryAfter = reader.readWholeNumber()
                     else reader.skipValue()
                 }
                 "description" -> {

@@ -1,7 +1,7 @@
 <resources>
-    <color name="home_warning_fill">#FFF0F1</color>
-    <color name="home_warning_fill_pressed">#F0D5DA</color>
-    <color name="home_warning_border">#D12D42</color>
-    <color name="home_warning_ink">#A22034</color>
+    <color name="home_warning_fill">#FEF3C7</color>
+    <color name="home_warning_fill_pressed">#FDE68A</color>
+    <color name="home_warning_border">#00000000</color>
+    <color name="home_warning_ink">#92400E</color>
     <color name="home_warning_icon_ink">#FFFFFF</color>
 </resources>

@@ -4,6 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteException
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.widget.TextView
@@ -149,13 +151,36 @@ internal class HomeTransferAlerts(
     private val diagnostic = card.findViewById<TextView>(R.id.homeTransferAlertDiagnostic)
     private val details = card.findViewById<TextView>(R.id.homeTransferAlertDetails)
     private val dismissButton = card.findViewById<View>(R.id.homeTransferAlertDismiss)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var current: TransferAlert? = null
     private var loading = false
     private var nextRead = 0L
+    private var watching = false
+    private val watcher = object : Runnable {
+        override fun run() {
+            if (!watching) return
+            refresh()
+            mainHandler.postDelayed(this, WATCH_INTERVAL_MS)
+        }
+    }
 
     init {
         details.setOnClickListener { current?.let(openLog) }
         dismissButton.setOnClickListener { current?.let(::dismiss) }
+    }
+
+    fun startWatching() {
+        if (watching) return
+        watching = true
+        nextRead = 0L
+        refresh()
+        mainHandler.removeCallbacks(watcher)
+        mainHandler.postDelayed(watcher, WATCH_INTERVAL_MS)
+    }
+
+    fun stopWatching() {
+        watching = false
+        mainHandler.removeCallbacks(watcher)
     }
 
     fun refresh() {
@@ -204,6 +229,10 @@ internal class HomeTransferAlerts(
             diagnostic.isVisible = alert.diagnostic != null
             details.setText(if (alert.status == "pending") R.string.home_transfer_alert_review else R.string.home_transfer_alert_details)
         }
+    }
+
+    private companion object {
+        const val WATCH_INTERVAL_MS = 2_500L
     }
 }
 
