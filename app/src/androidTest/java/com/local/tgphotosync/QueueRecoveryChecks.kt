@@ -66,17 +66,19 @@ internal fun checkQueueRecovery(context: Context) {
             val newKey = "new-key"
             fun holds(record: SyncDbHelper.HeldMedia) =
                 SyncService.DeliveryHolds(listOf(record), setOf(newKey), hasAliases = false)
-            check(holds(oldHold).blocks("new-media", newKey))
+            check(!holds(oldHold).blocks("new-media", newKey))
+            check(holds(oldHold).blocks(oldHold.mediaId, newKey))
             val known = holds(helper.getPendingDeliveryHolds(setOf(oldHold.channelKey, newKey)).single())
             check(!known.blocks("new-media", newKey))
             check(known.blocks(oldHold.mediaId, newKey))
-            check(known.blocks("another-media", oldHold.channelKey))
+            check(!known.blocks("another-media", oldHold.channelKey))
             val numericHold = helper.getPendingDeliveryHolds().single()
             check(numericHold.numericTarget)
             val independent = holds(numericHold)
             check(!independent.blocks("new-media", newKey) && independent.count == 0)
             independent.hold("new-uncertain", newKey)
-            check(independent.blocks("later-media", newKey) && independent.count == 1)
+            check(!independent.blocks("later-media", newKey) && independent.blocks("new-uncertain", newKey))
+            check(independent.count == 1)
         }
         val clip = MediaItem("vid_8@test!epoch", Uri.parse("content://media/test/video/media/8"), "clip.mp4",
             0L, 100L, false, generationModified = 9L)
@@ -118,8 +120,50 @@ internal fun checkQueueRecovery(context: Context) {
             check(helper.getDoneRecords()[clip.id] == "ok")
         }
         checkDividerRejectionUpgrade(isolated)
+        val v17 = RecoveryTestContext(context)
+        try { checkV17QueueUpgrade(v17) } finally { v17.cleanUp() }
     } finally {
         directory.deleteRecursively()
+    }
+}
+
+/** 26.12.6 中 channel_key 有表级 UNIQUE；真实 SQLite 升级必须保留旧核对按钮引用的行号。 */
+private fun checkV17QueueUpgrade(context: Context) {
+    val scope = LogMediaScope.HISTORY
+    val target = "-1000012345500"
+    val channel = telegramChannelKey(target)
+    val older = "2026-11-26"
+    val newer = "2026-12-07"
+    val earlierId = SyncDbHelper(context).use { helper ->
+        val sql = helper.writableDatabase
+        sql.execSQL("DROP TRIGGER IF EXISTS pending_archive_member_not_already_held")
+        sql.execSQL("DROP TABLE pending_delivery")
+        sql.execSQL("""CREATE TABLE pending_delivery (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, media_id TEXT NOT NULL, file_name TEXT NOT NULL,
+            channel_key TEXT NOT NULL UNIQUE, send_date TEXT NOT NULL, divider INTEGER NOT NULL CHECK(divider IN (0,1)),
+            updated_at INTEGER NOT NULL, log_scope TEXT NOT NULL DEFAULT 'legacy' CHECK(log_scope IN ('legacy','history','realtime')),
+            diagnostic TEXT, numeric_target INTEGER NOT NULL DEFAULT 0, target_scoped INTEGER NOT NULL DEFAULT 0 CHECK(target_scoped IN (0,1)))""")
+        val id = helper.beginPendingDelivery("v17-unknown", "old.mp4", channel, older, false, scope,
+            numericTarget = true, mediaRevision = "saved-version-17")
+        helper.savePendingDiagnostic(id, "[SEND-UNKNOWN] HTTP 200")
+        val deletedId = helper.beginPendingDelivery("v17-cleaned", "cleaned.jpg", "other-key", older, false, scope)
+        check(helper.resolvePendingDelivery(deletedId, false))
+        sql.version = 17
+        id
+    }
+    SyncDbHelper(context).use { helper ->
+        val carried = helper.getPendingDeliveries(scope).single()
+        check(carried.id == earlierId && carried.diagnostic == "[SEND-UNKNOWN] HTTP 200")
+        val divider = helper.beginPendingDelivery("current", "photo.jpg", channel, newer, true, scope, numericTarget = true)
+        check(divider > earlierId + 1 && helper.resolvePendingDelivery(divider, true))
+        val newMedia = helper.beginPendingDelivery("current", "photo.jpg", channel, newer, false, scope, numericTarget = true)
+        check(helper.resolvePendingDelivery(newMedia, true, officialReceiptMs = 456L))
+        check(helper.getChannelState(target) == SyncDbHelper.ChannelState(newer, newer))
+        check("v17-unknown" !in helper.getDoneRecords())
+        check(helper.resolvePendingDelivery(earlierId, true, scope))
+        check(!helper.resolvePendingDelivery(earlierId, false, scope))
+        check(helper.getChannelState(target) == SyncDbHelper.ChannelState(newer, newer))
+        check(helper.getPendingDeliveries(scope).isEmpty() && helper.getDoneRecords()["v17-unknown"] == "ok")
     }
 }
 

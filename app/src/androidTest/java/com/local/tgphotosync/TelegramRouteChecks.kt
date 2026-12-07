@@ -110,6 +110,7 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         var loseReceipt = false
         // 请求体写到第几个字节时断开；failOnClose 表示字节全部写出后在关闭时断开。
         var breakBodyAt: Int? = null
+        var persistentBodyBreak: Int? = null
         var failOnClose = false
         val attempts = mutableListOf<TelegramRoute>()
         val writes = mutableListOf<TelegramRoute>()
@@ -134,7 +135,7 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
                     override fun getServerCertificates(): Array<Certificate> = emptyArray()
                     override fun getOutputStream(): java.io.OutputStream {
                         writes += route
-                        val limit = breakBodyAt
+                        val limit = persistentBodyBreak ?: breakBodyAt
                         val closeFails = failOnClose
                         breakBodyAt = null
                         failOnClose = false
@@ -260,13 +261,37 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         var cleared = 0
         val retrying = TelegramSender(isolated, token, {}, {}, connectionRetry = fastRetry)
         fun uploadTracked(channel: String) = retrying.sendDocument(channel, "test.jpg", "", 3L,
-            beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ }) { byteArrayOf(1, 2, 3).inputStream() }
+            beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ }, galleryOriginal = true) { byteArrayOf(1, 2, 3).inputStream() }
         set(TelegramRouteMode.DIRECT_ONLY)
         loseReceipt = false
         receipt = TelegramReceiptFixtures.document(123, -10003)
         breakBodyAt = 40
         uploadTracked("-10003")
         check(writes.size == 2 && armed == 2 && cleared == 1)
+        set(TelegramRouteMode.DIRECT_ONLY)
+        armed = 0
+        cleared = 0
+        persistentBodyBreak = 40
+        val exhausted = try {
+            runCatching { uploadTracked("-10203") }.exceptionOrNull()
+        } finally {
+            persistentBodyBreak = null
+        }
+        check(exhausted is MediaFailure && exhausted.code == "NET-BODY" && exhausted.scope == FailureScope.ITEM)
+        check(writes.size == 3 && armed == 3 && cleared == 3) { "同一文件的残缺请求只能尝试三次，均应解除待核对" }
+        receipt = TelegramReceiptFixtures.document(124, -10203, 3)
+        uploadTracked("-10203")
+        check(writes.size == 4 && armed == 4 && cleared == 3)
+        set(TelegramRouteMode.DIRECT_ONLY)
+        armed = 0
+        cleared = 0
+        receipt = TelegramReceiptFixtures.document(128, -10204)
+        retrying.sendDocument("-10204", "test.m4a", "", 3L, beforeTransmit = { armed++ },
+            definitelyNotDelivered = { cleared++ }, onRequestStart = { if (armed <= 3) breakBodyAt = 40 }) {
+            byteArrayOf(1, 2, 3).inputStream()
+        }
+        check(writes.size == 4 && armed == 4 && cleared == 3) { "录音应保留原有的分片重试预算" }
+        output.putString("gallery_body_retry_limit", "PASS: partial gallery body stopped after three attempts; the next document and a recording after three interruptions succeeded")
         set(TelegramRouteMode.DIRECT_ONLY)
         armed = 0
         cleared = 0
@@ -323,7 +348,7 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             responseStatus = status
             receipt = body
         }
-        setReceipt(200, TelegramReceiptFixtures.document(876, -10006))
+        setReceipt(200, TelegramReceiptFixtures.document(876, -10006, 3))
         uploadTracked("-10006")
         check(writes.size == 1 && armed == 1 && cleared == 0)
 
@@ -337,6 +362,8 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             { TelegramReceiptFixtures.duplicateMessageId }, { TelegramReceiptFixtures.document(876, it).dropLast(1) },
             { TelegramReceiptFixtures.document(876, it - 1) }, { TelegramReceiptFixtures.text(876, it) },
             { TelegramReceiptFixtures.livePhoto(876, it) },
+            { TelegramReceiptFixtures.document(876, it, 4) },
+            { """{"ok":true,"result":{"message_id":876,"chat":{"id":$it},"video":{"file_id":"opaque","file_size":3}}}""" },
             { """{"ok":true,"result":{"message_id":876,"chat":{"id":$it},"document":{}}}""" },
             { """{"ok":true,"result":{"message_id":876,"chat":{"id":"$it"},"document":{"file_id":"f"}}}""" },
             { """{"ok":true,"result":{"message_id":876,"document":{"file_id":"f"}}}""" },

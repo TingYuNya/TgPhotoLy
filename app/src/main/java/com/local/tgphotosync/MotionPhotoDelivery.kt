@@ -26,7 +26,7 @@ internal fun sendStagedPhotoOrDocument(
             onRetry(UploadLogStage.RESPONSE, failure.issue)
         }
     }
-    transport.sendDocument(target, name, caption, file.length(), arm, clear, onStart, onRetry) {
+    transport.sendDocument(target, name, caption, file.length(), arm, clear, onStart, onRetry, galleryOriginal = true) {
         try { file.inputStream() } catch (_: IOException) {
             throw MediaFailure("无法打开本机媒体暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
         }

@@ -20,7 +20,8 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 
 private class ReceiptRecoveryFixture(val target: String, val prefix: String, val received: Boolean) {
-    val photos = (1..3).map { "$prefix-$it.jpg" }
+    val photos = (1..4).map { "$prefix-$it.jpg" }
+    val uncertain get() = photos.take(if (received) 1 else 2)
     val requests = CopyOnWriteArrayList<String>()
     val finishFirstRequest = CountDownLatch(1)
 }
@@ -44,7 +45,15 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle)
         ReceiptRecoveryFixture((firstTarget - 1).toString(), "$prefix-retry", received = false)
     )
     val destinations = fixtures.associateBy { it.target }
-    interceptOfflineTelegram { url, _, body ->
+    interceptOfflineTelegram(receipt = { url, wire ->
+        if (!url.path.endsWith("/sendDocument")) null else {
+            val target = wire.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n")
+            val fixture = destinations.getValue(target)
+            val name = wire.substringAfter("filename=\"").substringBefore('"')
+            if (!fixture.received && name == fixture.photos[1] && fixture.requests.count { it == name } == 1)
+                TelegramReceiptFixtures.document(456, (target.toLong() - 200)) else null
+        }
+    }) { url, _, body ->
         check(url.path.startsWith("/bot$token/"))
         val wire = body.toString(Charsets.ISO_8859_1.name())
         when (url.path.substringAfterLast('/')) {
@@ -99,11 +108,6 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle)
         SyncService.pause(context)
         check(SyncService.awaitStoppedForRules(30_000L))
     }
-    fun waitingForReview(): Boolean {
-        val state = SyncService.snapshot
-        return state.waitingForReceiptReview && state.pendingReviewTargets == 1 &&
-            state.status == context.getString(R.string.delivery_holds_status, 1)
-    }
     fun publish(name: String) {
         val row = checkNotNull(resolver.insert(collection, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -132,7 +136,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle)
             val firstService = startOfflineService()
             val alreadySent = caseIndex * fixture.photos.size
             check(SyncService.snapshot.total == alreadySent && SyncService.snapshot.uploaded == alreadySent)
-            for ((index, photo) in fixture.photos.withIndex()) {
+            for ((index, photo) in fixture.photos.dropLast(1).withIndex()) {
                 publish(photo)
                 await("发现第 ${index + 1} 张新照片") { SyncService.snapshot.total == alreadySent + index + 1 }
                 if (index == 0) await("首份原文件已提交") { fixture.requests.size == 1 }
@@ -141,69 +145,75 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle)
             check(fixture.requests.toList() == firstPhotoOnly)
             check(!SyncService.snapshot.waitingForReceiptReview)
             fixture.finishFirstRequest.countDown()
-            await("媒体超时后目标等待核对", ::waitingForReview)
-            check(fixture.requests.toList() == firstPhotoOnly)
+            val beforeRestart = fixture.photos.dropLast(1)
+            fun committed(names: List<String>) = SyncDbHelper(context).use { db ->
+                val ok = db.getSyncLog(scope).filter { it.status == "ok" }.map { it.fileName }.toSet()
+                names.all { it in ok }
+            }
+            await("同频道越过待核对项并收到后续照片") {
+                fixture.requests.toList() == beforeRestart && committed(beforeRestart - fixture.uncertain.toSet())
+            }
             check(SyncService.snapshot.failed == 0 && SyncService.snapshot.rejectedTargets == 0)
             val pending = SyncDbHelper(context).use { db ->
-                val attempt = db.getPendingDeliveries(scope).single()
-                check(!attempt.divider && attempt.fileName == firstPhotoOnly.single())
-                check(attempt.channelKey == telegramChannelKey(fixture.target))
-                check(attempt.diagnostic.orEmpty().startsWith("[SEND-UNKNOWN] [NET-TIMEOUT]"))
-                val trace = checkNotNull(db.mediaTrace(attempt.mediaId, scope))
-                check(trace.requestMs != null && trace.receiptMs == null)
-                db.readableDatabase.rawQuery("""
-                    SELECT name, request_ms FROM media_trace WHERE log_scope = ? AND name LIKE ?
-                """.trimIndent(), arrayOf(scope.storedValue, "${fixture.prefix}-%")).use { cursor ->
-                    val beforeSending = buildSet {
-                        while (cursor.moveToNext()) if (cursor.isNull(1)) add(cursor.getString(0))
-                    }
-                    check(beforeSending == fixture.photos.drop(1).toSet())
+                val attempts = db.getPendingDeliveries(scope).sortedBy { it.id }
+                check(attempts.map { it.fileName } == fixture.uncertain)
+                attempts.forEachIndexed { i, attempt ->
+                    check(!attempt.divider && attempt.channelKey == telegramChannelKey(fixture.target))
+                    check(attempt.diagnostic.orEmpty().startsWith("[SEND-UNKNOWN]"))
+                    check(if (i == 0) "[NET-TIMEOUT]" in attempt.diagnostic.orEmpty() else "HTTP 200" in attempt.diagnostic.orEmpty())
+                    val trace = checkNotNull(db.mediaTrace(attempt.mediaId, scope))
+                    check(trace.requestMs != null && trace.receiptMs == null && attempt.mediaId !in db.getDoneRecords())
                 }
-                attempt
+                attempts
             }
             pause()
             val stopped = JSONObject(RealtimeLogContext.read(context))
             check(stopped.getInt("held_targets") == 1)
             check(stopped.getJSONObject("held_receipt").getString("stage") == "delivery_checkpoint")
-            check(stopped.getJSONObject("held_receipt").getString("network_code") == "NET-TIMEOUT")
+            if (pending.size == 1) check(stopped.getJSONObject("held_receipt").getString("network_code") == "NET-TIMEOUT")
 
             check(startOfflineService() !== firstService)
-            await("重建服务后仍然等待核对", ::waitingForReview)
-            check(fixture.requests.toList() == firstPhotoOnly)
+            publish(fixture.photos.last())
+            await("重建服务后只发新增，旧回执与已送达项目不重复请求") {
+                committed(listOf(fixture.photos.last()))
+            }
+            check(fixture.requests.toList() == fixture.photos)
             pause()
             check(SyncService.withPausedSync {
                 SyncDbHelper(context).use { db ->
-                    check(db.getPendingDeliveries(scope).single() == pending)
-                    check(db.resolvePendingDelivery(pending.id, fixture.received, scope))
+                    check(db.getPendingDeliveries(scope).sortedBy { it.id } == pending)
+                    for (attempt in pending.reversed()) { // 故意反序点击重试；实际补发仍按原文件顺序。
+                        check(db.resolvePendingDelivery(attempt.id, fixture.received, scope))
+                        check(db.mediaTrace(attempt.mediaId, scope)?.receiptMs == null)
+                        check(db.getDoneRecords()[attempt.mediaId] == if (fixture.received) "ok" else null)
+                    }
                     check(db.getPendingDeliveries(scope).isEmpty())
-                    val trace = checkNotNull(db.mediaTrace(pending.mediaId, scope))
-                    check(trace.receiptMs == null)
-                    val recorded = db.getDoneRecords()[pending.mediaId]
-                    recorded == if (fixture.received) "ok" else null
+                    true
                 }
             } == true)
             check(JSONObject(RealtimeLogContext.read(context)).getInt("held_targets") == 0)
-            check(fixture.requests.toList() == firstPhotoOnly)
+            check(fixture.requests.toList() == fixture.photos)
 
             startOfflineService()
             await("人工核对后同目标继续发送") {
                 SyncService.snapshot.uploaded == alreadySent + fixture.photos.size
             }
-            val expectedNew = if (fixture.received) fixture.photos.drop(1) else fixture.photos
-            check(fixture.requests.toList() == firstPhotoOnly + expectedNew)
+            val expectedNew = if (fixture.received) emptyList() else fixture.uncertain
+            check(fixture.requests.toList() == fixture.photos + expectedNew)
             check(SyncService.snapshot.realtimeUploadedImages == expectedNew.size)
             pause()
             SyncDbHelper(context).use { db ->
                 check(db.getPendingDeliveries(scope).isEmpty())
                 val results = db.getSyncLog(scope).asReversed().filter { it.fileName in fixture.photos }
-                check(results.map { it.fileName } == fixture.photos && results.all { it.status == "ok" })
+                check(results.size == fixture.photos.size && results.map { it.fileName }.toSet() == fixture.photos.toSet())
+                check(results.all { it.status == "ok" })
                 check(results.mapNotNull { row ->
                     row.fileName.takeIf { db.mediaTrace(row.mediaId, scope)?.receiptMs != null }
-                } == expectedNew)
+                }.toSet() == (if (fixture.received) fixture.photos - fixture.uncertain.toSet() else fixture.photos).toSet())
             }
         }
-        output.putString("realtime_manual_received", "PASS: timeout survived service rebuild; manually received photo was not re-sent; later photos sent in order")
-        output.putString("realtime_manual_retry", "PASS: timeout survived service rebuild; manually missing photo was sent once again, before later photos")
+        output.putString("realtime_manual_received", "PASS: later originals and a new photo after restart received in order; unknown media was never automatically resent")
+        output.putString("realtime_manual_retry", "PASS: timeout and mismatched HTTP 200 in one chat remained pending; retrying in reverse selection order sent only the two missing files in original order")
     } finally {
         fixtures.forEach { it.finishFirstRequest.countDown() }
         pause()

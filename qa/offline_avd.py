@@ -37,6 +37,7 @@ EXPECT = {
     "dual-gallery-history": ("gallery_history_before_live", "gallery_live_sources_and_overlap",
                              "gallery_same_numeric_target_once", "gallery_route_switch_no_backfill"),
     "gallery-history-resume": ("gallery_history_first_pause_and_resume", "gallery_history_receipt_checkpoint"),
+    "gallery-item-retry": ("gallery_item_retry",),
     "home-sync-counts": ("home_sync_counts", "home_elapsed_timer"),
     "history-wait-notice": ("history_wait_notice", "end_history_priority_from_notice"),
     "realtime-divider-rejected": ("realtime_divider_rejected", "blocking_receipt_snapshot"),
@@ -52,7 +53,7 @@ EXPECT = {
     "recording-folders": ("folder_recordings_classified", "folder_history_inventory", "folder_live_boundary"),
     "security-boundaries": ("recording_consent", "frozen_inventory", "target_scoped_receipts", "bounded_diagnostics"),
     "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
-                        "bot_api_message_receipts"),
+                        "bot_api_message_receipts", "gallery_body_retry_limit"),
     "recording-pipeline": ("recording_rejected_foreground_start", "recording_history_cutoff", "recordings"),
 }
 

@@ -139,9 +139,9 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
                         liveReply ?: MotionReply(200, TelegramReceiptFixtures.livePhoto(123, target.toLong()))
                     }
                     "sendDocument" -> {
-                        check(parts.size == 5)
+                        check(parts.size == 6 && parts.getValue("disable_content_type_detection").text() == "true")
                         parts.getValue("document").verify(file.name, "application/octet-stream", file.readBytes())
-                        MotionReply(200, TelegramReceiptFixtures.document(123, target.toLong()))
+                        MotionReply(200, TelegramReceiptFixtures.document(123, target.toLong(), file.length()))
                     }
                     else -> error("未预期的发送方法 ${request.method}")
                 }

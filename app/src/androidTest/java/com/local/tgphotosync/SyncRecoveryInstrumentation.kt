@@ -63,7 +63,7 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 17)
+                    check(db.version == 18)
                     check(db.rawQuery("SELECT status FROM media_records WHERE media_id='upgrade-audit-old'", null)
                         .use { it.moveToFirst() && it.getString(0) == "ok" })
                     check(db.rawQuery("SELECT numeric_target FROM pending_delivery WHERE media_id='upgrade-audit-pending'", null)
@@ -154,6 +154,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             }
             if (scenario == "realtime-receipt-recovery") {
                 checkRealtimeReceiptRecovery(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "gallery-item-retry") {
+                checkGalleryItemRetry(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

@@ -3,7 +3,6 @@ package com.local.tgphotosync
 import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
-import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -11,8 +10,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
-import android.provider.MediaStore
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
@@ -23,6 +23,9 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import java.io.Closeable
+import java.nio.file.Files
+import java.util.UUID
 
 internal fun checkAdvancedToolsHandoff(test: Instrumentation, result: Bundle, relaunch: Boolean) {
     val app = test.targetContext.applicationContext as Application
@@ -31,7 +34,9 @@ internal fun checkAdvancedToolsHandoff(test: Instrumentation, result: Bundle, re
     check(!AdvancedToolsGate.enabled)
     val ui = AdvancedToolsHandoffUi(test)
     app.registerActivityLifecycleCallbacks(ui)
-    try {
+    Closeable {
+        try { ui.finish() } finally { app.unregisterActivityLifecycleCallbacks(ui) }
+    }.use {
         test.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         ui.page(R.id.homeScreen)
         ui.settings()
@@ -81,12 +86,9 @@ internal fun checkAdvancedToolsHandoff(test: Instrumentation, result: Bundle, re
         ui.cancelDocumentPicker()
         ui.onMain { ui.expectText(R.id.largeFileSelection, R.string.large_files_no_file) }
 
-        val name = "TgPhotoLy-offline-handoff.png"
         val originalReceipts = handoffReceiptCounts(app)
-        val photo = createHandoffPhoto(app, name)
-        try {
-            ui.click(R.id.btnLargeFilePick)
-            ui.selectDocument(name)
+        withHandoffPhoto(app) { name, directory ->
+            ui.pickDocument(directory, name)
             ui.await("选中的本机文件") { activity ->
                 activity is LargeFileActivity && activity.hasWindowFocus() &&
                     activity.findViewById<TextView>(R.id.largeFileSelection).text.startsWith("$name\n")
@@ -110,17 +112,12 @@ internal fun checkAdvancedToolsHandoff(test: Instrumentation, result: Bundle, re
                 ui.expectText(R.id.largeFileSelection, R.string.large_files_no_file)
                 check(!ui.current.findViewById<View>(R.id.btnLargeFileHandoff).isEnabled)
             }
-        } finally {
-            app.contentResolver.delete(photo, null, null)
         }
         ui.click(R.id.btnLargeFileBack)
         ui.page(R.id.advancedSettingsScreen)
         // Leave the gate enabled to verify that the separate invocation starts locked.
         check(AdvancedToolsGate.enabled)
         result.putString("manual_file_handoff", "PASS: Bot default, local media selection, official package and read-only intent, no client or receipt")
-    } finally {
-        ui.finish()
-        app.unregisterActivityLifecycleCallbacks(ui)
     }
 }
 
@@ -162,18 +159,20 @@ private fun checkTelegramHandoffIntents(app: Application) {
     }
 }
 
-private fun createHandoffPhoto(app: Application, name: String): Uri {
-    val resolver = app.contentResolver
-    val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, name)
-        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/TgPhotoLy-offline")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
-    }))
-    try {
+@Suppress("DEPRECATION")
+private fun withHandoffPhoto(app: Application, select: (String, Uri) -> Unit) {
+    // DocumentsUI 直接列出主卷上的文件。测试不等媒体库索引，也不修改其他应用的媒体记录。
+    val primary = Environment.getExternalStorageDirectory().canonicalFile.toPath()
+    val owned = app.externalMediaDirs.filterNotNull().map { it.canonicalFile.toPath() }.first { it.startsWith(primary) }
+    val directory = Files.createTempDirectory(owned, "handoff-")
+    val file = directory.resolve("${UUID.randomUUID().toString().take(12)}.png")
+    Closeable {
+        Files.deleteIfExists(file)
+        Files.delete(directory)
+    }.use {
         val bitmap = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888)
         try {
-            checkNotNull(resolver.openOutputStream(uri)).use { output ->
+            Files.newOutputStream(file).use { output ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
                 val padding = ByteArray(1024 * 1024)
                 repeat(50) { output.write(padding) }
@@ -181,11 +180,8 @@ private fun createHandoffPhoto(app: Application, name: String): Uri {
         } finally {
             bitmap.recycle()
         }
-        check(resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
-        return uri
-    } catch (error: Throwable) {
-        resolver.delete(uri, null, null)
-        throw error
+        val documentId = "primary:" + primary.relativize(directory)
+        select(file.fileName.toString(), DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", documentId))
     }
 }
 
@@ -271,20 +267,26 @@ private class AdvancedToolsHandoffUi(private val test: Instrumentation) : Applic
         await("取消选取后回到超限文件页") { it is LargeFileActivity && it.hasWindowFocus() }
     }
 
-    fun selectDocument(name: String) {
-        waitForDocumentPicker()
-        if (waitUntil(1_500) { clickDocumentLabel(name) }) return
-        // Recent can show only thumbnails or omit a newly published file until it reindexes.
-        poll("系统文件选择器的存储列表") {
-            val root = documentPickerRoot() ?: return@poll false
-            val toolbar = root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/toolbar").firstOrNull()
-                ?: return@poll false
-            (0 until toolbar.childCount).mapNotNull(toolbar::getChild).firstOrNull {
-                it.isClickable && it.className == "android.widget.ImageButton"
-            }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    fun pickDocument(directory: Uri, name: String) {
+        // 仅给真实系统选择器提供初始目录。返回 null 让系统继续启动，并由真实点击产生结果。
+        var observed = false
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action == Intent.ACTION_OPEN_DOCUMENT) {
+                    intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, directory)
+                    observed = true
+                }
+                return null
+            }
         }
-        listOf(Build.MODEL, "Pictures", "TgPhotoLy-offline", name).forEach { label ->
-            poll("系统文件选择器中的 $label") { clickDocumentLabel(label) }
+        test.addMonitor(monitor)
+        try {
+            click(R.id.btnLargeFilePick)
+            check(observed) { "应用未向系统发起选择文件请求" }
+            waitForDocumentPicker()
+            poll("系统文件选择器中的本轮合成文件") { clickDocumentLabel(name) }
+        } finally {
+            test.removeMonitor(monitor)
         }
     }
 

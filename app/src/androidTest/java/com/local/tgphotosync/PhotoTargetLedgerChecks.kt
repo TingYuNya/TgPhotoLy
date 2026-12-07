@@ -37,4 +37,22 @@ internal fun checkPhotoTargetLedger(context: Context) {
         check(db.galleryDeliveryPlans(listOf(media)).getValue(media.id) == mapOf(first to true, second to true))
         check(db.getPendingDeliveries(scope).isEmpty())
     }
+
+    val broken = media.copy(id = "img_2@fixture!epoch", name = "test-second.jpg")
+    SyncDbHelper(context).use { db ->
+        db.saveGalleryDeliveryPlans(mapOf(broken.id to setOf(first, second)))
+        db.markGalleryTargetFailure(broken.id, broken.name, first, "[NET-BODY] 合成文件未完整送达", scope)
+        check(db.galleryTargetFailures()[broken.id] == setOf(first))
+        val other = db.beginPendingDelivery(broken.id, broken.name, second, "2026-01-02", false, scope,
+            numericTarget = true, targetScoped = true)
+        check(db.resolvePendingDelivery(other, delivered = true, officialReceiptMs = 130L))
+    }
+    SyncDbHelper(context).use { db ->
+        check(db.galleryDeliveryPlans(listOf(broken))[broken.id] == mapOf(first to false, second to true))
+        check(db.galleryTargetFailures()[broken.id] == setOf(first))
+        check(db.getFailureRecords(scope).single { it.mediaId == broken.id }.detail.contains("NET-BODY"))
+        check(db.requestRetry(scope, broken.id) == 1)
+        check(db.galleryTargetFailures()[broken.id].isNullOrEmpty())
+        check(db.galleryDeliveryPlans(listOf(broken))[broken.id] == mapOf(first to false, second to true))
+    }
 }

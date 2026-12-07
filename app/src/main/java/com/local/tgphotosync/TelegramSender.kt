@@ -34,7 +34,8 @@ internal fun dividerFor(date: LocalDate, previous: String?): String? {
 
 internal const val MAX_MEDIA_BYTES = 51_904_512L
 internal const val SEND_LIVE_PHOTO = "sendLivePhoto"
-private const val MAX_INCOMPLETE_BODIES = 10
+private const val DEFAULT_MAX_INCOMPLETE_BODIES = 10
+private const val GALLERY_MAX_INCOMPLETE_BODIES = 3
 // 建连后若因限流等待过久，服务器、节点或运营商可能已关闭这条空闲连接。
 // 此时写出的短请求会“看似写完”再读不到回执，被误记为回执不明，因此改为重新建连。
 internal const val IDLE_CONNECTION_LIMIT_MS = 10_000L
@@ -115,15 +116,20 @@ internal class TelegramSender(
         definitelyNotDelivered: () -> Unit = {},
         onRequestStart: () -> Unit = {},
         onRetry: (UploadLogStage, UploadIssue) -> Unit = { _, _ -> },
+        galleryOriginal: Boolean = false,
         open: () -> InputStream
     ) {
         val boundary = UUID.randomUUID().toString()
         val safeName = name.replace("\\", "%5C").replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
-        val start = (multipartFields(boundary, channel, caption) +
+        // 相册原件按文档发送，避免 Telegram 根据内容把 MP4 等识别成另一类消息。
+        val documentOption = if (galleryOriginal)
+            "--$boundary\r\nContent-Disposition: form-data; name=\"disable_content_type_detection\"\r\n\r\ntrue\r\n" else ""
+        val start = (multipartFields(boundary, channel, caption) + documentOption +
             multipartFileHeader(boundary, "document", safeName, "application/octet-stream")).toByteArray()
         val end = "\r\n--$boundary--\r\n".toByteArray()
         send(channel, "sendDocument", "multipart/form-data; boundary=$boundary", start.size + size + end.size,
-            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry) { out ->
+            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, documentBytes = size.takeIf { galleryOriginal },
+            maxIncompleteBodies = if (galleryOriginal) GALLERY_MAX_INCOMPLETE_BODIES else DEFAULT_MAX_INCOMPLETE_BODIES) { out ->
             open().use { input ->
                 out.write(start)
                 val buffer = ByteArray(64 * 1024)
@@ -172,7 +178,7 @@ internal class TelegramSender(
         }
         val length = start.size + parts.photoLength + between.size + parts.videoLength + end.size
         send(channel, SEND_LIVE_PHOTO, "multipart/form-data; boundary=$boundary", length,
-            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry) { out ->
+            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, maxIncompleteBodies = GALLERY_MAX_INCOMPLETE_BODIES) { out ->
             val source = try { RandomAccessFile(file, "r") } catch (_: IOException) {
                 throw MediaFailure("无法打开实况照片。")
             }
@@ -228,6 +234,8 @@ internal class TelegramSender(
         definitelyNotDelivered: () -> Unit,
         onRequestStart: () -> Unit = {},
         onRetry: (UploadLogStage, UploadIssue) -> Unit,
+        documentBytes: Long? = null,
+        maxIncompleteBodies: Int = DEFAULT_MAX_INCOMPLETE_BODIES,
         write: (OutputStream) -> Unit
     ) {
         val chatId = channel.toLongOrNull()?.takeIf { it != 0L }
@@ -273,7 +281,7 @@ internal class TelegramSender(
                     definitelyNotDelivered()
                     continue
                 }
-                when (deliver(routed.connection, chatId, method, length, definitelyNotDelivered, onRetry, write)) {
+                when (deliver(routed.connection, chatId, method, length, documentBytes, definitelyNotDelivered, onRetry, write)) {
                     Delivery.SENT -> {
                         if (method == "sendDocument" || method == SEND_LIVE_PHOTO) routes.recordUpload(routed.route)
                         return
@@ -283,8 +291,8 @@ internal class TelegramSender(
                         // 请求体未写完时连接中断，Telegram 不会处理残缺的固定长度请求。按网络故障退避后重发。
                         incompleteBodies++
                         // 连续多次在同一文件上断开，多半是线路或节点限制了请求体，不再无限重试。
-                        if (incompleteBodies >= MAX_INCOMPLETE_BODIES) throw MediaFailure(
-                            "连续 $MAX_INCOMPLETE_BODIES 次在上传途中断开，Telegram 未收到此文件。请检查网络或节点后重试。",
+                        if (incompleteBodies >= maxIncompleteBodies) throw MediaFailure(
+                            "连续 $maxIncompleteBodies 次在上传途中断开，Telegram 未收到此文件。请检查网络或节点后重试。",
                             code = "NET-BODY")
                         onRetry(UploadLogStage.BODY, UploadIssue.of("NET-IO"))
                         val delay = (5_000L shl (incompleteBodies - 1).coerceAtMost(4)).coerceAtMost(60_000L)
@@ -307,6 +315,7 @@ internal class TelegramSender(
         chatId: Long,
         method: String,
         length: Long,
+        documentBytes: Long?,
         definitelyNotDelivered: () -> Unit,
         onRetry: (UploadLogStage, UploadIssue) -> Unit,
         write: (OutputStream) -> Unit
@@ -350,9 +359,14 @@ internal class TelegramSender(
                 "Telegram 暂未提供可核验的消息编号（HTTP $code），可能已安排稍后发送。请到目标会话核对。",
                 code = "SEND-SCHEDULED"
             )
-            if (receipt.chatId != chatId || receipt.method != method) throw DeliveryUnconfirmed(
-                "Telegram 回执中的会话或消息类型与本次发送不符（HTTP $code）。请到目标会话核对。"
-            )
+            val mismatch = when {
+                receipt.chatId != chatId -> "回执未确认本次选定的会话"
+                receipt.method != method -> "回执未确认本次发送的消息类型"
+                documentBytes != null && receipt.documentBytes != null && documentBytes != receipt.documentBytes ->
+                    "回执中的文档大小与实际上传的字节数不同"
+                else -> null
+            }
+            if (mismatch != null) throw DeliveryUnconfirmed("Telegram $mismatch（HTTP $code）。请到目标会话核对。")
             return Delivery.SENT
         }
         val apiCode = receipt?.confirmedRejection(code)
@@ -470,7 +484,8 @@ private data class DeliveryReceipt(
     val retryAfter: Int?,
     val description: String,
     val chatId: Long?,
-    val method: String?
+    val method: String?,
+    val documentBytes: Long?
 ) {
     fun confirmedRejection(http: Int): Int? {
         if (ok != false || messageId != null) return null
@@ -493,6 +508,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var description = ""
         var chatId: Long? = null
         var method: String? = null
+        var documentBytes: Long? = null
         reader.readUniqueFields { name ->
             when (name) {
                 "ok" -> {
@@ -513,6 +529,8 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                                     if (key == "file_id") {
                                         require(reader.peek() == JsonToken.STRING)
                                         hasFileId = reader.nextString().isNotBlank()
+                                    } else if (field == "document" && key == "file_size") {
+                                        documentBytes = reader.readWholeNumber().also { require(it >= 0) }
                                     } else reader.skipValue()
                                 }
                                 require(hasFileId)
@@ -540,7 +558,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
             }
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
-        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method)
+        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes)
     }
 } catch (_: IOException) {
     null

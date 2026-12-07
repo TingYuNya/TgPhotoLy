@@ -120,8 +120,8 @@ internal fun SyncDbHelper.receiptHolds(activeTargets: Set<String>, knownNumericK
         """SELECT channel_key, numeric_target, log_scope, divider, media_id LIKE 'archive:%',
                   updated_at, substr(diagnostic, 1, 384) FROM pending_delivery ORDER BY id DESC""", null
     ).use { cursor ->
-        // 账本每个目标只存一行。旧分卷的成员不另计，未知别名可能阻挡任一当前目标。
-        var count = 0
+        // 一个目标可能留有多条独立的媒体回执。这里与运行中的目标数保持同一口径。
+        val targetKeys = HashSet<String>()
         var sample: ReceiptHold? = null
         while (cursor.moveToNext()) {
             val key = cursor.getString(0)
@@ -132,7 +132,7 @@ internal fun SyncDbHelper.receiptHolds(activeTargets: Set<String>, knownNumericK
             val issue = UploadIssue.fromLegacyDetail(cursor.getString(6))
             // 运行中无明确诊断的预约可能仍在等待正常回执。
             if (running && issue.code != "SEND-UNKNOWN" && issue.code != "SEND-SCHEDULED") continue
-            count++
+            targetKeys.add(key)
             if (sample == null || (sample.issue.code == null && issue.code != null)) {
                 val stage = when {
                     cursor.getInt(3) != 0 -> UploadLogStage.DIVIDER
@@ -142,6 +142,6 @@ internal fun SyncDbHelper.receiptHolds(activeTargets: Set<String>, knownNumericK
                 sample = ReceiptHold(scope, stage, cursor.getLong(5), issue)
             }
         }
-        ReceiptHolds(count, sample)
+        ReceiptHolds(targetKeys.size, sample)
     }
 }

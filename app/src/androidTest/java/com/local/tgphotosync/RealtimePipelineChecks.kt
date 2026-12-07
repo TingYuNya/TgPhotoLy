@@ -165,13 +165,23 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
     }
 }
 
-internal fun interceptOfflineTelegram(connectAttempt: () -> Unit = {}, receive: (URL, Long, ByteArrayOutputStream) -> Unit) {
+internal fun interceptOfflineTelegram(connectAttempt: () -> Unit = {},
+    receipt: (URL, String) -> String? = { _, _ -> null },
+    beforeDocumentHeader: ((String) -> Unit)? = null,
+    receive: (URL, Long, ByteArrayOutputStream) -> Unit) {
     URL.setURLStreamHandlerFactory { protocol -> if (protocol != "https") null else object : URLStreamHandler() {
         override fun openConnection(url: URL): URLConnection = error("应显式指定直连")
         override fun openConnection(url: URL, proxy: Proxy): URLConnection {
             check(url.host == "api.telegram.org" && proxy == Proxy.NO_PROXY)
             return object : HttpsURLConnection(url) {
-                val body = ByteArrayOutputStream()
+                val body = object : ByteArrayOutputStream() {
+                    override fun write(b: ByteArray, off: Int, len: Int) {
+                        if (beforeDocumentHeader != null && size() == 0 && url.path.endsWith("/sendDocument")) {
+                            beforeDocumentHeader(String(b, off, len, Charsets.ISO_8859_1))
+                        }
+                        super.write(b, off, len)
+                    }
+                }
                 var begin = 0L
                 override fun connect() { connectAttempt() }
                 override fun disconnect() {}
@@ -189,7 +199,7 @@ internal fun interceptOfflineTelegram(connectAttempt: () -> Unit = {}, receive: 
                 }
                 override fun getInputStream(): java.io.InputStream {
                     val wire = body.toString("ISO-8859-1")
-                    val response = when (url.path.substringAfterLast('/')) {
+                    val response = receipt(url, wire) ?: when (url.path.substringAfterLast('/')) {
                         "sendMessage" -> TelegramReceiptFixtures.text(123,
                             wire.substringAfter("chat_id=").substringBefore('&').toLong())
                         "sendDocument" -> TelegramReceiptFixtures.document(123,

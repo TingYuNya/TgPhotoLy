@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.database.SQLException
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -13,7 +12,6 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
-import android.os.OperationCanceledException
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.SpannableString
@@ -165,12 +163,7 @@ class MainActivity : AppCompatActivity() {
     private val galleryExecutor = Executors.newSingleThreadExecutor()
     private val diagnosticsExecutor = Executors.newSingleThreadExecutor()
     private lateinit var homeTransferAlerts: HomeTransferAlerts
-    private var diagnosticsDialog: AlertDialog? = null
-    private var pendingReviewLookup: CancellationSignal? = null
-    private var stoppedPendingReviewLookup: CancellationSignal? = null
-    private var stoppedPendingReviewDirty = true
-    private var stoppedHasPendingReview = false
-    private var pendingReviewResumed = false
+    private var homeAlertsResumed = false
     private val numberFormat = NumberFormat.getIntegerInstance()
     private lateinit var savedToken: String
     private lateinit var savedHistoryToken: String
@@ -264,11 +257,11 @@ class MainActivity : AppCompatActivity() {
         etHistoryToken.setText(draft.historyToken ?: savedHistoryToken)
         refreshDraft()
         recordScreen = SyncRecordsScreen(this, findViewById(R.id.recordsScreen),
-            onPendingReviewChanged = ::invalidateStoppedPendingReview)
+            onPendingReviewChanged = { homeTransferAlerts.refresh() })
         val embeddedRecords = layoutInflater.inflate(R.layout.screen_records, historyRecordsHost, false)
         historyRecordsHost.addView(embeddedRecords)
         historyRecordScreen = SyncRecordsScreen(this, embeddedRecords, LogMediaScope.HISTORY, embedded = true,
-            onPendingReviewChanged = ::invalidateStoppedPendingReview)
+            onPendingReviewChanged = { homeTransferAlerts.refresh() })
         onBackPressedDispatcher.addCallback(this, backNavigation)
         historyForwardingForm = ForwardingForm(
             this, historyForwardingHost,
@@ -391,23 +384,12 @@ class MainActivity : AppCompatActivity() {
         }
         btnRealtime.setOnClickListener {
             GlassWindowHelper.tapFeedback(it)
-            val state = SyncService.snapshot
             when {
-                state.running && state.waitingForReceiptReview -> {
-                    homeAudio.stop()
-                    SyncService.pause(this)
-                    openPendingReview()
-                }
                 HomeRecordingSync.isActive(this) -> {
                     homeAudio.stop()
                     if (homePhotosRunning()) toggleRealtimeSync()
                     refreshUi()
                 }
-                !state.running && stoppedHasPendingReview && hasSelectedPhotos() -> showGuardDialog(
-                    R.string.home_review_title, getString(R.string.home_paused_review_help),
-                    R.string.delivery_diagnostics_open, onPositive = ::openPendingReview,
-                    neutralLabel = R.string.overview_realtime_start, onNeutral = ::requestHomeStart
-                )
                 homePhotosRunning() -> toggleRealtimeSync()
                 else -> requestHomeStart()
             }
@@ -678,43 +660,6 @@ class MainActivity : AppCompatActivity() {
         homeTargets.getValue(slot).focusTarget()
     }
 
-    private fun openPendingReview() {
-        if (pendingReviewLookup != null) return
-        val signal = CancellationSignal()
-        pendingReviewLookup = signal
-        renderRealtimeButton(SyncService.snapshot)
-        diagnosticsExecutor.execute {
-            val scopes = try {
-                ReceiptDiagnostics.pendingScopes(applicationContext, signal)
-            } catch (_: OperationCanceledException) {
-                return@execute
-            } catch (_: SQLException) {
-                null
-            }
-            runOnUiThread {
-                if (isFinishing || isDestroyed || pendingReviewLookup !== signal) return@runOnUiThread
-                pendingReviewLookup = null
-                renderRealtimeButton(SyncService.snapshot)
-                if (diagnosticsDialog?.isShowing == true) return@runOnUiThread
-                if (scopes == null) toast(R.string.delivery_diagnostics_error)
-                else choosePendingScope(scopes)
-            }
-        }
-    }
-
-    private fun cancelPendingReviewLookup() {
-        val signal = pendingReviewLookup ?: return
-        pendingReviewLookup = null
-        signal.cancel()
-    }
-
-    private fun invalidateStoppedPendingReview() {
-        stoppedPendingReviewDirty = true
-        val signal = stoppedPendingReviewLookup
-        stoppedPendingReviewLookup = null
-        signal?.cancel()
-    }
-
     private fun openTransferLog(alert: TransferAlert) {
         val pending = alert.status == "pending"
         when (val scope = alert.source.galleryScope) {
@@ -736,63 +681,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun updateHomePendingReview(state: SyncSnapshot) {
-        if (currentPage != Page.HOME) return
-        // A paused service can still be settling its last checkpoint. Read once it has exited.
-        if (!pendingReviewResumed || state.running || !stoppedPendingReviewDirty ||
-            !SyncService.awaitStoppedForRules(0)) return
-        stoppedPendingReviewDirty = false
-        val signal = CancellationSignal()
-        stoppedPendingReviewLookup = signal
-        diagnosticsExecutor.execute {
-            val scopes = try {
-                ReceiptDiagnostics.pendingScopes(applicationContext, signal)
-            } catch (_: OperationCanceledException) {
-                return@execute
-            } catch (_: SQLException) {
-                null
-            }
-            runOnUiThread {
-                if (isFinishing || isDestroyed || stoppedPendingReviewLookup !== signal) return@runOnUiThread
-                stoppedPendingReviewLookup = null
-                if (SyncService.snapshot !== state) {
-                    stoppedPendingReviewDirty = true
-                    return@runOnUiThread
-                }
-                if (scopes != null) {
-                    stoppedHasPendingReview = scopes.isNotEmpty()
-                    renderRealtimeButton(state)
-                }
-            }
-        }
-    }
-
-    private fun choosePendingScope(scopes: List<LogMediaScope>) {
-        if (scopes.isEmpty()) {
-            toast(R.string.records_pending_empty)
-            return
-        }
-        fun open(scope: LogMediaScope) {
-            if (scope == LogMediaScope.HISTORY) openHistoryRecords(pending = true)
-            else showPage(Page.RECORDS, pending = true, logScope = scope)
-        }
-        if (scopes.size == 1) {
-            open(scopes.single())
-            return
-        }
-        val labels = scopes.map {
-            getString(when (it) {
-                LogMediaScope.REALTIME -> R.string.records_scope_realtime
-                LogMediaScope.HISTORY -> R.string.records_scope_history
-                LogMediaScope.LEGACY -> R.string.records_scope_legacy
-            })
-        }.toTypedArray()
-        diagnosticsDialog = AlertDialog.Builder(this)
-            .setTitle(R.string.delivery_diagnostics_choose)
-            .setItems(labels) { _, position -> open(scopes[position]) }
-            .setNegativeButton(R.string.cancel_action, null).show()
     }
 
     private fun scrollToHistorySection(section: View, revealAll: Boolean = false) {
@@ -896,9 +784,7 @@ class MainActivity : AppCompatActivity() {
         })
         val animateSwitch = pageInitialized && page != currentPage
         pageInitialized = true
-        if (page != currentPage) invalidateStoppedPendingReview()
         if (page != Page.SETTINGS) homeTargets.values.forEach { it.cancel() }
-        if (page != Page.HOME) cancelPendingReviewLookup()
         if (page != Page.BOT_TOKEN) {
             showToken(false)
             hideKeyboard()
@@ -1579,7 +1465,6 @@ class MainActivity : AppCompatActivity() {
         if (currentPage == Page.PERMISSIONS) updateBackgroundStatus(state.running)
         if (state.running != wasRunning) {
             wasRunning = state.running
-            invalidateStoppedPendingReview()
             if (state.running) {
                 setSettingsMessage(getString(R.string.dashboard_settings_locked))
                 setSettingsMessage(getString(R.string.dashboard_settings_locked), realtimeOnly = false)
@@ -1617,8 +1502,7 @@ class MainActivity : AppCompatActivity() {
             else -> state.displayDetail
         }
         syncStatusIndicator.setRunning(historySession)
-        if (currentPage == Page.HOME && pendingReviewResumed) homeTransferAlerts.refresh()
-        updateHomePendingReview(state)
+        if (currentPage == Page.HOME && homeAlertsResumed) homeTransferAlerts.refresh()
         tvStats.updateText(if (realtimeSession) getString(R.string.history_realtime_in_progress) else status)
         uploadValue.updateText(formatCount(uploaded, unknown))
         tvProgress.updateText(getString(R.string.dashboard_total, formatCount(total, unknown)))
@@ -1649,12 +1533,9 @@ class MainActivity : AppCompatActivity() {
     private fun renderRealtimeButton(state: SyncSnapshot) {
         val startedAt = state.realtimeStartedAtElapsedMs
         val audio = HomeRecordingSync.isActive(this)
-        val hasPhotos = hasSelectedPhotos()
-        val review = if (state.running) state.waitingForReceiptReview else stoppedHasPendingReview && hasPhotos && !audio
-        btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission && !homeAudio.awaitingPermission() &&
-            pendingReviewLookup == null
+        btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission && !homeAudio.awaitingPermission()
         btnRealtime.isActivated = startedAt != null || audio
-        homeSyncIndicator.setRunning((startedAt != null || audio) && !review)
+        homeSyncIndicator.setRunning(startedAt != null || audio)
         val running = startedAt != null || audio
         val elapsed = if (running) homeRunningSeconds(startedAt, audio) else null
         if (elapsed == null) {
@@ -1946,11 +1827,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         BackupResumeReminder.dismiss(this)
-        pendingReviewResumed = true
+        homeAlertsResumed = true
         nextCountRead = 0
         homeSyncContent.reload()
         homeRecordingContent.reload()
-        invalidateStoppedPendingReview()
         HomeRecordingSync.ensureResumed(this)
         SyncContinuity.retryDeferredBootFromForeground(this)
         syncBootSwitch()
@@ -1963,11 +1843,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        pendingReviewResumed = false
-        invalidateStoppedPendingReview()
+        homeAlertsResumed = false
         uiHandler.removeCallbacks(refreshTask)
         homeTargets.values.forEach { it.cancel() }
-        cancelPendingReviewLookup()
         showToken(false)
         showHistoryToken(false)
         super.onPause()
@@ -1975,7 +1853,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         guardDialog?.dismiss()
-        diagnosticsDialog?.dismiss()
         diagnosticsExecutor.shutdownNow()
         mediaScan?.cancel()
         galleryExecutor.shutdownNow()

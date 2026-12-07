@@ -38,12 +38,12 @@
     <string name="records_pending_loading">正在读取待核对的发送记录…</string>
     <string name="records_pending_error">无法读取待核对的发送记录，请刷新。</string>
     <string name="records_pending_empty">当前没有待核对的发送记录。</string>
-    <string name="records_pending_page">显示第 %1$d–%2$d 条。先暂停同步，再到 Telegram 核对每项发送结果。</string>
+    <string name="records_pending_page">显示第 %1$d–%2$d 条。这些文件不会自动重发，其余照片和视频继续按顺序发送。</string>
     <string name="records_pending_divider">日期分隔线</string>
     <string name="records_pending_unknown_channel">原频道已不在当前映射中</string>
     <string name="records_pending_destination">媒体归属日期 %1$s\n回执记录时间 %2$s\n原 Telegram 会话 %3$s</string>
     <string name="records_pending_unknown_reason">[SEND-UNKNOWN] 没有保存完整的发送回执，请先到 Telegram 核对是否收到。</string>
-    <string name="records_pending_pause_first">请先暂停同步，等当前任务退出后再保存核对结果。</string>
+    <string name="records_pending_pause_first">可让相册继续同步。若要处理这条记录，请先到原会话核对，仅在保存核对结果时暂停相册。</string>
     <string name="records_pause_album">暂停相册同步</string>
     <string name="records_pause_album_next">正在暂停相册任务。停止后再点这条记录，核对原会话是否收到。</string>
     <string name="records_pending_delivered">频道里已收到</string>
@@ -54,7 +54,7 @@
     <string name="records_pending_resolving">正在保存核对结果…</string>
     <string name="records_pending_marked_received">已标记为收到。</string>
     <string name="records_pending_marked_retry">已允许重试。</string>
-    <string name="records_pending_resume_realtime">核对完成后，若要继续发送实时照片或视频，返回主页点「%1$s」。</string>
+    <string name="records_pending_resume_realtime">如果已暂停实时相册，可返回主页点「%1$s」继续。</string>
     <string name="records_pending_stale">这条记录已处理或已更新。请查看刷新后的记录。</string>
     <string name="records_pending_save_error">暂时无法保存核对结果，请稍后重试。</string>
 </resources>

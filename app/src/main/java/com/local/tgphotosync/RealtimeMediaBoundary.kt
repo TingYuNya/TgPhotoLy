@@ -32,7 +32,8 @@ internal class RealtimeMediaBoundary private constructor(
         private val activeVolumes: Map<String, VolumeCheckpoint>,
         private val legacyVolumes: Set<String>,
         private val usesGenerations: Boolean,
-        val allOriginalVolumesOnline: Boolean = true
+        val allOriginalVolumesOnline: Boolean = true,
+        val unavailableVolumes: Set<String> = emptySet()
     ) {
         private val epochs = activeVolumes.mapValues { mediaIndexEpoch(it.value.version) }
 
@@ -130,7 +131,11 @@ internal class RealtimeMediaBoundary private constructor(
         val allOriginalOnline = updated.all { (volume, checkpoint) ->
             checkpoint?.laterVolume == true || (volume in active && checkpoint?.recoveredAt == null)
         }
-        Snapshot(current.sinceSeconds, active, active.keys, usesGenerations, allOriginalOnline)
+        // 已重建但可读取的索引仍可逐行判断；卷本身缺席或无法取得基准时，
+        // 不能把一次只读到部分存储的历史扫描报成整轮完成。
+        val unavailable = (mounted - active.keys) + current.volumeCheckpoints
+            .filterValues { it?.laterVolume != true }.keys.minus(mounted)
+        Snapshot(current.sinceSeconds, active, active.keys, usesGenerations, allOriginalOnline, unavailable)
     }
 
     private fun save(context: Context) {

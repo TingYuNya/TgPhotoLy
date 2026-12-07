@@ -88,7 +88,7 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
                             val chat = wire.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n")
                             val name = wire.substringAfter("filename=\"").substringBefore('"')
                             requests.add(DividerTestRequest(method, chat, name))
-                            check(chat == target && postingFixed.get())
+                            check((chat == target || chat == unknownTarget) && postingFixed.get())
                             receipt = TelegramReceiptFixtures.document(124, chat.toLong())
                         }
                         "getChat" -> {
@@ -279,6 +279,13 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
         startOfflineService()
         await("重开后保持待核对") { SyncService.snapshot.pendingReviewTargets == 1 }
         check(requests.toList() == recovered + unknownRequest)
+        val nextName = "$prefix-after-unknown.jpg"
+        publish(nextName, "DCIM/Camera/")
+        await("同日下一张已收，未重发待核对分割线和关联原件") {
+            SyncDbHelper(context).use { fixtureResults(it)[nextName] == "ok" }
+        }
+        check(requests.toList() == recovered + unknownRequest + DividerTestRequest("sendDocument", unknownTarget, nextName))
+        checkHoldSnapshot("scheduler")
         pause()
         SyncDbHelper(context).use { db ->
             check(db.resolvePendingDelivery(fixturePending(db).single().id, delivered = false, scope = LogMediaScope.REALTIME))
@@ -287,7 +294,7 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
         check(cleared.getInt("held_targets") == 0 && cleared.isNull("held_receipt"))
         check("TARGET-RECEIPT-PENDING" !in cleared.getJSONArray("issues").toString())
         output.putString("blocking_receipt_snapshot", "PASS: running, paused, restarted and manually cleared")
-        output.putString("realtime_divider_rejected", "PASS: confirmed rejection retained the first photo; repaired target delivered all three sources once in order; separate uncertain divider held across restart")
+        output.putString("realtime_divider_rejected", "PASS: repaired target delivered all three originals; after restart the same day's next photo passed the unknown divider without repeating it")
     } finally {
         pause()
         SyncDbHelper(context).use { db ->

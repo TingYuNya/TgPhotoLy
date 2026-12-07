@@ -444,7 +444,7 @@ internal class SyncRecordsScreen(
     private fun pendingReason(row: Row): String = listOfNotNull(
         row.detail,
         activity.getString(R.string.records_pending_pause_first).takeIf { SyncService.snapshot.running },
-        pendingResumeHint()
+        pendingResumeHint().takeUnless { SyncService.snapshot.running || scope == LogMediaScope.HISTORY }
     ).joinToString("\n\n")
 
     private fun pendingResumeHint(): String = activity.getString(
@@ -518,7 +518,7 @@ internal class SyncRecordsScreen(
                 }
                 if (result == Resolution.SAVED || result == Resolution.NOT_FOUND) onPendingReviewChanged()
                 val feedback = activity.getString(message)
-                Toast.makeText(activity, if (result == Resolution.SAVED) "$feedback\n${pendingResumeHint()}" else feedback,
+                Toast.makeText(activity, if (result == Resolution.SAVED && scope == LogMediaScope.REALTIME) "$feedback\n${pendingResumeHint()}" else feedback,
                     Toast.LENGTH_LONG).show()
                 refresh()
             }

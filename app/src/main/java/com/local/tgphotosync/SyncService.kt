@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteConstraintException
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -324,7 +325,8 @@ class SyncService : BackupForegroundService() {
                         }
                         SyncContinuity.historyPassBinding(config, rules)
                     } else null
-                    updateMode(SyncMode.COMBINED, historyBinding)
+                    // 任务可能仍在长时间等待上一个文件的回执；模式入口不能等工作线程下一轮才出现。
+                    if (updateMode(SyncMode.COMBINED, historyBinding)) notifyStatus(force = true)
                 }
             }
             return START_STICKY
@@ -485,12 +487,20 @@ class SyncService : BackupForegroundService() {
     internal class DeliveryHolds(
         attempts: List<SyncDbHelper.HeldMedia>, activeChannels: Set<String>, hasAliases: Boolean
     ) {
-        // 旧回执只存哈希。无法证明其来源是数字 ID 时，仍保留对别名的防重保护。
-        private val holdAllChannels = hasAliases || attempts.any { !it.numericTarget }
-        private val channels = ConcurrentHashMap.newKeySet<String>().apply { attempts.forEach { add(it.channelKey) } }
-        private val legacyMedia = ConcurrentHashMap(attempts.filterNot { it.targetScoped }.associate { it.mediaId to it.channelKey })
-        private val relevant = ConcurrentHashMap.newKeySet<String>().apply {
-            addAll(channels.filter { holdAllChannels || it in activeChannels })
+        // 不明确的回执只保留本件。别名和旧版归档成员不能辨别两个接收方时，
+        // 对这同一件跨目标防重；不影响任何其他照片或视频。
+        private val pairs = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+        private val legacyMedia = ConcurrentHashMap<String, String>()
+        private val relevant = ConcurrentHashMap.newKeySet<String>()
+        init {
+            for (attempt in attempts) {
+                pairs.add(attempt.mediaId to attempt.channelKey)
+                if (!attempt.targetScoped || !attempt.numericTarget || hasAliases) {
+                    legacyMedia[attempt.mediaId] = attempt.channelKey
+                }
+                if (hasAliases || !attempt.numericTarget || attempt.channelKey in activeChannels)
+                    relevant.add(attempt.channelKey)
+            }
         }
         val count: Int get() = relevant.size
 
@@ -500,12 +510,12 @@ class SyncService : BackupForegroundService() {
         }
 
         fun hasHold(mediaId: String, channelKey: String?): Boolean =
-            hasLegacyAttempt(mediaId) || (channelKey != null && (channelKey in channels || (holdAllChannels && channels.isNotEmpty())))
+            hasLegacyAttempt(mediaId) || (channelKey != null && (mediaId to channelKey) in pairs)
 
         fun hasLegacyAttempt(mediaId: String): Boolean = legacyMedia.containsKey(mediaId)
 
         fun hold(mediaId: String, channelKey: String, targetScoped: Boolean = false) {
-            channels.add(channelKey)
+            pairs.add(mediaId to channelKey)
             relevant.add(channelKey)
             if (!targetScoped) legacyMedia[mediaId] = channelKey
         }
@@ -528,6 +538,7 @@ class SyncService : BackupForegroundService() {
     }
 
     private fun runSession(db: SyncDbHelper, rules: SyncRules, restoring: Boolean) {
+        persist { db.describeInterruptedDeliveries() }
         var resume = restoring
         while (true) {
             checkActive()
@@ -685,10 +696,6 @@ class SyncService : BackupForegroundService() {
                     lastScanAt = SystemClock.elapsedRealtime()
                     val scanScope = frame?.scope ?: boundary.snapshot(this)
                     val ambiguousIds = frame?.ambiguous ?: db.reconcileGalleryKeys(gallery, scanScope)
-                    if (frame != null && lastScanAt >= nextReadRecovery && frame.live.isNotEmpty()) {
-                        db.retryLocalReads(frame.live)
-                        nextReadRecovery = lastScanAt + 60_000L
-                    }
                     val zone = ZoneId.systemDefault()
                     val eligibleItems = if (realtimeOnly || config.unified) gallery.items else gallery.items.filter { item ->
                         checkActive()
@@ -721,6 +728,7 @@ class SyncService : BackupForegroundService() {
                     val pending = ArrayList<RoutedItem>()
                     val reviewRequests = db.galleryRequests()
                     val deliveryPlans = if (realtimeOnly) db.galleryDeliveryPlans(eligibleItems) else emptyMap()
+                    val targetFailures = if (realtimeOnly) db.galleryTargetFailures() else emptyMap()
                     val newDeliveryPlans = LinkedHashMap<String, Set<String>>()
                     var total = 0
                     var uploaded = 0
@@ -772,6 +780,8 @@ class SyncService : BackupForegroundService() {
                         val local = Instant.ofEpochSecond(item.modified).atZone(zone).toLocalDateTime()
                         val status = done[item.id]
                         val plan = deliveryPlans[item.id]
+                        val failedKeys = targetFailures[item.id].orEmpty()
+                        val partialFailure = status == "fail" && failedKeys.isNotEmpty() && plan != null
                         if (status == "ok" && plan == null) {
                             uploaded++
                             continue
@@ -784,7 +794,8 @@ class SyncService : BackupForegroundService() {
                             skipped++
                             continue
                         }
-                        when (status) {
+                        if (partialFailure) failed++
+                        when (if (partialFailure) null else status) {
                             "skip" -> skipped++
                             "fail" -> {
                                 failed++
@@ -806,9 +817,14 @@ class SyncService : BackupForegroundService() {
                                     val scoped = targets.all { it.toLongOrNull() != null } &&
                                         !holds.hasLegacyAttempt(item.id)
                                     if (plan == null && scoped) newDeliveryPlans[item.id] = targetKeys.toSet()
-                                    val undelivered = targets.filter { plan == null || plan[liveKeys[it]] == false }
+                                    val undelivered = targets.filter {
+                                        val key = liveKeys[it]
+                                        (plan == null || plan[key] == false) && key !in failedKeys
+                                    }
                                     if (undelivered.isEmpty()) {
-                                        if (plan?.containsValue(true) == true) uploaded++ else skipped++
+                                        if (!partialFailure) {
+                                            if (plan?.containsValue(true) == true) uploaded++ else skipped++
+                                        }
                                         continue
                                     }
                                     for (target in undelivered) {
@@ -852,8 +868,8 @@ class SyncService : BackupForegroundService() {
                     val nextQueue = MediaQueueTraceIndex(pending.size)
                     for (entry in pending) {
                         val item = entry.item
+                        if (holds.hasHold(item.id, entry.channelKey)) continue
                         val reason = when {
-                            holds.hasHold(item.id, entry.channelKey) -> "目标存在待核对回执，已保留发送位置"
                             entry.target != null && blocked.containsKey(entry.target) -> blocked[entry.target].orEmpty()
                             (changing[item.id]?.retryAt ?: 0) > now -> "本机文件尚未稳定可读，等待重新读取"
                             else -> "已排入发送队列"
@@ -941,19 +957,25 @@ class SyncService : BackupForegroundService() {
                         return PhaseResult.CHANGED
                     }
                     if (rebuildQueue.get() || retryAt != Long.MAX_VALUE) continue
+                    // 未变化的旧失败件只在没有可立即投递的实时任务时补查，避免
+                    // 周期性重排把一长串坏文件再次插到刚拍的照片前面。
+                    if (frame != null && lastScanAt >= nextReadRecovery && frame.live.isNotEmpty()) {
+                        nextReadRecovery = lastScanAt + 60_000L
+                        if (db.retryLocalReads(frame.live, limit = 1) > 0) {
+                            events.offer(Unit)
+                            continue
+                        }
+                    }
                     val waiting = waitingCount.get()
                     if (historyOnly && !checkedFinalHistoryChange && waiting > 0 && events.peek() != null) {
                         checkedFinalHistoryChange = true
                         continue
                     }
                     val problemCount = blocked.size
+                    val missingVolumes = (gallery.unavailable + scanScope.unavailableVolumes).distinct().size
+                    val incompleteHistoryScan = !gallery.complete || missingVolumes != 0 || gallery.volumes.isEmpty()
                     change { state ->
-                        if (holds.count != 0) state.copy(
-                            pendingReviewTargets = holds.count,
-                            waitingForReceiptReview = true,
-                            status = getString(R.string.delivery_holds_status, holds.count),
-                            detail = getString(R.string.delivery_holds_help)
-                        ) else if (problemCount > 0) state.copy(
+                        if (problemCount > 0) state.copy(
                             status = "$problemCount 个接收目标待修复",
                             rejectedTargets = problemCount,
                             detail = blocked.values.sorted().joinToString("\n") +
@@ -962,13 +984,17 @@ class SyncService : BackupForegroundService() {
                                     realtimeOnly -> R.string.rejected_realtime_target_help
                                     else -> R.string.rejected_combined_target_help
                                 })
-                        ) else if (historyOnly && (state.failed > 0 || unverified > 0 || waiting > 0 ||
-                                !gallery.complete || gallery.unavailable.isNotEmpty())) state.copy(
+                        ) else if (historyOnly && incompleteHistoryScan) state.copy(
                             status = getString(R.string.history_pass_unfinished),
                             detail = getString(if (sessionMode == SyncMode.COMBINED)
                                 R.string.history_pass_unfinished_detail_combined
                                 else R.string.history_pass_unfinished_detail, state.failed, unverified,
-                                waiting, gallery.unavailable.size)
+                                waiting, missingVolumes)
+                        ) else if (holds.count != 0) state.copy(
+                            pendingReviewTargets = holds.count,
+                            waitingForReceiptReview = false,
+                            status = getString(R.string.delivery_holds_status, holds.count),
+                            detail = getString(R.string.delivery_holds_help)
                         ) else if (historyOnly) state.copy(
                             status = getString(R.string.history_pass_finished),
                             detail = (if (unverified == 0) getString(R.string.history_pass_summary,
@@ -991,8 +1017,9 @@ class SyncService : BackupForegroundService() {
                     }
                     notifyStatus(force = true)
                     if (historyOnly) {
-                        val complete = gallery.complete && holds.count == 0 && problemCount == 0 &&
-                            gallery.unavailable.isEmpty() && unverified == 0 && waiting == 0 && snapshot.failed == 0
+                        // 本轮能明确处置的文件已走完。逐项失败或回执待核对继续保存在账本中，
+                        // 不能让一个历史文件无限占住实时同步；卷未就绪或目标无权限仍须等待。
+                        val complete = !incompleteHistoryScan && problemCount == 0
                         if (complete) return PhaseResult.HISTORY_FINISHED
                         if (sessionMode != SyncMode.COMBINED) return PhaseResult.HISTORY_WAITING
                         retryAt = SystemClock.elapsedRealtime() + 60_000L
@@ -1125,13 +1152,13 @@ class SyncService : BackupForegroundService() {
                 } catch (_: RealtimeRouteChanged) {
                     leaveQueue(entry.queueId, completed = false)
                     events.offer(Unit)
+                } catch (_: SyncDbHelper.MediaAlreadyPending) {
+                    // 旧请求已经持有检查点；本次未发出请求体，下一轮重新从账本取其范围。
+                    leaveQueue(entry.queueId, completed = true)
+                    events.offer(Unit)
                 } catch (uncertain: DeliveryUnconfirmed) {
                     holds.hold(item.id, checkNotNull(entry.channelKey), entry.targetScoped)
-                    leaveQueue(entry.queueId, completed = false)
-                    synchronized(stateLock) {
-                        queueItems.setReason(entry.queueId, "回执不明，等待手动核对")
-                        publishQueueHead()
-                    }
+                    leaveQueue(entry.queueId, completed = true)
                     change { it.copy(detail = "${item.name}：${uncertain.diagnostic}", pendingReviewTargets = holds.count) }
                     notifyFailure(uncertain.diagnostic, entry.logScope, needsVerification = true)
                 } catch (rejection: DividerTargetRejected) {
@@ -1197,7 +1224,12 @@ class SyncService : BackupForegroundService() {
                     val watch = item.takeIf { ChangingFile.canWaitForChange(failure.code) }
                     val detail = if (watch == null) affected else
                         "$affected 下次历史补传或实时恢复时会重新打开。"
-                    val firstNotice = persist { db.markRecord(item.id, item.name, failure.status, detail, entry.logScope, watch) }
+                    val remoteItemFailure = failure.status == "fail" &&
+                        (failure.code == "NET-BODY" || failure.code.startsWith("TG-"))
+                    val firstNotice = if (entry.targetScoped && remoteItemFailure) {
+                        persist { db.markGalleryTargetFailure(item.id, item.name, checkNotNull(entry.channelKey), detail, entry.logScope) }
+                        true
+                    } else persist { db.markRecord(item.id, item.name, failure.status, detail, entry.logScope, watch) }
                     if (watch != null) waitingCount.incrementAndGet()
                     change { it.copy(detail = "${item.name}：$detail") }
                     if (failure.status == "fail" && firstNotice) notifyFailure(detail, entry.logScope)
@@ -1298,6 +1330,7 @@ class SyncService : BackupForegroundService() {
         val date = entry.local.toLocalDate()
         val state = db.getChannelState(target)
         val divider = dividerFor(date, state.lastDividerDate ?: state.lastMediaDate) ?: return
+        if (db.hasPendingDivider(checkNotNull(entry.channelKey), date.toString())) return
         withDeliveryCheckpoint(db, checkRoute, onTransmit, {
             db.beginPendingDelivery(entry.item.id, entry.item.name, checkNotNull(entry.channelKey), date.toString(),
                 true, entry.logScope, numericTarget = target.toLongOrNull() != null, targetScoped = entry.targetScoped)
@@ -1357,7 +1390,10 @@ class SyncService : BackupForegroundService() {
 
     private fun <T> persist(write: () -> T): T {
         while (true) {
-            try { return write() } catch (_: SQLiteException) {
+            try { return write() } catch (invalid: SQLiteConstraintException) {
+                // 数据约束错误不是临时空间不足，重复相同写入永远不会成功。
+                throw invalid
+            } catch (_: SQLiteException) {
                 change { it.copy(detail = "[SYNC-DB] 等待写入本地进度，请检查剩余空间。") }
                 checkActive()
                 Thread.sleep(5000)

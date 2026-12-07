@@ -3,6 +3,7 @@ package com.local.tgphotosync
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.security.MessageDigest
@@ -21,7 +22,7 @@ internal enum class LogMediaScope(val storedValue: String) {
     }
 }
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 17) {
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 18) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -149,39 +150,58 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                   AND NOT EXISTS (SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
                   AND NOT EXISTS (SELECT 1 FROM pending_archive_members a WHERE a.media_id=media_records.media_id)""")
         }
-        if (oldVersion < 17) addGalleryDeliveryPlans(db)
+        if (oldVersion < 18) {
+            addGalleryDeliveryPlans(db)
+            // 旧版没有记录究竟哪个目标在请求体未写完时断开。只重新检查已冻结的
+            // 数字目标计划，已确认项不再排队，任何未知回执留给人工核对。
+            db.execSQL("""UPDATE media_records SET status='retry' WHERE status='fail' AND log_scope='realtime'
+                AND detail LIKE '[NET-BODY] %'
+                AND EXISTS(SELECT 1 FROM gallery_target_delivery t WHERE t.media_id=media_records.media_id AND t.confirmed_at IS NULL)
+                AND NOT EXISTS(SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
+                AND NOT EXISTS(SELECT 1 FROM pending_archive_members m WHERE m.media_id=media_records.media_id)""")
+        }
     }
 
     private fun addGalleryDeliveryPlans(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS gallery_target_delivery (
             media_id TEXT NOT NULL, channel_key TEXT NOT NULL, confirmed_at INTEGER,
             PRIMARY KEY(media_id, channel_key))""")
-        val migrated = db.rawQuery("PRAGMA table_info(pending_delivery)", null).use { columns ->
+        db.execSQL("""CREATE TABLE IF NOT EXISTS gallery_target_failure (
+            media_id TEXT NOT NULL, channel_key TEXT NOT NULL, detail TEXT NOT NULL, updated_at INTEGER NOT NULL,
+            PRIMARY KEY(media_id, channel_key))""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS gallery_retry_failed_targets AFTER UPDATE OF status ON media_records
+            WHEN OLD.status='fail' AND NEW.status='retry'
+            BEGIN DELETE FROM gallery_target_failure WHERE media_id=NEW.media_id; END""")
+        // v17 限制每个接收方只能有一条回执，单改内存队列仍会在写下一条时发生唯一约束冲突。
+        if (db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='index' AND name='pending_media_target'", null)
+                .use { it.moveToFirst() }) return
+        val targetScoped = db.rawQuery("PRAGMA table_info(pending_delivery)", null).use { columns ->
             val name = columns.getColumnIndexOrThrow("name")
             generateSequence { if (columns.moveToNext()) columns.getString(name) else null }.any { it == "target_scoped" }
         }
-        if (migrated) return
         val lastId = db.rawQuery("SELECT seq FROM sqlite_sequence WHERE name='pending_delivery'", null).use {
             if (it.moveToFirst()) it.getLong(0) else 0
         }
         db.execSQL("DROP TRIGGER IF EXISTS pending_media_not_archived")
         db.execSQL("DROP TRIGGER IF EXISTS pending_archive_member_not_already_held")
-        db.execSQL("""CREATE TABLE pending_delivery_v17 (
+        db.execSQL("""CREATE TABLE pending_delivery_v18 (
             id INTEGER PRIMARY KEY AUTOINCREMENT, media_id TEXT NOT NULL, file_name TEXT NOT NULL,
-            channel_key TEXT NOT NULL UNIQUE, send_date TEXT NOT NULL, divider INTEGER NOT NULL CHECK(divider IN (0,1)),
+            channel_key TEXT NOT NULL, send_date TEXT NOT NULL, divider INTEGER NOT NULL CHECK(divider IN (0,1)),
             updated_at INTEGER NOT NULL, log_scope TEXT NOT NULL DEFAULT 'legacy'
                 CHECK(log_scope IN ('legacy','history','realtime')),
             diagnostic TEXT, numeric_target INTEGER NOT NULL DEFAULT 0,
             target_scoped INTEGER NOT NULL DEFAULT 0 CHECK(target_scoped IN (0,1)))""")
-        val fields = "id,media_id,file_name,channel_key,send_date,divider,updated_at,log_scope,diagnostic,numeric_target"
-        db.execSQL("INSERT INTO pending_delivery_v17($fields) SELECT $fields FROM pending_delivery")
+        val fields = "id,media_id,file_name,channel_key,send_date,divider,updated_at,log_scope,diagnostic,numeric_target" +
+            if (targetScoped) ",target_scoped" else ""
+        db.execSQL("INSERT INTO pending_delivery_v18($fields) SELECT $fields FROM pending_delivery")
         db.execSQL("DROP TABLE pending_delivery")
-        db.execSQL("ALTER TABLE pending_delivery_v17 RENAME TO pending_delivery")
+        db.execSQL("ALTER TABLE pending_delivery_v18 RENAME TO pending_delivery")
         db.execSQL("UPDATE sqlite_sequence SET seq=max(seq,?) WHERE name='pending_delivery'", arrayOf(lastId))
         db.execSQL("INSERT INTO sqlite_sequence SELECT 'pending_delivery',? WHERE NOT EXISTS " +
             "(SELECT 1 FROM sqlite_sequence WHERE name='pending_delivery')", arrayOf(lastId))
         db.execSQL("CREATE INDEX pending_scope_id ON pending_delivery(log_scope, id)")
-        db.execSQL("CREATE INDEX pending_media_id ON pending_delivery(media_id)")
+        db.execSQL("CREATE UNIQUE INDEX pending_media_target ON pending_delivery(media_id, channel_key)")
+        db.execSQL("CREATE INDEX pending_divider_date ON pending_delivery(send_date,channel_key) WHERE divider=1")
         db.execSQL("CREATE INDEX developer_pending_time ON pending_delivery(updated_at, id)")
         db.execSQL("""CREATE TRIGGER pending_media_not_archived BEFORE INSERT ON pending_delivery
             WHEN EXISTS(SELECT 1 FROM pending_archive_members WHERE media_id=NEW.media_id)
@@ -221,6 +241,25 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                     }
                 }
             }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun galleryTargetFailures(): Map<String, Set<String>> {
+        val failed = HashMap<String, MutableSet<String>>()
+        readableDatabase.rawQuery("SELECT media_id,channel_key FROM gallery_target_failure", null).use { c ->
+            while (c.moveToNext()) failed.getOrPut(c.getString(0)) { HashSet() }.add(c.getString(1))
+        }
+        return failed
+    }
+
+    fun markGalleryTargetFailure(mediaId: String, fileName: String, channelKey: String, detail: String, scope: LogMediaScope) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("""INSERT OR REPLACE INTO gallery_target_failure(media_id,channel_key,detail,updated_at)
+                VALUES(?,?,?,?)""", arrayOf(mediaId, channelKey, detail, System.currentTimeMillis()))
+            writeMediaRecord(db, mediaId, fileName, "fail", detail, scope)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -392,7 +431,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     /** 相机可能稍后才开放原文件，而 MediaStore 的时间、大小和代次完全不再变化。 */
-    fun retryLocalReads(live: List<MediaItem>, now: Long = System.currentTimeMillis(), history: Boolean = false): Int {
+    fun retryLocalReads(live: List<MediaItem>, now: Long = System.currentTimeMillis(), history: Boolean = false,
+                        limit: Int = Int.MAX_VALUE): Int {
         if (live.isEmpty()) return 0
         val db = writableDatabase
         val retryable = """
@@ -403,8 +443,14 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         """.trimIndent()
         val cutoff = (if (history) now else now - 60_000).toString()
         val scope = if (history) "history" else "realtime"
-        val due = db.rawQuery("SELECT media_id FROM media_records WHERE $retryable", arrayOf(scope, cutoff)).use { c ->
-            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        val candidates = live.mapTo(HashSet()) { it.id }
+        val due = db.rawQuery("SELECT media_id FROM media_records WHERE $retryable ORDER BY updated_at,media_id", arrayOf(scope, cutoff)).use { c ->
+            buildList {
+                while (size < limit && c.moveToNext()) {
+                    val id = c.getString(0)
+                    if (id in candidates) add(id)
+                }
+            }
         }
         if (due.isEmpty()) return 0
         var changed = 0
@@ -413,8 +459,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             db.compileStatement("UPDATE media_records SET status='retry' WHERE media_id=? AND $retryable").use { stmt ->
                 stmt.bindString(2, scope)
                 stmt.bindString(3, cutoff)
-                for (item in live) if (item.id in due) {
-                    stmt.bindString(1, item.id)
+                for (id in due) {
+                    stmt.bindString(1, id)
                     changed += stmt.executeUpdateDelete()
                 }
             }
@@ -514,7 +560,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             put("updated_at", System.currentTimeMillis())
         }
         val failed = """log_scope = ? AND status = 'fail' AND detail IS NOT '手动停止'
-            AND NOT EXISTS (SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
+            AND (NOT EXISTS (SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
+                 OR EXISTS (SELECT 1 FROM gallery_target_failure f WHERE f.media_id=media_records.media_id))
             AND NOT EXISTS (SELECT 1 FROM pending_archive_members a WHERE a.media_id=media_records.media_id)""" +
             if (localReadsOnly) " AND ($LOCAL_READ_ERRORS)" else ""
         return writableDatabase.update(
@@ -555,6 +602,11 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         return ChannelState(null, null)
     }
 
+    // 前一条媒体的分割线可能已送达。同日后续文件可继续投递，不再次尝试这条分割线。
+    fun hasPendingDivider(channelKey: String, date: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM pending_delivery WHERE divider=1 AND send_date=? AND channel_key=? LIMIT 1",
+            arrayOf(date, channelKey)).use { it.moveToFirst() }
+
     fun markRecord(
         mediaId: String, fileName: String, status: String, detail: String = "", scope: LogMediaScope = LogMediaScope.LEGACY,
         watchFile: MediaItem? = null
@@ -592,7 +644,17 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val id = insertPending(db, mediaId, fileName, channelKey, date, divider, scope, numericTarget, targetScoped)
+            val id = try {
+                insertPending(db, mediaId, fileName, channelKey, date, divider, scope, numericTarget, targetScoped)
+            } catch (conflict: SQLiteConstraintException) {
+                // 调度快照与落盘之间可能另有回执。只有确实存在的同项检查点可跳过。
+                val alreadyHeld = db.rawQuery("""SELECT 1 FROM pending_delivery WHERE media_id=?
+                    AND (channel_key=? OR target_scoped=0 OR ?='0')
+                    UNION ALL SELECT 1 FROM pending_archive_members WHERE media_id=? LIMIT 1""",
+                    arrayOf(mediaId, channelKey, if (targetScoped) "1" else "0", mediaId)).use { it.moveToFirst() }
+                if (alreadyHeld) throw MediaAlreadyPending()
+                throw conflict
+            }
             if (mediaRevision != null && !divider) {
                 db.execSQL("INSERT INTO pending_gallery_revision(delivery_id, revision) VALUES(?,?)", arrayOf(id, mediaRevision))
             }
@@ -617,6 +679,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         })
 
     data class HeldMedia(val channelKey: String, val mediaId: String, val numericTarget: Boolean, val targetScoped: Boolean = false)
+
+    class MediaAlreadyPending : IllegalStateException("本文件已有发送待核对记录")
 
     fun getPendingDeliveryHolds(knownNumericKeys: Set<String> = emptySet()): List<HeldMedia> {
         val proven = mutableSetOf<String>()
@@ -655,6 +719,14 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     fun savePendingDiagnostic(id: Long, diagnostic: String) {
         val values = ContentValues().apply { put("diagnostic", diagnostic) }
         check(writableDatabase.update("pending_delivery", values, "id = ?", arrayOf(id.toString())) == 1)
+    }
+
+    /** 仅在新服务会话启动、尚未创建任何发送线程时调用。上次进程退出前可能来不及保存原因。 */
+    fun describeInterruptedDeliveries() {
+        val values = ContentValues().apply {
+            put("diagnostic", "[SEND-UNKNOWN] 上次相册同步中断，未保存 Telegram 回执。此项保留待核对，其余文件继续发送。")
+        }
+        writableDatabase.update("pending_delivery", values, "diagnostic IS NULL", null)
     }
 
     fun noteUploadEvent(
@@ -712,6 +784,15 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                                 arrayOf(attempt.mediaId, attempt.channelKey)) == 1)
                         }
                         writeMediaRecord(db, attempt.mediaId, attempt.fileName, "ok", "", attempt.scope)
+                        if (attempt.targetScoped) {
+                            db.delete("gallery_target_failure", "media_id=? AND channel_key=?",
+                                arrayOf(attempt.mediaId, attempt.channelKey))
+                            // 已收到的这一份写入成功日志；另一接收方的错误仍能从失败列表重试。
+                            db.execSQL("""UPDATE media_records SET status='fail', detail=(
+                                SELECT detail FROM gallery_target_failure WHERE media_id=? ORDER BY updated_at DESC LIMIT 1)
+                                WHERE media_id=? AND EXISTS(SELECT 1 FROM gallery_target_failure WHERE media_id=?)""",
+                                arrayOf(attempt.mediaId, attempt.mediaId, attempt.mediaId))
+                        }
                         db.delete("gallery_review_requests", "media_id=?", arrayOf(attempt.mediaId))
                         db.delete("gallery_receipt_revision", "media_id=?", arrayOf(attempt.mediaId))
                         db.execSQL("""INSERT INTO gallery_receipt_revision(media_id,revision)
@@ -724,7 +805,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                     }
                 }
                 writeChannelDate(db, attempt.channelKey,
-                    if (attempt.divider) "last_divider_date" else "last_media_date", attempt.date)
+                    if (attempt.divider) "last_divider_date" else "last_media_date", attempt.date,
+                    lateConfirmation = officialReceiptMs == null)
             }
             if (attempt.mediaId.startsWith("archive:")) db.delete("pending_archive_members", "delivery_id = ?", args)
             db.delete("pending_delivery", "id = ?", args)
@@ -763,7 +845,12 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         if (appendLog) db.insertOrThrow("sync_log", null, values)
     }
 
-    private fun writeChannelDate(db: SQLiteDatabase, key: String, column: String, date: String) {
+    private fun writeChannelDate(db: SQLiteDatabase, key: String, column: String, date: String, lateConfirmation: Boolean) {
+        // 用户可以在新日期的文件成功之后才核对旧记录。它证明过去已收到，
+        // 不能把频道当前的日期推进状态倒回去，导致下一条再发一遍当天分割线。
+        if (lateConfirmation && db.rawQuery("""SELECT 1 FROM channel_sync_state WHERE channel_key=?
+                AND (last_media_date > ? OR last_divider_date > ?)""",
+                arrayOf(key, date, date)).use { it.moveToFirst() }) return
         val values = ContentValues().apply { put(column, date) }
         if (db.update("channel_sync_state", values, "channel_key = ?", arrayOf(key)) == 0) {
             values.put("channel_key", key)
