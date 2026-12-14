@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -207,7 +208,21 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     fun command(value: String) {
         ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(value)).use { it.readBytes() }
     }
-    try {
+    // Keep the first failing check in the stack trace even if cleanup also fails.
+    Closeable {
+        releaseFirst.countDown()
+        if (locked) {
+            command("input keyevent KEYCODE_WAKEUP")
+            command("wm dismiss-keyguard")
+        }
+        ctx.stopService(intent)
+        await("结束测试服务") { !SyncService.snapshot.running }
+        try {
+            rows.forEach { resolver.delete(it, null, null) }
+        } finally {
+            RealtimePhotoSources.save(ctx, previousSources)
+        }
+    }.use {
         check(RealtimePhotoSources.load(ctx) == origins.toSet())
         ctx.startForegroundService(intent)
         await("实时相册监听启动") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
@@ -335,16 +350,6 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
         output.putString("discovered_to_request_ms", traces.map { checkNotNull(it.requestMs) - it.discoveredMs }.toString())
         output.putString("published_to_request_ms", names.indices.map { requestStarts[it] - publishedElapsed[it] }.toString())
         output.putString("published_to_fixture_receipt_ms", names.indices.map { checkNotNull(traces[it].receiptMs) - publishedWall[it] }.toString())
-    } finally {
-        releaseFirst.countDown()
-        if (locked) {
-            command("input keyevent KEYCODE_WAKEUP")
-            command("wm dismiss-keyguard")
-        }
-        ctx.stopService(intent)
-        await("结束测试服务") { !SyncService.snapshot.running }
-        rows.forEach { resolver.delete(it, null, null) }
-        RealtimePhotoSources.save(ctx, previousSources)
     }
 }
 

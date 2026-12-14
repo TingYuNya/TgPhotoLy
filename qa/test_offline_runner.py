@@ -123,8 +123,14 @@ class RunnerContract(unittest.TestCase):
                     return_value=adb), patch("offline_avd.verify_preview"), patch("offline_avd.disconnect"), patch("builtins.print"):
                 main()
             calls = [call.args for call in adb.call_args_list]
+            cleared = calls.index(("shell", "pm", "clear", APP))
+            broadcasts = calls.index(("shell", "am", "wait-for-broadcast-idle"))
+            media_idle = calls.index(("shell", "content", "call", "--uri", "content://media", "--method", "wait_for_idle"))
             permission = calls.index(("shell", "pm", permission_action, APP, "android.permission.POST_NOTIFICATIONS"))
             front = next(i for i, c in enumerate(calls) if c[1:3] == ("am", "start"))
             test = next(i for i, c in enumerate(calls) if c[1:3] == ("am", "instrument"))
+            self.assertLess(cleared, broadcasts)
+            self.assertLess(broadcasts, media_idle)
+            self.assertLess(media_idle, permission)
             self.assertLess(permission, front)
             self.assertLess(front, test)

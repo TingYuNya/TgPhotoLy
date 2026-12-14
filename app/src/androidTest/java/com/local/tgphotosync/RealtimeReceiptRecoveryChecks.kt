@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.widget.TextView
+import java.io.Closeable
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.UUID
@@ -148,7 +149,18 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
         }
     }
 
-    try {
+    // Closeable preserves the original assertion if fixture cleanup fails too.
+    Closeable {
+        fixtures.forEach { it.finishFirstRequest.countDown() }
+        recordsActivity?.let { main -> test.runOnMainSync { main.finish() } }
+        pause()
+        try {
+            rows.forEach { resolver.delete(it, null, null) }
+        } finally {
+            RealtimePhotoSources.save(context, previousSources)
+            RealtimeSyncSettings.setEnabled(context, previousEnabled)
+        }
+    }.use {
         if (exhaustRetry) awaitQueueLabel()
         check(ForwardingRoutes.saveBotToken(context, token, history = false))
         check(RealtimeSyncSettings.setEnabled(context, true))
@@ -271,12 +283,5 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
         }
         output.putString("realtime_ordered_restart", "PASS: NET-IO, restart with new media and exact retry caption")
         output.putString("realtime_ordered_timeout", "PASS: timeout retries first file before later items, confirmed files skipped")
-    } finally {
-        fixtures.forEach { it.finishFirstRequest.countDown() }
-        recordsActivity?.let { main -> test.runOnMainSync { main.finish() } }
-        pause()
-        rows.forEach { resolver.delete(it, null, null) }
-        RealtimePhotoSources.save(context, previousSources)
-        RealtimeSyncSettings.setEnabled(context, previousEnabled)
     }
 }

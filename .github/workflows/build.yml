@@ -53,10 +53,10 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35]
-        group: [settings, navigation, media, permissions, queue, network, records]
+        group: [settings, appearance, navigation, media, permissions, queue, network, records]
     env:
       AVD_OPTIONS: >-
-        -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio
+        -no-window -no-snapshot -noaudio
         -no-boot-anim -no-metrics -camera-back none -camera-front none
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -79,7 +79,7 @@ jobs:
           target: google_apis
           ram-size: 3072M
           disk-size: 4096M
-          emulator-options: ${{ env.AVD_OPTIONS }}
+          emulator-options: ${{ env.AVD_OPTIONS }} -gpu swangle
           emulator-port: 5554
           disable-animations: true
           script: python3 -B qa/ci_avd.py --serial emulator-5554 --api ${{ matrix.api }} --group ${{ matrix.group }}
@@ -95,7 +95,7 @@ jobs:
           target: google_apis
           ram-size: 3072M
           disk-size: 4096M
-          emulator-options: ${{ env.AVD_OPTIONS }}
+          emulator-options: ${{ env.AVD_OPTIONS }} -gpu lavapipe
           avd-name: spare
           emulator-port: 5556
           disable-animations: true

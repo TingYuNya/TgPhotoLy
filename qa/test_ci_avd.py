@@ -39,8 +39,10 @@ class GroupChecks(unittest.TestCase):
         with patch.dict(os.environ, self.env), patch.object(ci.runner, "device", return_value=self.device), \
                 patch.object(ci, "watch_crashes", return_value=nullcontext(evidence)), \
                 patch.object(ci, "online", probe), redirect_stdout(io.StringIO()), \
-                patch.object(ci.runner, "main", self.run_case):
+                patch.object(ci.runner, "install_preview") as install, patch.object(ci.runner, "disconnect"), \
+                patch.object(ci.runner, "run_case", self.run_case):
             result = ci.run(self.args)
+            install.assert_called_once_with(self.device, ci.runner.PREVIEW_APK, ci.runner.TEST_APK, False)
         output = self.root / "out"
         return result, output.read_text() if output.exists() else "", (self.root / "summary").read_text()
 
@@ -48,16 +50,15 @@ class GroupChecks(unittest.TestCase):
         code, outputs, summary = self.execute()
         self.assertEqual((code, outputs), (0, "complete=true\n"))
         self.assertEqual(summary.count("| PASS |"), len(self.cases))
-        self.assertNotIn("--reuse-preview", self.run_case.call_args_list[0].args[0])
-        self.assertIn("--reuse-preview", self.run_case.call_args_list[1].args[0])
+        self.assertEqual([call.args[1] for call in self.run_case.call_args_list], list(self.cases))
 
     def test_failure_is_red_and_later_cases_still_run(self):
         problem = ValueError("未通过，缺少结果\njava.lang.AssertionError: private text\n"
                              "at com.local.tgphotosync.Example.test(Example.kt:12)")
-        self.run_case.side_effect = [problem, None, None, None]
+        self.run_case.side_effect = [problem] + [None] * (len(self.cases) - 1)
         code, outputs, summary = self.execute()
         self.assertEqual((code, outputs), (1, ""))
-        self.assertEqual(summary.count("| PASS |"), 3)
+        self.assertEqual(summary.count("| PASS |"), len(self.cases) - 1)
         self.assertIn("INSTRUMENTATION_FAILED", summary)
         self.assertIn("Example.kt:12", summary)
         self.assertNotIn("private text", summary)
@@ -73,14 +74,14 @@ class GroupChecks(unittest.TestCase):
         self.run_case.side_effect = subprocess.TimeoutExpired("adb", 300)
         code, outputs, summary = self.execute(connected=False)
         self.assertEqual((code, outputs), (1, ""))
-        self.assertEqual(self.run_case.call_args.args[0][-1], self.cases[1])
-        self.assertEqual(summary.count("NOT_RUN"), 2)
+        self.assertEqual(self.run_case.call_args.args[1], self.cases[1])
+        self.assertEqual(summary.count("NOT_RUN"), len(self.cases) - 2)
 
     def test_spare_finishes_unexecuted_suffix(self):
         self.args.resume = self.cases[2]
         code, outputs, summary = self.execute()
         self.assertEqual((code, outputs), (0, "complete=true\n"))
-        self.assertEqual(summary.count("| PASS |"), 2)
+        self.assertEqual(summary.count("| PASS |"), len(self.cases) - 2)
         self.assertNotIn(self.cases[0], summary)
 
     def test_crash_never_disappears_after_transport_loss(self):
@@ -98,9 +99,10 @@ class GroupChecks(unittest.TestCase):
     def test_wrong_api_or_existing_install_is_rejected(self):
         for replies in (["35"], ["34", "package:com.local.tgphotosync.preview"]):
             self.device.side_effect = replies
-            with self.assertRaises(ValueError):
-                self.execute()
-        self.run_case.assert_not_called()
+            with patch.object(ci.runner, "device", return_value=self.device), \
+                    patch.object(ci.runner, "verify_preview") as verify, self.assertRaises(ValueError):
+                ci.run(self.args)
+            verify.assert_not_called()
 
     def test_empty_adb_error_still_identifies_operation(self):
         completed = [subprocess.CompletedProcess([], 0, value, "") for value in ("ranchu", "34")]

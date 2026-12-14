@@ -34,21 +34,15 @@ private const val CHAT_B = "-1000000000412"
 private const val CHAT_C = "-1000000000413"
 
 internal fun checkDualGalleryHistory(test: Instrumentation, output: Bundle, resumeHistory: Boolean) {
-    val gallery = GalleryRoutingFixture(test.targetContext)
-    try {
+    GalleryRoutingFixture(test.targetContext).use { gallery ->
         if (resumeHistory) checkHistoryFirst(gallery, output)
         else checkRealtimeFirst(gallery, output)
-    } finally {
-        gallery.close()
     }
 }
 
 internal fun checkHistoryWaitNotice(test: Instrumentation, output: Bundle) {
-    val gallery = GalleryRoutingFixture(test.targetContext)
-    try {
+    GalleryRoutingFixture(test.targetContext).use { gallery ->
         checkHistoryWaitNoticeFlow(gallery, output)
-    } finally {
-        gallery.close()
     }
 }
 

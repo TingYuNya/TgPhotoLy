@@ -9,6 +9,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+PREVIEW_APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK = ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 APP = "com.local.tgphotosync.preview"
 RUNNER = APP + ".test/com.local.tgphotosync.SyncRecoveryInstrumentation"
 PERMISSIONS = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS")
@@ -170,67 +172,82 @@ def main(argv=None):
     select.add_argument("--suite", action="store_true", help="运行所有登记场景")
     select.add_argument("--case", choices=EXPECT, action="append", help="运行指定场景，可重复")
     parser.add_argument("--reuse-preview", action="store_true", help="允许清空该临时 AVD 上已有的预览包数据")
-    parser.add_argument("--apk", type=Path, default=ROOT / "app/build/outputs/apk/debug/app-debug.apk")
-    parser.add_argument("--test-apk", type=Path, default=ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
+    parser.add_argument("--apk", type=Path, default=PREVIEW_APK)
+    parser.add_argument("--test-apk", type=Path, default=TEST_APK)
     args = parser.parse_args(argv)
     adb = device(args.serial)
-    if not args.reuse_preview and adb("shell", "pm", "list", "packages", APP):
+    install_preview(adb, args.apk, args.test_apk, args.reuse_preview)
+    for case in (EXPECT if args.suite else args.case):
+        run_case(adb, case)
+
+
+def install_preview(adb, apk, test_apk, reuse_preview=False):
+    if not reuse_preview and adb("shell", "pm", "list", "packages", APP):
         raise ValueError("已有预览版。请换全新 AVD，或明确用 --reuse-preview 同意清空测试预览数据")
-    for apk, expected_id in ((args.apk, APP), (args.test_apk, APP + ".test")):
+    packages = ((apk, APP), (test_apk, APP + ".test"))
+    for apk, expected_id in packages:
         if not apk.is_file():
             raise FileNotFoundError(apk)
         verify_preview(apk, expected_id)
     disconnect(adb)
-    for apk in (args.apk, args.test_apk):
+    for apk, _ in packages:
         if "Success" not in adb("install", "-t", "-r", apk, timeout=180):
             raise ValueError(f"安装失败 {apk.name}")
-    for case in (EXPECT if args.suite else args.case):
-        print(f"RUN {case}", flush=True)
-        if adb("shell", "pm", "clear", APP) != "Success":
-            raise ValueError("无法清空上个场景的预览数据")
-        for permission in PERMISSIONS:
-            grant = case not in ("media-sources", "notice-denied") or permission != "POST_NOTIFICATIONS"
-            adb("shell", "pm", "grant" if grant else "revoke", APP, "android.permission." + permission)
-        if case == "retired-provider-cleanup":
-            seed = "seed-retired-provider"
-            fixture = adb("shell", "am", "instrument", "-w", "-e", "case", seed, RUNNER, timeout=60)
-            verify(seed, fixture, ("retired_provider_fixture",))
-            adb("shell", "am", "force-stop", APP)
-        if case == "home-sync-counts":
-            # 主页计数场景读取共享影片目录中的合成视频；使用仓库自带的 2 KB 合成素材，不涉及真实媒体。
-            movie = "/sdcard/Movies/TgPhotoLyQA/tgphoto-newer.mp4"
-            adb("shell", "mkdir", "-p", "/sdcard/Movies/TgPhotoLyQA")
-            adb("push", ROOT / "app/src/androidTest/assets/motion-photo-avc-fixture.mp4", movie, timeout=60)
-            adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", movie)
-        for location in ((False, True) if case == "photo-attachment-privacy" else (None,)):
-            if location is not None:
-                adb("shell", "pm", "grant" if location else "revoke", APP, "android.permission.ACCESS_MEDIA_LOCATION")
-            foreground(adb)
-            # 新建 AOSP AVD 可能默认无锁屏，按下熄屏键并不等于进入锁屏。
-            restore_no_lock = case == "gallery-locked" and adb("shell", "locksettings", "get-disabled") == "true"
-            try:
-                if restore_no_lock:
-                    adb("shell", "locksettings", "set-disabled", "false")
-                    if adb("shell", "locksettings", "get-disabled") != "false":
-                        raise ValueError("临时模拟器未启用锁屏，无法验证锁屏下的通知")
-                result = adb("shell", "am", "instrument", "-w", "-e", "case", case, RUNNER, timeout=300)
-            finally:
-                if restore_no_lock:
-                    adb("shell", "locksettings", "set-disabled", "true")
-                    if adb("shell", "locksettings", "get-disabled") != "true":
-                        raise ValueError("临时模拟器未能恢复原有锁屏设置")
-            if case == "advanced-tools-handoff":
-                verify(case, result, EXPECT[case][:-1])
-                print(result, flush=True)
-                adb("shell", "am", "force-stop", APP)
-                foreground(adb)
-                result = adb("shell", "am", "instrument", "-w", "-e", "case", case + "-relaunch", RUNNER, timeout=60)
-                verify(case, result, EXPECT[case][-1:])
-            else:
-                verify(case, result)
-            if location is not None and f"grant={str(location).lower()}," not in result:
-                raise ValueError("照片位置授权与本次场景不一致")
+
+
+def run_case(adb, case):
+    print(f"RUN {case}", flush=True)
+    if adb("shell", "pm", "clear", APP) != "Success":
+        raise ValueError("无法清空上个场景的预览数据")
+    # MediaProvider can asynchronously orphan rows after a package-data clear.
+    # Let the broadcast and the provider's queued work finish before inserting any fixture.
+    adb("shell", "am", "wait-for-broadcast-idle", timeout=60)
+    result = adb("shell", "content", "call", "--uri", "content://media", "--method", "wait_for_idle")
+    if "Exception" in result or "Error" in result:
+        raise RuntimeError("MediaProvider 等待失败")
+    for permission in PERMISSIONS:
+        grant = case not in ("media-sources", "notice-denied") or permission != "POST_NOTIFICATIONS"
+        adb("shell", "pm", "grant" if grant else "revoke", APP, "android.permission." + permission)
+    if case == "retired-provider-cleanup":
+        seed = "seed-retired-provider"
+        fixture = adb("shell", "am", "instrument", "-w", "-e", "case", seed, RUNNER, timeout=60)
+        verify(seed, fixture, ("retired_provider_fixture",))
+        adb("shell", "am", "force-stop", APP)
+    if case == "home-sync-counts":
+        # 主页计数场景读取共享影片目录中的合成视频；使用仓库自带的 2 KB 合成素材，不涉及真实媒体。
+        movie = "/sdcard/Movies/TgPhotoLyQA/tgphoto-newer.mp4"
+        adb("shell", "mkdir", "-p", "/sdcard/Movies/TgPhotoLyQA")
+        adb("push", ROOT / "app/src/androidTest/assets/motion-photo-avc-fixture.mp4", movie, timeout=60)
+        adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", movie)
+    for location in ((False, True) if case == "photo-attachment-privacy" else (None,)):
+        if location is not None:
+            adb("shell", "pm", "grant" if location else "revoke", APP, "android.permission.ACCESS_MEDIA_LOCATION")
+        foreground(adb)
+        # 新建 AOSP AVD 可能默认无锁屏，按下熄屏键并不等于进入锁屏。
+        restore_no_lock = case == "gallery-locked" and adb("shell", "locksettings", "get-disabled") == "true"
+        try:
+            if restore_no_lock:
+                adb("shell", "locksettings", "set-disabled", "false")
+                if adb("shell", "locksettings", "get-disabled") != "false":
+                    raise ValueError("临时模拟器未启用锁屏，无法验证锁屏下的通知")
+            result = adb("shell", "am", "instrument", "-w", "-e", "case", case, RUNNER, timeout=300)
+        finally:
+            if restore_no_lock:
+                adb("shell", "locksettings", "set-disabled", "true")
+                if adb("shell", "locksettings", "get-disabled") != "true":
+                    raise ValueError("临时模拟器未能恢复原有锁屏设置")
+        if case == "advanced-tools-handoff":
+            verify(case, result, EXPECT[case][:-1])
             print(result, flush=True)
+            adb("shell", "am", "force-stop", APP)
+            foreground(adb)
+            result = adb("shell", "am", "instrument", "-w", "-e", "case", case + "-relaunch", RUNNER, timeout=60)
+            verify(case, result, EXPECT[case][-1:])
+        else:
+            verify(case, result)
+        if location is not None and f"grant={str(location).lower()}," not in result:
+            raise ValueError("照片位置授权与本次场景不一致")
+        print(result, flush=True)
 
 
 if __name__ == "__main__":

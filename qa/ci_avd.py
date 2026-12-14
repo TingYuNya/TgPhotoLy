@@ -17,16 +17,16 @@ import offline_avd as runner
 GROUPS = {
     "settings": ("advanced-tools-handoff", "live-route-ui", "live-forward-routes",
                  "launcher-icon", "retired-provider-cleanup"),
-    "navigation": ("appearance", "home-transfer-alerts", "home-sync-counts", "history-wait-notice"),
+    "appearance": ("appearance",),
+    "navigation": ("home-transfer-alerts", "home-sync-counts", "history-wait-notice"),
     "media": ("gallery-integrity", "gallery-integrity-flow", "motion-photo",
               "motion-photo-realtime", "photo-attachment-privacy", "media-sources"),
     "permissions": ("notice-denied", "source-revocation", "gallery-locked", "security-boundaries",
                     "realtime-sources-all", "budget-timeout"),
-    "queue": ("default", "dual-gallery-history", "gallery-item-retry", "bounded-live-retry",
-              "gallery-history-resume"),
+    "queue": ("default", "dual-gallery-history", "gallery-item-retry", "bounded-live-retry"),
     "network": ("telegram-routes", "network-health", "realtime-receipt-recovery",
                 "realtime-divider-rejected", "receipt-diagnostics"),
-    "records": ("gallery-review", "developer-upload-log", "gallery-changed-after-timeout",
+    "records": ("gallery-history-resume", "gallery-review", "developer-upload-log", "gallery-changed-after-timeout",
                 "gallery-changed-while-running"),
 }
 
@@ -137,19 +137,16 @@ def run(args):
     adb = runner.device(args.serial)
     if adb("shell", "getprop", "ro.build.version.sdk") != str(args.api):
         raise ValueError("模拟器系统版本与任务不匹配")
-    if not args.reuse_preview and adb("shell", "pm", "list", "packages", runner.APP):
-        raise ValueError("仅在新建的隔离模拟器运行，检测到已有预览包")
+    runner.install_preview(adb, runner.PREVIEW_APK, runner.TEST_APK, args.reuse_preview)
     failed = []
     print(host_status(), flush=True)
     for index, case in enumerate(cases[start:], start):
         started = time.monotonic()
-        options = ["--serial", args.serial, "--case", case]
-        if index > start or args.reuse_preview:
-            options.append("--reuse-preview")
         print(f"START API {args.api} {case}", flush=True)
         with watch_crashes(args.serial) as recent:
             try:
-                runner.main(options)
+                runner.disconnect(adb)
+                runner.run_case(adb, case)
             except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
                 connected = online(adb)
                 evidence = list(recent)
