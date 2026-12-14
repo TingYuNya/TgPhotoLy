@@ -29,7 +29,7 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
     check(Build.VERSION.SDK_INT >= 30 && Build.HARDWARE == "ranchu" && app.packageName.endsWith(".preview"))
     check(Settings.Global.getInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1)
     check(app.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
-    check(!SyncService.snapshot.running && !HomeRecordingSync.isActive(app))
+    check(!SyncService.snapshot.running)
     check(ForwardingRoutes.botToken(app).isEmpty()) { "请在干净的备用模拟器运行双窗口界面测试" }
 
     val botId = 700113609
@@ -120,24 +120,19 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         onMain {
             click(R.id.btnLiveRouteSources, card(second))
             click(R.id.cbRealtimeSourceScreenshot, card(second))
-            click(R.id.cbHomeRecordingQq, card(second))
             input(second).setText(secondTarget)
         }
         check(LiveForwardRoutes.photoSources(app, second) == setOf(PhotoOrigin.SCREENSHOT))
-        check(LiveForwardRoutes.recordingSources(app, second) == setOf(HomeRecordingOrigin.QQ))
-        check(LiveForwardRoutes.recordingSources(app, first).isEmpty())
-        check(!HomeRecordingSync.isActive(app))
 
         val before = activity.get()
         onMain { before.recreate() }
         await("保留两个目标及第二窗口草稿") {
             activity.get() !== before && card(second).isShown &&
                 input(first).text.toString() == firstTarget && input(second).text.toString() == secondTarget &&
-                card(second).findViewById<CheckBox>(R.id.cbHomeRecordingQq).let { it.isShown && it.isChecked }
+                card(second).findViewById<CheckBox>(R.id.cbRealtimeSourceScreenshot).let { it.isShown && it.isChecked }
         }
         onMain {
             click(R.id.btnOpenDrawer)
-            check(!activity.get().findViewById<CheckBox>(R.id.cbHomeRecordingQq).isChecked)
             click(R.id.btnOverviewRealtime)
         }
         val draftMessage = app.getString(R.string.live_route_edit_pending, app.getString(R.string.live_route_second))
@@ -147,7 +142,6 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         verify(second, secondTarget)
         clickDialog(R.string.realtime_save_target)
         check(LiveForwardRoutes.photoTargets(app, PhotoOrigin.SCREENSHOT, 2026) == listOf(firstTarget, secondTarget))
-        check(LiveForwardRoutes.recordingRoutes(app) == mapOf(secondTarget to setOf(HomeRecordingOrigin.QQ)))
         output.putString("window_b_sources_recreation_and_draft_guard", "PASS")
 
         verify(second, "@window_fixture")

@@ -65,7 +65,6 @@ internal object GlassWindowHelper {
         val glow = AuroraGlowView(activity)
         glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
         glow.lightButton(activity.findViewById(R.id.btnStart))
-        glow.lightButton(activity.findViewById(R.id.recordingToggle))
         activity.findViewById<FrameLayout>(android.R.id.content).addView(
             glow, 0,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

@@ -45,15 +45,15 @@ internal object RealtimeSyncSettings {
     private const val KEY_TARGET_TITLE = "target_title"
     private const val KEY_REVISION = "revision"
     private const val KEY_USE_HISTORY = "use_history_target"
+    private const val KEY_ROUTE_EDITED = "dual_route_edited"
     private const val KEY_PHOTO_SOURCES = "photo_sources"
-    private const val KEY_RECORDING_SOURCES = "recording_sources"
-    private const val KEY_RECORDING_REVISION = "recording_route_revision"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // All destination or source edits by this version persist the recording revision,
-    // even when its value stays unchanged. Older installations have no such key.
-    fun editedSinceDualRouteUpgrade(context: Context): Boolean = prefs(context).contains(KEY_RECORDING_REVISION)
+    fun editedSinceDualRouteUpgrade(context: Context): Boolean = prefs(context).let {
+        // 旧版在编辑双窗口时写入此标记。没有绑定记录的旧会话仍须重新确认。
+        it.contains("recording_route_revision") || it.getBoolean(KEY_ROUTE_EDITED, false)
+    }
 
     @Synchronized
     fun load(context: Context, slot: LiveRouteSlot = LiveRouteSlot.FIRST): RealtimeOptions {
@@ -143,27 +143,6 @@ internal object RealtimeSyncSettings {
     }
 
     @Synchronized
-    fun recordingSnapshot(context: Context): LiveRecordingRoutes {
-        val credentialRevision = ForwardingRoutes.credentialRevision(context, history = false)
-        val token = runCatching { ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context)) }.getOrNull()
-        val routes = linkedMapOf<String, Set<HomeRecordingOrigin>>()
-        val unverified = mutableSetOf<LiveRouteSlot>()
-        for (slot in LiveRouteSlot.entries) {
-            val sources = recordingSources(context, slot)
-            if (sources.isEmpty()) continue
-            val options = load(context, slot)
-            val target = token?.let { options.verifiedDedicatedTarget(it, null) }
-            if (target == null) unverified.add(slot)
-            else routes[target] = routes[target].orEmpty() + sources
-        }
-        if (credentialRevision != ForwardingRoutes.credentialRevision(context, history = false)) {
-            val selected = LiveRouteSlot.entries.filterTo(mutableSetOf()) { recordingSources(context, it).isNotEmpty() }
-            return LiveRecordingRoutes(recordingRevision(context), emptyMap(), selected)
-        }
-        return LiveRecordingRoutes(recordingRevision(context), routes, unverified)
-    }
-
-    @Synchronized
     fun photoSources(context: Context, slot: LiveRouteSlot): Set<PhotoOrigin> =
         prefs(context).getStringSet(slot.key(KEY_PHOTO_SOURCES), null)?.mapNotNullTo(mutableSetOf(), PhotoOrigin::of)
             ?: if (slot == LiveRouteSlot.FIRST) RealtimePhotoSources.legacySelection(context) else emptySet()
@@ -174,50 +153,14 @@ internal object RealtimeSyncSettings {
         val preferences = prefs(context)
         if (preferences.contains(key) && photoSources(context, slot) == sources) return true
         val revision = currentRevision(context)
-        val audioRevision = recordingRevision(context)
         val old = preferences.getStringSet(key, null)
         if (!preferences.edit().putStringSet(key, sources.mapTo(mutableSetOf()) { it.key })
-                .putLong(KEY_REVISION, revision + 1).putLong(KEY_RECORDING_REVISION, audioRevision).commit()) {
+                .putLong(KEY_REVISION, revision + 1).putBoolean(KEY_ROUTE_EDITED, true).commit()) {
             preferences.edit().putStringSet(key, old).putLong(KEY_REVISION, revision)
-                .putLong(KEY_RECORDING_REVISION, audioRevision).commit()
+                .commit()
             return false
         }
         SyncService.requestGalleryScan()
-        return true
-    }
-
-    @Synchronized
-    fun recordingSources(context: Context, slot: LiveRouteSlot): Set<HomeRecordingOrigin> =
-        if (!RecordingFeature.REALTIME_ENABLED) emptySet()
-        else prefs(context).getStringSet(slot.key(KEY_RECORDING_SOURCES), null)?.let { names ->
-            HomeRecordingOrigin.entries.filterTo(mutableSetOf()) { it.name in names }
-        } ?: if (slot == LiveRouteSlot.FIRST) HomeRecordingSync.legacySelected(context) else emptySet()
-
-    @Synchronized
-    fun recordingRevision(context: Context): Long =
-        prefs(context).getLong(KEY_RECORDING_REVISION, currentRevision(context))
-
-    @Synchronized
-    fun setRecordingSources(context: Context, slot: LiveRouteSlot, sources: Set<HomeRecordingOrigin>): Boolean {
-        if (recordingSources(context, slot) == sources) return true
-        val preferences = prefs(context)
-        val firstKey = LiveRouteSlot.FIRST.key(KEY_RECORDING_SOURCES)
-        val key = slot.key(KEY_RECORDING_SOURCES)
-        val oldFirst = preferences.getStringSet(firstKey, null)
-        val old = preferences.getStringSet(key, null)
-        val audioRevision = recordingRevision(context)
-        val editor = preferences.edit()
-        // 录音服务继续维护各来源的开启基准。新增第二窗口前先保留旧首窗口的独立选择。
-        if (slot == LiveRouteSlot.SECOND && oldFirst == null) {
-            editor.putStringSet(firstKey, recordingSources(context, LiveRouteSlot.FIRST).mapTo(mutableSetOf()) { it.name })
-        }
-        if (!editor.putStringSet(key, sources.mapTo(mutableSetOf()) { it.name })
-                .putLong(KEY_RECORDING_REVISION, audioRevision + 1).commit()) {
-            preferences.edit().putStringSet(firstKey, oldFirst).putStringSet(key, old)
-                .putLong(KEY_RECORDING_REVISION, audioRevision).commit()
-            return false
-        }
-        RecordingService.wakeHome()
         return true
     }
 
@@ -242,11 +185,10 @@ internal object RealtimeSyncSettings {
         val previous = load(context)
         if (previous.enabled == enabled) return true
         val preferences = prefs(context)
-        val audioRevision = recordingRevision(context)
         if (!preferences.edit().putBoolean(KEY_ENABLED, enabled).putLong(KEY_REVISION, previous.revision + 1)
-                .putLong(KEY_RECORDING_REVISION, audioRevision).commit()) {
+                .putBoolean(KEY_ROUTE_EDITED, true).commit()) {
             preferences.edit().putBoolean(KEY_ENABLED, previous.enabled).putLong(KEY_REVISION, previous.revision)
-                .putLong(KEY_RECORDING_REVISION, audioRevision).commit()
+                .commit()
             return false
         }
         SyncService.onRealtimeEnabledChanged(enabled)
@@ -304,17 +246,14 @@ internal object RealtimeSyncSettings {
 
     private fun saveRoute(context: Context, slot: LiveRouteSlot, previous: RealtimeOptions, next: RealtimeOptions): Boolean {
         val preferences = prefs(context)
-        val audioRevision = recordingRevision(context)
-        val touchesAudio = recordingSources(context, slot).isNotEmpty()
         val previousBot = preferences.getString(slot.key(KEY_VERIFIED_BOT), null)
         if (!preferences.edit().writeRoute(slot, next, next.verifiedBotId)
-                .putLong(KEY_RECORDING_REVISION, audioRevision + if (touchesAudio) 1L else 0L).commit()) {
+                .putBoolean(KEY_ROUTE_EDITED, true).commit()) {
             preferences.edit().writeRoute(slot, previous, previousBot)
-                .putLong(KEY_RECORDING_REVISION, audioRevision).commit()
+                .commit()
             return false
         }
         SyncService.requestGalleryScan()
-        if (touchesAudio) RecordingService.wakeHome()
         return true
     }
 

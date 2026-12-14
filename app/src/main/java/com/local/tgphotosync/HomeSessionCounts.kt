@@ -5,11 +5,10 @@ import android.database.sqlite.SQLiteDatabase
 
 /** Watermarks from the explicit home start keep stats across service restarts and source changes. */
 internal class HomeSessionCounts(context: Context) {
-    data class Totals(val photos: Long = 0, val videos: Long = 0, val recordings: Int = 0)
+    data class Totals(val photos: Long = 0, val videos: Long = 0)
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("home_session_counts", Context.MODE_PRIVATE)
     private var lastAlbum = -1L
-    private var lastAudio = -1L
     @Volatile var totals = Totals()
         private set
 
@@ -20,15 +19,13 @@ internal class HomeSessionCounts(context: Context) {
     // Calls to begin and read are serialized on the activity's background executor.
     fun begin() {
         val album = SyncDbHelper(app).use { albumHead(it.readableDatabase) }
-        val audio = RecordingJournal(app, live = true).use { it.latestEventId() }
-        check(prefs.edit().putLong("album", album).putLong("audio", audio).commit())
+        check(prefs.edit().putLong("album", album).commit())
         lastAlbum = album
-        lastAudio = audio
         totals = Totals()
     }
 
     fun read(): Totals? {
-        if (!prefs.contains("album") || !prefs.contains("audio")) return null
+        if (!prefs.contains("album")) return null
         var updated = totals
         SyncDbHelper(app).use { helper ->
             val db = helper.readableDatabase
@@ -42,14 +39,6 @@ internal class HomeSessionCounts(context: Context) {
                     updated = updated.copy(photos = it.getLong(0), videos = it.getLong(1))
                 }
                 lastAlbum = head
-                totals = updated
-            }
-        }
-        RecordingJournal(app, live = true).use { journal ->
-            val head = journal.latestEventId()
-            if (lastAudio != head) {
-                updated = updated.copy(recordings = journal.sentParentsAfter(prefs.getLong("audio", 0)))
-                lastAudio = head
                 totals = updated
             }
         }

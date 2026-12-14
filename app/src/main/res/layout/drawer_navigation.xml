@@ -79,12 +79,6 @@
                 android:text="@string/nav_overview" />
 
             <Button
-                android:id="@+id/navRecordings"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableStart="@drawable/ic_recording_wave"
-                android:text="@string/recording_title" />
-
-            <Button
                 android:id="@+id/navRecords"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
                 android:drawableStart="@drawable/ic_records"

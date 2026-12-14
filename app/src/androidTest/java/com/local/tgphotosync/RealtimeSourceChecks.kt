@@ -1,6 +1,9 @@
 package com.local.tgphotosync
 
 import android.app.Instrumentation
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,11 +12,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import java.io.ByteArrayOutputStream
 import java.net.Proxy
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLConnection
 import java.net.URLStreamHandler
@@ -22,6 +28,8 @@ import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
@@ -98,7 +106,7 @@ internal fun checkRealtimeSources(test: Instrumentation, output: Bundle) {
 }
 
 /** 原文件经同一实时会话进入相同目标，传输层以 Telegram Message 结构返回离线回执。 */
-internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revokeCamera: Boolean = false) {
+internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revokeCamera: Boolean = false, locked: Boolean = false) {
     val ctx = test.targetContext
     check(Build.VERSION.SDK_INT >= 30 && Build.HARDWARE == "ranchu")
     check(ctx.packageName == "com.local.tgphotosync.preview")
@@ -120,6 +128,7 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     val mimeTypes = listOf("image/jpeg", "image/png", "image/jpeg")
     val prefix = "tg-sources-all-${UUID.randomUUID().toString().take(8)}-"
     val names = origins.mapIndexed { i, origin -> prefix + origin.key + if (i == 1) ".png" else ".jpg" }
+    val freshCamera = prefix + "camera-after-recheck.jpg"
     val bytes = origins.indices.map { i ->
         ByteArrayOutputStream().use { stream ->
             val image = Bitmap.createBitmap(16 + i, 16, Bitmap.Config.ARGB_8888)
@@ -140,6 +149,9 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     val rows = mutableListOf<Uri>()
     val releaseFirst = CountDownLatch(1)
     val revoked = CountDownLatch(1)
+    val revokeOnDocumentOutput = AtomicBoolean(false)
+    val outputAtRevocation = AtomicReference<ByteArrayOutputStream>()
+    val revokeWhileAwaitingReceipt = AtomicBoolean(false)
     val resolver = ctx.contentResolver
     val intent = Intent(ctx, SyncService::class.java).setAction(SyncService.ACTION_START_REALTIME)
     fun await(label: String, condition: () -> Boolean) {
@@ -149,28 +161,39 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
             Thread.sleep(40)
         }
     }
-    interceptOfficialStyleReceipts { method, started, body ->
+    interceptOfficialStyleReceipts(onOutput = { method, body ->
+        if (method == "sendDocument" && revokeOnDocumentOutput.compareAndSet(true, false)) {
+            check(RealtimePhotoSources.save(ctx, origins.drop(1).toSet()))
+            outputAtRevocation.set(body)
+        }
+    }) { method, started, body ->
         if (method == "sendMessage") {
             if (revokeCamera && revoked.count > 0) {
                 check(RealtimePhotoSources.save(ctx, origins.drop(1).toSet()))
                 SyncService.requestRescan()
                 revoked.countDown()
+                // 模拟一个超过发送中授权复查间隔才返回的有效分割线回执。
+                SystemClock.sleep(300)
             }
             """{"ok":true,"result":{"message_id":8300,"chat":{"id":$target,"type":"channel"},"date":1786041800,"text":"日期分割线"}}"""
         } else {
             check(method == "sendDocument")
-            val index = arrived.size + if (revokeCamera) 1 else 0
-            val name = names[index]
             val wire = body.toString(Charsets.ISO_8859_1)
+            val name = wire.substringAfter("filename=\"").substringBefore('"')
+            val index = if (revokeCamera && name == freshCamera) 0 else names.indexOf(name)
+            check(index >= 0) { "收到未登记的测试媒体 $name" }
             val boundary = wire.substringBefore("\r\n").removePrefix("--")
             check(wire.contains("name=\"chat_id\"\r\n\r\n$target\r\n"))
-            check(wire.contains("filename=\"$name\""))
             val document = wire.substringAfter("filename=\"$name\"").substringAfter("\r\n\r\n")
                 .removeSuffix("\r\n--$boundary--\r\n")
             check(document.toByteArray(Charsets.ISO_8859_1).contentEquals(bytes[index]))
             requestStarts.add(started)
             arrived.add(name)
-            if (index == 0) check(releaseFirst.await(40, TimeUnit.SECONDS))
+            if (index == 0 && !revokeCamera) check(releaseFirst.await(40, TimeUnit.SECONDS))
+            if (index == 0 && revokeWhileAwaitingReceipt.compareAndSet(true, false)) {
+                check(RealtimePhotoSources.save(ctx, origins.drop(1).toSet()))
+                throw SocketTimeoutException("Offline fixture lost the receipt")
+            }
             JSONObject(TelegramReceiptFixtures.document(8301 + index, target.toLong())).apply {
                 getJSONObject("result").getJSONObject("document")
                     .put("file_name", name).put("mime_type", mimeTypes[index]).put("file_size", bytes[index].size)
@@ -179,22 +202,31 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     }
 
     check(RealtimePhotoSources.save(ctx, origins.toSet()))
+    val power = ctx.getSystemService(PowerManager::class.java)
+    val guard = ctx.getSystemService(KeyguardManager::class.java)
+    fun command(value: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(value)).use { it.readBytes() }
+    }
     try {
         check(RealtimePhotoSources.load(ctx) == origins.toSet())
         ctx.startForegroundService(intent)
         await("实时相册监听启动") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
         val session = checkNotNull(SyncService.snapshot.realtimeStartedAtElapsedMs)
         check(SyncService.snapshot.total == 0)
+        if (locked) {
+            command("input keyevent KEYCODE_SLEEP")
+            await("模拟器已锁屏") { !power.isInteractive && guard.isKeyguardLocked }
+        }
         val service = SyncService::class.java.getDeclaredField("activeService").apply { isAccessible = true }.get(null)
         // 保持系统断网，只给进程内假连接放行。正式包的预检仍使用 ConnectivityManager。
         SyncService::class.java.getDeclaredField("connectionRetry\$delegate").apply { isAccessible = true }
             .set(service, lazyOf(TelegramConnectionRetry({})))
         val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        for (i in origins.indices) {
+        fun publish(i: Int, name: String) {
             val collection = if (origins[i] == PhotoOrigin.DOWNLOAD) downloads else images
             val row = checkNotNull(resolver.insert(collection, ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, names[i])
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeTypes[i])
                 put(MediaStore.MediaColumns.RELATIVE_PATH, folders[i])
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -204,18 +236,49 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
             publishedElapsed.add(SystemClock.elapsedRealtime())
             publishedWall.add(System.currentTimeMillis())
             check(resolver.update(row, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
+        }
+        for (i in origins.indices) {
+            publish(i, names[i])
             if (revokeCamera) {
                 if (i == 0) check(revoked.await(30, TimeUnit.SECONDS))
+                else await("保留来源的文件已确认 $i") { SyncService.snapshot.uploaded == i }
                 continue
             }
             await("媒体已登记并发现") { SyncService.snapshot.total == i + 1 }
             if (i == 0) await("第一份原文件正在等回执") { arrived.size == 1 }
         }
         if (revokeCamera) {
-            await("保留来源已收到，撤销来源未写请求体") { SyncService.snapshot.uploaded == 2 }
             check(arrived.toList() == names.drop(1))
-            SyncDbHelper(ctx).use { check(it.getPendingDeliveries(LogMediaScope.REALTIME).isEmpty()) }
-            output.putString("source_revocation", "PASS: no camera bytes after revocation; two selected originals received in order")
+            SyncDbHelper(ctx).use { db ->
+                check(db.getPendingDeliveries(LogMediaScope.REALTIME).isEmpty()) { "已收到的分割线回执仍然待核对" }
+            }
+            // 原相机图早于已确认的截图和下载图。恢复勾选后先核验其终态，再用一张新图测试写入边界。
+            check(RealtimePhotoSources.save(ctx, origins.toSet()))
+            await("原相机图恢复勾选后按保存顺序跳过") {
+                SyncDbHelper(ctx).use { db ->
+                    db.getSyncLog(LogMediaScope.REALTIME, "skip").singleOrNull { it.fileName == names.first() }
+                        ?.detail?.startsWith("[MEDIA-LATE]") == true
+                }
+            }
+            revokeOnDocumentOutput.set(true)
+            publish(0, freshCamera)
+            await("打开待撤销文件的请求体") { outputAtRevocation.get() != null }
+            await("撤销后清理未写完的检查点") {
+                SyncDbHelper(ctx).use { it.getPendingDeliveries(LogMediaScope.REALTIME).isEmpty() }
+            }
+            check(checkNotNull(outputAtRevocation.get()).size() == 0) { "来源撤销后请求体仍写入了字节" }
+            check(SyncService.snapshot.running && arrived.toList() == names.drop(1))
+            // 已交出完整请求体时，撤销来源不能把缺失的回执当作从未发送。
+            revokeWhileAwaitingReceipt.set(true)
+            check(RealtimePhotoSources.save(ctx, origins.toSet()))
+            await("保留已写完但回执未知的待核对记录") {
+                SyncDbHelper(ctx).use { db ->
+                    val pending = db.getPendingDeliveries(LogMediaScope.REALTIME).singleOrNull()
+                    pending != null && pending.fileName == freshCamera && !pending.divider && pending.diagnostic != null
+                }
+            }
+            check(SyncService.snapshot.running && arrived.toList() == names.drop(1) + freshCamera)
+            output.putString("source_revocation", "PASS: no bytes after pre-body revocation; two selected originals received in order; fully written request retained for review")
             return
         }
         val indexed = GalleryScanner(ctx).scan(CancellationSignal(), {}).items.filter { it.name in names }
@@ -226,6 +289,16 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
         check(SyncService.snapshot.realtimeStartedAtElapsedMs == session)
         check(SyncService.snapshot.realtimeUploadedImages == 3 && SyncService.snapshot.failed == 0)
         check(arrived.toList() == names && TelegramRouteSettings(ctx).lastUploadRoute() == TelegramRoute.DIRECT)
+        if (locked) {
+            check(!power.isInteractive && guard.isKeyguardLocked)
+            val notice = ctx.getSystemService(NotificationManager::class.java).activeNotifications.single { it.id == 1001 }.notification
+            check(notice.visibility == Notification.VISIBILITY_PRIVATE)
+            val public = checkNotNull(notice.publicVersion).extras
+            check(public.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Syncing media in real time")
+            check(public.getCharSequence(Notification.EXTRA_TEXT).isNullOrEmpty() &&
+                public.getCharSequence(Notification.EXTRA_BIG_TEXT).isNullOrEmpty())
+            output.putString("keyguard", "PASS: three synthetic originals delivered under keyguard, no media details in lock screen text")
+        }
         val traces = SyncDbHelper(ctx).use { db ->
             val done = db.getSyncLog(LogMediaScope.REALTIME).asReversed()
             check(done.map { it.fileName } == names && done.all { it.status == "ok" })
@@ -249,6 +322,9 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
             val moments = listOf(publishedWall[i], trace.discoveredMs, checkNotNull(trace.readableMs),
                 checkNotNull(trace.requestMs), checkNotNull(trace.receiptMs))
             check(moments == moments.sorted())
+            check(checkNotNull(trace.requestMs) - trace.discoveredMs >= 10_000L) {
+                "第 ${i + 1} 张实时照片在发现后不足 10 秒便发起请求"
+            }
         }
         check(names.none { it in log.text } && token !in log.text && target !in log.text)
         check(connectivity.activeNetwork == null)
@@ -256,10 +332,15 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
         output.putString("fixture_network_boundary", "PASS: normal preflight refused offline transport; only the test process admitted simulated HTTPS")
         output.putString("sqlite_and_developer_log", "PASS: three ordered successes, zero pending, three matching anonymized traces")
         output.putString("published_to_discovered_ms", names.indices.map { traces[it].discoveredMs - publishedWall[it] }.toString())
+        output.putString("discovered_to_request_ms", traces.map { checkNotNull(it.requestMs) - it.discoveredMs }.toString())
         output.putString("published_to_request_ms", names.indices.map { requestStarts[it] - publishedElapsed[it] }.toString())
         output.putString("published_to_fixture_receipt_ms", names.indices.map { checkNotNull(traces[it].receiptMs) - publishedWall[it] }.toString())
     } finally {
         releaseFirst.countDown()
+        if (locked) {
+            command("input keyevent KEYCODE_WAKEUP")
+            command("wm dismiss-keyguard")
+        }
         ctx.stopService(intent)
         await("结束测试服务") { !SyncService.snapshot.running }
         rows.forEach { resolver.delete(it, null, null) }
@@ -267,7 +348,10 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     }
 }
 
-private fun interceptOfficialStyleReceipts(reply: (String, Long, ByteArray) -> String) {
+private fun interceptOfficialStyleReceipts(
+    onOutput: (String, ByteArrayOutputStream) -> Unit,
+    reply: (String, Long, ByteArray) -> String
+) {
     URL.setURLStreamHandlerFactory { protocol ->
         if (protocol != "https") null else object : URLStreamHandler() {
             override fun openConnection(url: URL): URLConnection = error("应显式指定直连")
@@ -286,6 +370,7 @@ private fun interceptOfficialStyleReceipts(reply: (String, Long, ByteArray) -> S
                     override fun getServerCertificates(): Array<Certificate> = emptyArray()
                     override fun getOutputStream(): ByteArrayOutputStream {
                         started = SystemClock.elapsedRealtime()
+                        onOutput(url.path.substringAfterLast('/'), request)
                         return request
                     }
                     override fun getResponseCode() = HTTP_OK

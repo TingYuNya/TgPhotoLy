@@ -55,6 +55,8 @@ internal class TelegramConnectionRetry(
     private var retryAt = 0L
     private var probing = false
 
+    fun networkAvailable(): Boolean = hasNetwork()
+
     fun connect(checkActive: () -> Unit, onFailure: (String) -> Unit = {}, attempt: () -> Unit): Boolean {
         val probe = awaitAttempt(checkActive)
         try {

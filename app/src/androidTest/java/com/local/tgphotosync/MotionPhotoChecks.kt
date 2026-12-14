@@ -116,9 +116,10 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
         }
         output.putString("partial_motion_clip", "PASS: a declared video with some of its bytes still missing produces MEDIA-CHANGED")
 
-        fun verifyUpload(file: File, native: Boolean, expectedMethods: List<String>, liveReply: MotionReply? = null) {
+        fun verifyUpload(file: File, native: Boolean, expectedMethods: List<String>, liveReply: MotionReply? = null,
+                         refusePlain: Boolean = false) {
             val target = (-1_000_000_000_000L - targetNumber++).toString()
-            val caption = "测试 <u>动态照片</u>"
+            val caption = "2026-12-07 08:30:00 <u>相册 &amp; &lt;原图&gt;</u>"
             val methods = mutableListOf<String>()
             val steps = mutableListOf<String>()
             receive = { request ->
@@ -126,25 +127,27 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
                 steps.add("request")
                 methods.add(request.method)
                 val parts = request.multipart()
-                check(parts.keys.containsAll(listOf("chat_id", "disable_notification", "parse_mode", "caption")))
+                val plain = liveReply == invalidCaption && methods.size > 1
+                check(parts.keys.containsAll(listOf("chat_id", "disable_notification", "caption")))
                 check(parts.getValue("chat_id").text() == target)
                 check(parts.getValue("disable_notification").text() == "true")
-                check(parts.getValue("parse_mode").text() == "HTML")
-                check(parts.getValue("caption").text() == caption)
-                when (request.method) {
+                check(parts["parse_mode"]?.text() == (if (plain) null else "HTML"))
+                check(parts.getValue("caption").text() == (if (plain) "2026-12-07 08:30:00 相册 & <原图>" else caption))
+                val normal = when (request.method) {
                     "sendLivePhoto" -> {
-                        check(parts.size == 6)
+                        check(parts.size == if (plain) 5 else 6)
                         parts.getValue("photo").verify("photo.jpg", "image/jpeg", motionJpeg)
                         parts.getValue("live_photo").verify("live_photo.mp4", "video/mp4", mp4)
-                        liveReply ?: MotionReply(200, TelegramReceiptFixtures.livePhoto(123, target.toLong()))
+                        liveReply?.takeUnless { it == invalidCaption } ?: MotionReply(200, TelegramReceiptFixtures.livePhoto(123, target.toLong()))
                     }
                     "sendDocument" -> {
-                        check(parts.size == 6 && parts.getValue("disable_content_type_detection").text() == "true")
+                        check(parts.size == (if (plain) 5 else 6) && parts.getValue("disable_content_type_detection").text() == "true")
                         parts.getValue("document").verify(file.name, "application/octet-stream", file.readBytes())
                         MotionReply(200, TelegramReceiptFixtures.document(123, target.toLong(), file.length()))
                     }
                     else -> error("未预期的发送方法 ${request.method}")
                 }
+                if (liveReply == invalidCaption && (!plain || refusePlain)) invalidCaption else normal
             }
             var classified = false
             val failure = runCatching {
@@ -159,7 +162,7 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
                     classified = true
                     sendStagedPhotoOrDocument(sender, target, file.name, caption, staged, parts, native,
                         { steps.add("arm") }, { steps.add("clear") }, { steps.add("start") }) { stage, issue ->
-                        check(liveReply in listOf(rejectedMotion, photoPermissionDenied, forbiddenPhotoType) && stage == UploadLogStage.RESPONSE &&
+                        check(liveReply in listOf(rejectedMotion, photoPermissionDenied, forbiddenPhotoType, invalidCaption) && stage == UploadLogStage.RESPONSE &&
                             issue.code == "TG-${liveReply?.code}")
                         steps.add("rejected")
                     }
@@ -172,7 +175,10 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
                 rejectedMotion, photoPermissionDenied, forbiddenPhotoType ->
                     check(failure == null && steps == unit + "clear" + "rejected" + unit)
                 forbiddenMotion -> check(failure is MediaFailure && failure.scope == FailureScope.CHANNEL && steps == unit + "clear")
-                invalidCaption, missingMethod -> check(failure is MediaFailure && failure.scope == FailureScope.ITEM && steps == unit + "clear")
+                invalidCaption -> if (refusePlain)
+                    check(failure is MediaFailure && steps == unit + "clear" + "rejected" + unit + "clear")
+                else check(failure == null && steps == unit + "clear" + "rejected" + unit)
+                missingMethod -> check(failure is MediaFailure && failure.scope == FailureScope.ITEM && steps == unit + "clear")
                 else -> check(failure == null && steps == unit) { "${file.name} 发送失败：$failure" }
             }
         }
@@ -188,10 +194,12 @@ internal fun checkMotionPhotos(context: Context, assets: AssetManager, output: B
         verifyUpload(motion, true, listOf("sendLivePhoto", "sendDocument"), rejectedMotion)
         verifyUpload(motion, true, listOf("sendLivePhoto", "sendDocument"), photoPermissionDenied)
         verifyUpload(motion, true, listOf("sendLivePhoto", "sendDocument"), forbiddenPhotoType)
-        verifyUpload(motion, true, listOf("sendLivePhoto"), invalidCaption)
+        verifyUpload(motion, true, listOf("sendLivePhoto", "sendLivePhoto"), invalidCaption)
+        verifyUpload(plain, true, listOf("sendDocument", "sendDocument"), invalidCaption)
+        verifyUpload(plain, true, listOf("sendDocument", "sendDocument"), invalidCaption, refusePlain = true)
         verifyUpload(motion, true, listOf("sendLivePhoto"), missingMethod)
         verifyUpload(motion, true, listOf("sendLivePhoto"), forbiddenMotion)
-        output.putString("live_photo_receipts", "PASS: only typed media or photo permission rejections fall back once; ambiguous, caption, method and channel failures never trigger a document")
+        output.putString("live_photo_receipts", "PASS: only a confirmed formatting refusal retries plain caption once with the same bytes and method; ambiguous receipts never resend")
         checkPhotoResend(context)
         output.putString("single_photo_resend", "PASS: correct scope and sent timestamp required; one photo queued once; other successes retained; unresolved delivery cannot be queued")
     } finally {

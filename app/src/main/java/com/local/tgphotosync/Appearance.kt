@@ -12,7 +12,10 @@ class TgPhotoLyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppCompatDelegate.setDefaultNightMode(Appearance.current(this).nightMode)
-        Thread({ removeRetiredProviderSettings(this) }, "retired-provider-cleanup").start()
+        Thread({
+            releaseRetiredFolderAccess(this)
+            removeRetiredProviderSettings(this)
+        }, "retired-settings-cleanup").start()
     }
 }
 

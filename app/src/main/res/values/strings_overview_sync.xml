@@ -24,7 +24,7 @@
     <string name="overview_realtime_pause">暂停同步</string>
     <string name="overview_realtime_elapsed">已开启 %1$02d:%2$02d:%3$02d</string>
     <string name="home_session_storage_error">暂时无法读取本次同步记录。请检查手机剩余空间后重试。</string>
-    <string name="home_session_counts">本次已同步 %1$s 张照片、%2$s 个视频、%3$s 条录音</string>
+    <string name="home_session_counts">本次已同步 %1$s 张照片、%2$s 个视频</string>
     <string name="history_realtime_in_progress">实时云同步正在运行</string>
     <string name="history_pass_finished">本轮历史相册同步结束</string>
     <string name="history_pass_summary">已同步 %1$d 项 · 已跳过 %2$d 项 · 失败 %3$d 项</string>

@@ -37,6 +37,39 @@ class RunnerContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             device("physical-test-serial")
 
+    def test_lock_screen_defaults_restored_even_on_failure(self):
+        for initial, failing in [("true", True), ("true", False), ("false", True), ("false", False)]:
+            state = initial
+            writes = []
+
+            def response(*args, **kwargs):
+                nonlocal state
+                if args[0] == "install" or args[1:3] == ("pm", "clear"):
+                    return "Success"
+                if args[1:3] == ("locksettings", "get-disabled"):
+                    return state
+                if args[1:3] == ("locksettings", "set-disabled"):
+                    state = args[3]
+                    writes.append(state)
+                if args[1:3] == ("am", "instrument"):
+                    self.assertEqual(state, "false")
+                    if failing:
+                        raise RuntimeError("synthetic interruption")
+                    return self.transcript(EXPECT["gallery-locked"])
+                return ""
+
+            with self.subTest(initial=initial, failing=failing), patch("sys.argv", ["runner", "--serial", "emulator-5554",
+                    "--case", "gallery-locked", "--apk", __file__, "--test-apk", __file__]), \
+                    patch("offline_avd.device", return_value=response), patch("offline_avd.verify_preview"), \
+                    patch("offline_avd.foreground"), patch("offline_avd.disconnect"), patch("builtins.print"):
+                if failing:
+                    with self.assertRaisesRegex(RuntimeError, "synthetic interruption"):
+                        main()
+                else:
+                    main()
+            self.assertEqual(state, initial)
+            self.assertEqual(writes, ["false", "true"] if initial == "true" else [])
+
     def test_foreground_timeout_accepts_exact_resumed_activity(self):
         resumed = "  topResumedActivity=ActivityRecord{a1 u0 " + APP + "/com.local.tgphotosync.MainActivity t7}"
         adb = Mock(side_effect=["", "", "Status: timeout\nLaunchState: UNKNOWN (-1)", "234", resumed])

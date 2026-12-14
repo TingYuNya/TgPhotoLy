@@ -53,7 +53,7 @@ internal object ForwardingRoutes {
     }
 
     private val tokenLock = Any()
-    // 录音和相册传输会频繁核对令牌是否变化。按密文缓存解密结果，避免每次都调用 Keystore。
+    // 相册传输会频繁核对令牌是否变化。按密文缓存解密结果，避免每次都调用 Keystore。
     private val opened = HashMap<String, String>()
 
     // 令牌以 Keystore 密文保存。旧版明文在首次读取时改写为密文；安全存储暂不可用时保留原值，下次再试。

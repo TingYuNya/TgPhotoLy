@@ -59,45 +59,64 @@ internal class RealtimeMediaBoundary private constructor(
             return checkpoint.recoveredAt == null && epochs[volume] == item.id.substringAfter('!', "")
         }
 
-        fun classify(item: MediaItem): RealtimeMediaScope {
-            val volume = item.uri.pathSegments.firstOrNull() ?: return RealtimeMediaScope.UNVERIFIED
+        private enum class Discovery(val scope: RealtimeMediaScope) {
+            HISTORY(RealtimeMediaScope.HISTORY), LIVE(RealtimeMediaScope.LIVE),
+            UNVERIFIED(RealtimeMediaScope.UNVERIFIED), BACKFILL(RealtimeMediaScope.UNVERIFIED),
+            NEW_DOWNLOAD(RealtimeMediaScope.LIVE)
+        }
+
+        fun classify(item: MediaItem): RealtimeMediaScope = discovery(item).scope
+
+        fun isBackfill(item: MediaItem): Boolean = discovery(item) == Discovery.BACKFILL
+
+        fun confirmedNewDownload(item: MediaItem): Boolean = discovery(item) == Discovery.NEW_DOWNLOAD
+
+        // 新代次只证明相册刚登记过这一行。暂停后同一版索引也可能重新收录整批旧文件。
+        // 同秒及暂缺修改时间的候选仍按原规则等写入完成，后续扫描会用补齐的时间重新判断。
+        private fun newlyIndexed(item: MediaItem, recoveredAt: Long?): Discovery {
+            if (recoveredAt != null) {
+                return if (item.modified >= recoveredAt) Discovery.LIVE else Discovery.UNVERIFIED
+            }
+            if (item.modified <= 0) return Discovery.LIVE
+            // 首次开启可能已过去数周。今天重建的旧行即使晚于首次基准也要保护。
+            val oldOnArrival = (item.added ?: 0L) - item.modified >= 86_400L
+            if (item.modified >= sinceSeconds && !oldOnArrival) return Discovery.LIVE
+            // 下载目录可以使系统自动设置 IS_DOWNLOAD。放行保留原时间的新下载还需可确认的保存应用。
+            return if (item.origin == PhotoOrigin.DOWNLOAD && item.trustedFreshSource && (item.added ?: 0L) >= sinceSeconds)
+                Discovery.NEW_DOWNLOAD else Discovery.BACKFILL
+        }
+
+        private fun discovery(item: MediaItem): Discovery {
+            val volume = item.uri.pathSegments.firstOrNull() ?: return Discovery.UNVERIFIED
             val checkpoint = activeVolumes[volume]
-            if ('!' in item.id && epochs[volume] != item.id.substringAfter('!')) return RealtimeMediaScope.UNVERIFIED
+            if ('!' in item.id && epochs[volume] != item.id.substringAfter('!')) return Discovery.UNVERIFIED
             val recoveredAt = checkpoint?.recoveredAt
             // 首次见到的卷只把有双重旧时间证据的内容交给历史任务。
             // 已见过的卷重建时行号可能重用，旧记录继续留待核对。
             if (checkpoint?.firstMount == true && (item.added ?: 0) in 1L..sinceSeconds && item.modified in 1L..sinceSeconds) {
-                return RealtimeMediaScope.HISTORY
+                return Discovery.HISTORY
             }
             if (usesGenerations) {
-                val boundary = checkpoint ?: return RealtimeMediaScope.UNVERIFIED
+                val boundary = checkpoint ?: return Discovery.UNVERIFIED
                 val generation = item.generationAdded?.takeIf { it > 0 }
                 if (generation != null) {
                     // 扫描本身排除了待发布行。仅对基准时确实处于待发布状态的同一条目认作新增。
                     val key = item.id.substringBefore('@')
-                    if (boundary.pending[key] == generation) return RealtimeMediaScope.LIVE
-                    if (generation > boundary.generation) {
-                        // 重建过程可能分批回填旧文件，保留旧修改时间的记录仍待核对。
-                        return if (recoveredAt == null || item.modified >= recoveredAt) RealtimeMediaScope.LIVE
-                        else RealtimeMediaScope.UNVERIFIED
-                    }
-                    return if (recoveredAt == null) RealtimeMediaScope.HISTORY else RealtimeMediaScope.UNVERIFIED
+                    if (boundary.pending[key] == generation) return Discovery.LIVE
+                    if (generation > boundary.generation) return newlyIndexed(item, recoveredAt)
+                    return if (recoveredAt == null) Discovery.HISTORY else Discovery.UNVERIFIED
                 }
                 // 只在已确认是同一个媒体索引时，缺少代次的记录才能使用入库时间兜底。
             } else if (volume !in legacyVolumes) {
-                return RealtimeMediaScope.UNVERIFIED
+                return Discovery.UNVERIFIED
             }
-            val added = item.added?.takeIf { it > 0 } ?: return RealtimeMediaScope.UNVERIFIED
+            val added = item.added?.takeIf { it > 0 } ?: return Discovery.UNVERIFIED
             if (!usesGenerations && added == checkpoint?.measuredSecond && checkpoint.existingInSecond != null &&
                 added == (recoveredAt ?: sinceSeconds) && item.id.substringBefore('@') !in checkpoint.existingInSecond) {
-                return if (recoveredAt == null || item.modified >= recoveredAt) RealtimeMediaScope.LIVE
-                    else RealtimeMediaScope.UNVERIFIED
+                return newlyIndexed(item, recoveredAt)
             }
-            if (recoveredAt != null) {
-                return if (added > recoveredAt && item.modified >= recoveredAt) RealtimeMediaScope.LIVE
-                else RealtimeMediaScope.UNVERIFIED
-            }
-            return if (added > sinceSeconds) RealtimeMediaScope.LIVE else RealtimeMediaScope.HISTORY
+            if (added > (recoveredAt ?: sinceSeconds)) return newlyIndexed(item, recoveredAt)
+            return if (recoveredAt == null) Discovery.HISTORY else Discovery.UNVERIFIED
         }
     }
 

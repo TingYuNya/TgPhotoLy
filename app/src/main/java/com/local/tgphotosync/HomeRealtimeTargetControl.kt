@@ -33,7 +33,7 @@ internal class HomeRealtimeTargetControl(
         val fields = LiveRouteSlot.entries.associateWith { FieldDraft() }
     }
 
-    private data class Revision(val route: Long, val credential: Long, val recording: Long)
+    private data class Revision(val route: Long, val credential: Long)
 
     private val first = slot == LiveRouteSlot.FIRST
     val windowName: String = activity.getString(if (first) R.string.live_route_first else R.string.live_route_second)
@@ -47,7 +47,6 @@ internal class HomeRealtimeTargetControl(
     private val sources = root.findViewById<View>(R.id.liveRouteSources)
     private val toggleSources = root.findViewById<Button>(R.id.btnLiveRouteSources)
     private val photoSources = RealtimePhotoSourceControls(sources, slot, ::onSourcesSaved)
-    private val recordingSources = HomeRecordingSourceControls(sources, slot, ::onSourcesSaved)
     private val draft = ViewModelProvider(activity)[Draft::class.java].fields.getValue(slot)
     private val executor = Executors.newSingleThreadExecutor()
     private var request: Future<*>? = null
@@ -136,7 +135,6 @@ internal class HomeRealtimeTargetControl(
         useHistory.isVisible = history != null && !usesHistory
         reset.isVisible = route.target != null || route.useHistory
         photoSources.reload()
-        recordingSources.reload()
         renderSources()
         if (!isCheckingOrReviewing()) renderIdleStatus(route, token, current)
     }
@@ -144,16 +142,8 @@ internal class HomeRealtimeTargetControl(
     private fun renderSources() {
         sources.isVisible = draft.sourcesExpanded
         val photos = LiveForwardRoutes.photoSources(activity, slot).size
-        val audio = LiveForwardRoutes.recordingSources(activity, slot).size
-        // 实时录音冻结时，来源按钮不显示「录音」计数，避免暴露已隐藏的功能。
-        toggleSources.text = if (RecordingFeature.REALTIME_ENABLED) {
-            val label = if (sources.isVisible) R.string.live_route_sources_close else R.string.live_route_sources_open
-            activity.getString(label, photos, audio)
-        } else {
-            val label = if (sources.isVisible) R.string.live_route_sources_close_photo_only
-                else R.string.live_route_sources_open_photo_only
-            activity.getString(label, photos)
-        }
+        val label = if (sources.isVisible) R.string.live_route_sources_close else R.string.live_route_sources_open
+        toggleSources.text = activity.getString(label, photos)
     }
 
     private fun renderIdleStatus(
@@ -163,11 +153,10 @@ internal class HomeRealtimeTargetControl(
     ) {
         val value = input.text.toString().trim()
         val savedLabel = current?.let { activity.forwardingTargetLabel(route.displayAddress, it, route.targetTitle) }.orEmpty()
-        val hasAudio = LiveForwardRoutes.recordingSources(activity, slot).isNotEmpty()
         val rejected = ForwardingRoutes.credentialRejection(activity, token)
         val problem = when {
             !first && value.isEmpty() && current == null && !hasPendingChangedInput() -> {
-                val noSources = LiveForwardRoutes.photoSources(activity, slot).isEmpty() && !hasAudio
+                val noSources = LiveForwardRoutes.photoSources(activity, slot).isEmpty()
                 activity.getString(if (noSources) R.string.live_route_second_empty else R.string.realtime_target_required)
             }
             hasUnsavedTokenDraft() -> activity.getString(R.string.home_target_save_token_first)
@@ -177,7 +166,6 @@ internal class HomeRealtimeTargetControl(
             hasPendingChangedInput() && value.isEmpty() ->
                 activity.getString(R.string.start_guard_realtime_cleared, savedLabel)
             hasPendingChangedInput() -> activity.getString(R.string.home_target_confirm_first)
-            route.useHistory && hasAudio -> activity.getString(R.string.live_route_audio_requires_target)
             value.isEmpty() && !route.useHistory -> activity.getString(R.string.home_target_required_field)
             current != null && route.needsVerification(token) -> activity.getString(R.string.realtime_current_reverify, savedLabel)
             else -> ""
@@ -233,11 +221,10 @@ internal class HomeRealtimeTargetControl(
     private fun revision() = Revision(
         RealtimeSyncSettings.currentRevision(activity),
         ForwardingRoutes.credentialRevision(activity, history = false),
-        LiveForwardRoutes.recordingRevision(activity)
     )
 
     private fun readyToEdit(): Boolean {
-        if (!liveRouteEditBlocked(activity)) return true
+        if (!liveRouteEditBlocked()) return true
         showStatus(activity.getString(R.string.live_route_edit_while_running), FieldFeedback.ERROR)
         return false
     }

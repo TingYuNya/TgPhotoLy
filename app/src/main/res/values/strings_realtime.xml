@@ -39,6 +39,6 @@
     <string name="realtime_index_unverified_count">%1$d 个文件的入库顺序或旧发送记录无法确认，已暂缓这些文件。其余文件继续同步。</string>
     <string name="realtime_scan_summary">实时范围内发现 %1$d 张照片、%2$d 个视频，规则暂缓 %3$d 项。另有 %4$d 项暂时无法判断属于历史还是新增，未进入发送队列。</string>
     <string name="delivery_holds_status">%1$d 个接收目标有未确认的记录</string>
-    <string name="delivery_holds_help">未确认的项目已留在「待核对发送」。其余照片和视频继续按顺序发送。</string>
+    <string name="delivery_holds_help">请在同步日志的「待送达」查看详情。网络中断的文件将在原接收方按序补发。</string>
     <string name="realtime_history_bot_mismatch">沿用历史方向需要两处填写同一个有效令牌。也可用实时令牌在「设置 → 实时转发方向」核验独立目标。</string>
 </resources>

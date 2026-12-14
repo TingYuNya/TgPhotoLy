@@ -29,10 +29,6 @@ class SyncRecoveryInstrumentation : Instrumentation() {
         val output = Bundle()
         try {
             check(targetContext.packageName == "com.local.tgphotosync.preview")
-            // 正式安装包默认冻结实时录音（RecordingFeature.REALTIME_ENABLED=false）。
-            // 离线自测进程内打开，以继续验证保留下来的实时录音底层代码；
-            // 「冻结默认」本身由 live-forward-routes 场景单独断言。
-            RecordingFeature.REALTIME_ENABLED = true
             if (scenario == "live-forward-routes") {
                 checkLiveForwardRoutes(targetContext, output)
                 finish(Activity.RESULT_OK, output)
@@ -67,7 +63,7 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 18)
+                    check(db.version == 21)
                     check(db.rawQuery("SELECT status FROM media_records WHERE media_id='upgrade-audit-old'", null)
                         .use { it.moveToFirst() && it.getString(0) == "ok" })
                     check(db.rawQuery("SELECT numeric_target FROM pending_delivery WHERE media_id='upgrade-audit-pending'", null)
@@ -77,30 +73,14 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario in setOf("recording-authorization", "recording-stop-arm", "recording-stop-verify",
-                    "gallery-review", "recording-audit", "recording-folders", "recording-folder-probe")) {
-                when (scenario) {
-                    "recording-authorization" -> checkRecordingAuthorization(targetContext, output)
-                    "recording-stop-arm", "recording-stop-verify" ->
-                        checkRecordingSystemStop(targetContext, output, arm = scenario == "recording-stop-arm")
-                    "gallery-review" -> {
-                        runGalleryReviewChecks(targetContext)
-                        output.putString("gallery_review", "PASS")
-                    }
-                    "recording-audit" -> {
-                        val isolated = RecoveryTestContext(targetContext)
-                        try { checkRecordingAudit(isolated, output) } finally { isolated.cleanUp() }
-                    }
-                    // 手工验收用：只读报告真实授权文件夹里识别到的录音，不发送、不修改。
-                    "recording-folder-probe" -> output.putString("recording_folder_probe",
-                        RecordingFolders.folders(targetContext).joinToString { RecordingFolders.label(it) } + " → " +
-                        RecordingLibrary.entries(targetContext).joinToString { e ->
-                            "${e.file.name}:${e.origin}/${e.homeOrigin}:${if (RecordingLibrary.inFolder(e.file)) "文件夹" else "媒体库"}" })
-                    "recording-folders" -> {
-                        val isolated = RecoveryTestContext(targetContext)
-                        try { checkRecordingFolders(isolated, output) } finally { isolated.cleanUp() }
-                    }
-                }
+            if (scenario == "launcher-icon") {
+                checkLauncherIcon(targetContext, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "gallery-review") {
+                runGalleryReviewChecks(targetContext)
+                output.putString("gallery_review", "PASS")
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -131,12 +111,24 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
+            if (scenario == "gallery-integrity-flow") {
+                checkGalleryIntegrityFlow(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "gallery-integrity") {
+                val isolated = RecoveryTestContext(targetContext)
+                try { runGalleryIntegrityChecks(isolated, context.assets, output) } finally { isolated.cleanUp() }
+                finish(Activity.RESULT_OK, output)
+                return
+            }
             if (scenario == "motion-photo-realtime") {
                 checkRealtimeMotionPhoto(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }
             if (scenario == "photo-attachment-privacy") {
+                checkGalleryRetryOriginal(output)
                 checkPhotoAttachmentPrivacy(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
@@ -146,8 +138,8 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario == "realtime-sources-all" || scenario == "source-revocation") {
-                checkRealtimeSourcesAll(this, output, revokeCamera = scenario == "source-revocation")
+            if (scenario in setOf("realtime-sources-all", "source-revocation", "gallery-locked")) {
+                checkRealtimeSourcesAll(this, output, revokeCamera = scenario == "source-revocation", locked = scenario == "gallery-locked")
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -156,13 +148,19 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario == "realtime-receipt-recovery") {
-                checkRealtimeReceiptRecovery(this, output)
+            if (scenario == "realtime-receipt-recovery" || scenario == "bounded-live-retry") {
+                checkRealtimeReceiptRecovery(this, output, exhaustRetry = scenario == "bounded-live-retry")
                 finish(Activity.RESULT_OK, output)
                 return
             }
             if (scenario == "gallery-item-retry") {
                 checkGalleryItemRetry(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "gallery-changed-after-timeout" || scenario == "gallery-changed-while-running") {
+                checkRealtimeReceiptRecovery(this, output, changedOriginal = true,
+                    changeWhileRunning = scenario == "gallery-changed-while-running")
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -198,33 +196,6 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario == "recording-pipeline") {
-                checkRecordingPipeline(this, output)
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "home-recording-live") {
-                checkHomeRecordingLive(this, output)
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "launcher-icon") {
-                checkLauncherIcon(targetContext, output)
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "historical-recording-config") {
-                val isolated = RecoveryTestContext(targetContext)
-                try { checkHistoricalRecordingConfig(isolated, output) } finally { isolated.cleanUp() }
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "recording-parts") {
-                val isolated = RecoveryTestContext(targetContext)
-                try { checkRecordingParts(isolated, output) } finally { isolated.cleanUp() }
-                finish(Activity.RESULT_OK, output)
-                return
-            }
             if (scenario == "home-sync-counts") {
                 checkHomeSyncCounts(this, output)
                 finish(Activity.RESULT_OK, output)
@@ -244,8 +215,10 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             require(scenario == "default") { "请显式指定有效的离线测试场景，本次收到 $scenario" }
             val cases = listOf<Pair<String, (RecoveryTestContext) -> Unit>>(
                 "queue" to ::checkQueueRecovery,
+                "live_queue_storage" to ::checkLiveGalleryQueueStorage,
                 "photo_target_ledger" to ::checkPhotoTargetLedger,
                 "media_trace" to ::checkMediaTrace,
+                "gallery_log_details" to ::checkGalleryLogDetails,
                 "gallery" to ::checkGalleryRecovery,
                 "boot" to ::checkDeferredBoot,
                 "credentials" to ::checkCredentials,

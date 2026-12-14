@@ -32,7 +32,8 @@ internal data class MediaTrace(
     val discoveredMs: Long,
     val readableMs: Long?,
     val requestMs: Long?,
-    val receiptMs: Long?
+    val receiptMs: Long?,
+    val origin: PhotoOrigin? = null
 )
 
 internal fun createMediaTraceTable(db: SQLiteDatabase) {
@@ -51,7 +52,7 @@ internal fun addMediaTraceOrigin(db: SQLiteDatabase) {
         CHECK (origin IN ('camera','screenshot','download','other'))""")
 }
 
-private const val TRACE_COLUMNS = "name, added_ms, discovered_ms, readable_ms, request_ms, receipt_ms"
+private const val TRACE_COLUMNS = "name, added_ms, discovered_ms, readable_ms, request_ms, receipt_ms, origin"
 
 /** The first observation is immutable across rescans and restarts. Do not invent stages for older completed rows. */
 internal fun SyncDbHelper.recordTraceDiscovery(
@@ -100,5 +101,6 @@ internal fun SyncDbHelper.mediaTrace(id: String, scope: LogMediaScope): MediaTra
 
 private fun Cursor.toTrace(): MediaTrace {
     fun timestamp(column: Int): Long? = if (isNull(column)) null else getLong(column)
-    return MediaTrace(getString(0), timestamp(1), getLong(2), timestamp(3), timestamp(4), timestamp(5))
+    return MediaTrace(getString(0), timestamp(1), getLong(2), timestamp(3), timestamp(4), timestamp(5),
+        getString(6)?.let(PhotoOrigin::of))
 }

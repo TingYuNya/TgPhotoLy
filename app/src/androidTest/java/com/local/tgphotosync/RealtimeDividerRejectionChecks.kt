@@ -46,6 +46,7 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
     val targetId = -1_000_000_000_000L - (runId.leastSignificantBits and 0xffffffffL) * 2
     val target = targetId.toString()
     val unknownTarget = (targetId - 1).toString()
+    val filesOnlyTarget = (targetId - 2).toString()
     check(ForwardingRoutes.saveBotToken(context, token, history = false))
     check(RealtimeSyncSettings.setTarget(context, target, token))
     val previousSources = RealtimePhotoSources.load(context)
@@ -76,8 +77,13 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
                     when (method) {
                         "sendMessage" -> {
                             val chat = wire.substringAfter("chat_id=").substringBefore('&')
-                            check(chat == target || chat == unknownTarget)
+                            check(chat in setOf(target, unknownTarget, filesOnlyTarget))
                             requests.add(DividerTestRequest(method, chat))
+                            if (chat == filesOnlyTarget) {
+                                val reason = if ("parse_mode=HTML" in wire) "can't parse entities" else "CHAT_SEND_PLAIN_FORBIDDEN"
+                                receipt = """{"ok":false,"error_code":400,"description":"Bad Request: $reason"}"""
+                                return HTTP_BAD_REQUEST
+                            }
                             if (chat == target && !postingFixed.get()) {
                                 receipt = TelegramReceiptFixtures.forbidden
                                 return HTTP_FORBIDDEN
@@ -88,7 +94,7 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
                             val chat = wire.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n")
                             val name = wire.substringAfter("filename=\"").substringBefore('"')
                             requests.add(DividerTestRequest(method, chat, name))
-                            check((chat == target || chat == unknownTarget) && postingFixed.get())
+                            check(chat in setOf(target, unknownTarget, filesOnlyTarget) && postingFixed.get())
                             receipt = TelegramReceiptFixtures.document(124, chat.toLong())
                         }
                         "getChat" -> {
@@ -293,8 +299,32 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
         val cleared = JSONObject(RealtimeLogContext.read(context))
         check(cleared.getInt("held_targets") == 0 && cleared.isNull("held_receipt"))
         check("TARGET-RECEIPT-PENDING" !in cleared.getJSONArray("issues").toString())
+        check(RealtimeSyncSettings.setTarget(context, filesOnlyTarget, token))
+        SyncDbHelper(context).use { db ->
+            db.writableDatabase.execSQL("INSERT INTO channel_sync_state(channel_key,last_divider_date) VALUES(?,?)",
+                arrayOf(telegramChannelKey(filesOnlyTarget), "2000-01-01"))
+        }
+        startOfflineService()
+        val nextNames = listOf("$prefix-text-denied-a.jpg", "$prefix-text-denied-b.jpg")
+        for (name in nextNames) {
+            publish(name, "DCIM/Camera/")
+            await("文字被拒后原件应可单独送达，再上传下一份") {
+                SyncDbHelper(context).use { fixtureResults(it)[name] == "ok" }
+            }
+        }
+        val actual = requests.filter { it.target == filesOnlyTarget }
+        val expected = listOf(DividerTestRequest("sendMessage", filesOnlyTarget), DividerTestRequest("sendMessage", filesOnlyTarget)) +
+            nextNames.map { DividerTestRequest("sendDocument", filesOnlyTarget, it) }
+        check(actual == expected) { "明确拒绝文字后应只留下两次分割线请求并送达两个原件。合成请求：$actual" }
+        SyncDbHelper(context).use { db ->
+            check(fixturePending(db).isEmpty() && db.getChannelState(filesOnlyTarget).lastDividerDate == "2000-01-01")
+            check(db.readableDatabase.rawQuery("""SELECT COUNT(*) FROM developer_upload_events
+                WHERE status='skip' AND stage='date_divider' AND error_code='TG-400'""", null).use {
+                it.moveToFirst(); it.getInt(0) == 1
+            })
+        }
         output.putString("blocking_receipt_snapshot", "PASS: running, paused, restarted and manually cleared")
-        output.putString("realtime_divider_rejected", "PASS: repaired target delivered all three originals; after restart the same day's next photo passed the unknown divider without repeating it")
+        output.putString("realtime_divider_rejected", "PASS: target-wide denial remained blocked; unknown divider was not duplicated; when only text was rejected, two originals arrived in order with one skipped-divider diagnostic")
     } finally {
         pause()
         SyncDbHelper(context).use { db ->

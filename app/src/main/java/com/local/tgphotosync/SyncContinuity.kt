@@ -267,15 +267,10 @@ internal class SyncBootReceiver : BroadcastReceiver() {
             if (Build.VERSION.SDK_INT >= 35 && context.applicationInfo.targetSdkVersion >= 35) {
                 // Android 15 起，目标版本 35 的 dataSync 前台服务须在允许的入口恢复。
                 SyncContinuity.deferBootResume(context)
-                if (SyncContinuity.hasDeferredBoot(context) ||
-                    (SyncContinuity.isEnabled(context) && (HomeRecordingSync.isActive(context) ||
-                    RecordingSettings.prefs(context).contains("session")))) BackupResumeReminder.schedule(context)
+                if (SyncContinuity.hasDeferredBoot(context)) BackupResumeReminder.schedule(context)
                 return
             }
             SyncContinuity.tryResumeAfterBoot(context)
-            if (SyncContinuity.isEnabled(context)) RecordingService.resume(context)
-            else if (RecordingSettings.prefs(context).contains("session"))
-                RecordingService.paused(context, "设备已重启。开启录音同步后将继续补传。")
         }
     }
 }

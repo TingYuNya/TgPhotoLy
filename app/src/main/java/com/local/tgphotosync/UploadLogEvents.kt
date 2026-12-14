@@ -24,7 +24,8 @@ internal data class UploadIssue private constructor(val code: String?, val http:
         private val networkCodes = TelegramNetworkIssue.entries.mapTo(hashSetOf()) { it.code }
         private val localCodes = networkCodes + setOf(
             "MEDIA-CHANGED", "MEDIA-PERMISSION", "MEDIA-READ", "MEDIA-EMPTY", "MEDIA-STAGE", "MEDIA-SIZE",
-            "MEDIA-INDEX", "TARGET-MISSING", "AUDIO-READ", "AUDIO-DUPLICATE", "SEND-UNKNOWN", "SEND-SCHEDULED", "NET-BODY"
+            "MEDIA-INDEX", "TARGET-MISSING", "SEND-UNKNOWN", "SEND-SCHEDULED", "NET-BODY",
+            "SEND-LIMIT", "MEDIA-LATE", "MEDIA-CORRUPT", "MEDIA-INCOMPLETE", "MEDIA-REINDEX", "MEDIA-DUPLICATE"
         )
         private val serverCode = Regex("(?:TG|HTTP)-[45][0-9]{2}")
         private val prefix = Regex("""^\[([A-Z]+-[A-Z0-9]{2,12})\](?=\s|$)""")

@@ -4,28 +4,6 @@ import android.content.Context
 import android.os.Bundle
 
 internal fun checkLiveForwardRoutes(base: Context, output: Bundle) {
-    // 冻结默认：关闭实时录音开关后，即便存有历史标记与已保存的录音来源，
-    // 对外读取到的录音来源与路由也应为空；照片来源不受影响。
-    run {
-        val frozen = RecoveryTestContext(base)
-        try {
-            RecordingFeature.REALTIME_ENABLED = false
-            val token = "731055101:OfflineFrozenFixture"
-            check(ForwardingRoutes.saveBotToken(frozen, token, history = false))
-            check(frozen.getSharedPreferences("tg_realtime_sources", Context.MODE_PRIVATE).edit()
-                .putStringSet("photo_sources", setOf(PhotoOrigin.CAMERA.key)).commit())
-            check(RecordingSettings.prefs(frozen).edit().putString("home_source_CALL", "legacy-marker").commit())
-            check(LiveForwardRoutes.setRecordingSources(frozen, LiveRouteSlot.FIRST, setOf(HomeRecordingOrigin.WECHAT)))
-            check(RealtimeSyncSettings.setTarget(frozen, "-1000000000101", token))
-            check(LiveForwardRoutes.recordingSources(frozen, LiveRouteSlot.FIRST).isEmpty())
-            check(LiveForwardRoutes.recordingRoutes(frozen).isEmpty())
-            check(LiveForwardRoutes.photoSources(frozen, LiveRouteSlot.FIRST) == setOf(PhotoOrigin.CAMERA))
-            output.putString("live_route_recording_frozen", "PASS")
-        } finally {
-            RecordingFeature.REALTIME_ENABLED = true
-            frozen.cleanUp()
-        }
-    }
     val context = RecoveryTestContext(base)
     try {
         val first = LiveRouteSlot.FIRST
@@ -36,45 +14,31 @@ internal fun checkLiveForwardRoutes(base: Context, output: Bundle) {
         val chatB = "-1000000000102"
         val camera = PhotoOrigin.CAMERA
         val screenshot = PhotoOrigin.SCREENSHOT
-        val call = HomeRecordingOrigin.CALL
-        val wechat = HomeRecordingOrigin.WECHAT
         check(ForwardingRoutes.saveBotToken(context, token, history = false))
         check(context.getSharedPreferences("tg_realtime_sources", Context.MODE_PRIVATE).edit()
             .putStringSet("photo_sources", setOf(camera.key)).commit())
-        check(RecordingSettings.prefs(context).edit().putString("home_source_CALL", "legacy-marker").commit())
         check(RealtimeSyncSettings.setTarget(context, chatA, token))
         check(LiveForwardRoutes.photoSources(context, first) == setOf(camera))
-        check(LiveForwardRoutes.recordingSources(context, first) == setOf(call))
         check(LiveForwardRoutes.photoSources(context, second).isEmpty())
-        check(LiveForwardRoutes.recordingSources(context, second).isEmpty())
         check(LiveForwardRoutes.photoTargets(context, camera, 2026) == listOf(chatA))
-        check(LiveForwardRoutes.recordingRoutes(context) == mapOf(chatA to setOf(call)))
         output.putString("live_route_legacy_selection", "PASS")
 
-        val audioRevision = LiveForwardRoutes.recordingRevision(context)
         check(SyncContinuity.recordStarted(context, SyncMode.REALTIME_ONLY))
         check(SyncContinuity.mayRestoreLiveAuthorization(context))
         check(LiveForwardRoutes.setPhotoSources(context, second, setOf(camera, screenshot)))
         check(!SyncContinuity.mayRestoreLiveAuthorization(context))
         check(SyncContinuity.recordPaused(context))
         output.putString("live_route_restore_requires_current_consent", "PASS")
-        check(LiveForwardRoutes.recordingRevision(context) == audioRevision)
         check(LiveForwardRoutes.photoRoutes(context).unverifiedSlots == setOf(second))
         check(RealtimeSyncSettings.setTarget(context, chatA, token, "t.me/FixtureAlias", second))
-        check(LiveForwardRoutes.setRecordingSources(context, second, setOf(call, wechat)))
-        check(RecordingSettings.prefs(context).edit().putString("home_source_WECHAT", "service-marker").commit())
-        check(LiveForwardRoutes.recordingSources(context, first) == setOf(call))
         check(LiveForwardRoutes.photoTargets(context, camera, 2026) == listOf(chatA))
-        check(LiveForwardRoutes.recordingRoutes(context) == mapOf(chatA to setOf(call, wechat)))
 
         check(RealtimeSyncSettings.setTarget(context, chatB, token, slot = second))
         check(LiveForwardRoutes.photoTargets(context, camera, 2026) == listOf(chatA, chatB))
         check(LiveForwardRoutes.photoTargets(context, screenshot, 2026) == listOf(chatB))
-        check(LiveForwardRoutes.recordingRoutes(context) == mapOf(chatA to setOf(call), chatB to setOf(call, wechat)))
         check(RealtimeSyncSettings.setTarget(context, null))
         check(RealtimeSyncSettings.activeConfig(context).token == token)
         check(LiveForwardRoutes.photoTargets(context, camera, 2026) == listOf(chatB))
-        check(LiveForwardRoutes.recordingSnapshot(context).unverifiedSlots == setOf(first))
         output.putString("live_route_numeric_deduplication_and_second_only", "PASS")
 
         val credentialRevision = ForwardingRoutes.credentialRevision(context, history = false)
@@ -84,7 +48,6 @@ internal fun checkLiveForwardRoutes(base: Context, output: Bundle) {
         check(!RealtimeSyncSettings.setTarget(context, chatB, token, slot = second,
             expectedRevision = priorRevision, expectedCredentialRevision = credentialRevision))
         check(LiveForwardRoutes.photoRoutes(context).targets.isEmpty())
-        check(LiveForwardRoutes.recordingRoutes(context).isEmpty())
         output.putString("live_route_stale_credential", "PASS")
     } finally {
         context.cleanUp()

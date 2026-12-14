@@ -296,7 +296,10 @@ private class AdvancedToolsHandoffUi(private val test: Instrumentation) : Applic
                 ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     } == true
 
-    private fun waitForDocumentPicker() = poll("系统文件选择器") { documentPickerRoot() != null }
+    // 系统选择器首次冷启动比页面内跳转慢，仍要求实际看见 DocumentsUI 的无障碍窗口。
+    private fun waitForDocumentPicker() = check(waitUntil(60_000) { documentPickerRoot() != null }) {
+        "等待界面超时：系统文件选择器"
+    }
 
     private fun documentPickerRoot() = test.uiAutomation.rootInActiveWindow?.takeIf {
         it.packageName == "com.google.android.documentsui" || it.packageName == "com.android.documentsui"

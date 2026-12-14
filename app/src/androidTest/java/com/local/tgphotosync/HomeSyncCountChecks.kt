@@ -32,7 +32,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
     check(Build.HARDWARE == "ranchu" && ctx.packageName == "com.local.tgphotosync.preview" && Build.VERSION.SDK_INT >= 31)
     check(Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON) == 1)
     check(ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
-    check(MainActivity.hasFullMediaAccess(ctx) && RecordingLibrary.granted(ctx))
+    check(MainActivity.hasFullMediaAccess(ctx))
     val movie = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
         "TgPhotoLyQA/tgphoto-newer.mp4")
     check(movie.length() in 1..100_000) { "请预置离线合成视频" }
@@ -52,10 +52,6 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         repeat(2) { index ->
             add(HomeCountFixture("$prefix-$index.mp4", MediaStore.Video.Media.getContentUri(volume), "video/mp4", "DCIM/Camera/", video))
         }
-        repeat(3) { index ->
-            add(HomeCountFixture("$prefix-$index.wav", MediaStore.Audio.Media.getContentUri(volume), "audio/wav",
-                "Recordings/Tencent/MobileQQ/", homeAudioFixture(index + 20)))
-        }
     }
     val expected = fixtures.mapTo(HashSet()) { it.name }
     val requests = CopyOnWriteArrayList<String>()
@@ -69,6 +65,10 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
                 val file = wire.substringAfter("filename=\"").substringBefore('"')
                 requests.add(file)
                 check(file in expected)
+                val boundary = wire.substringBefore("\r\n")
+                val payload = wire.substringAfter("filename=\"$file\"").substringAfter("\r\n\r\n")
+                    .substringBeforeLast("\r\n$boundary--").toByteArray(Charsets.ISO_8859_1)
+                check(payload.contentEquals(fixtures.single { it.name == file }.data)) { "原件字节发生变化" }
             }
             else -> error("收到意外的离线请求")
         }
@@ -84,7 +84,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         val until = SystemClock.elapsedRealtime() + 35_000L
         while (!predicate()) {
             check(SystemClock.elapsedRealtime() < until) {
-                "$label 超时 / ${SyncService.snapshot.displayDetail} / ${RecordingService.progress} / $requests"
+                "$label 超时 / ${SyncService.snapshot.displayDetail} / $requests"
             }
             Thread.sleep(80)
         }
@@ -103,18 +103,17 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         } finally {
             release.countDown()
         }
-        await("相册与录音已就绪") { SyncService.snapshot.scanComplete && HomeRecordingSync.isReady(ctx) }
+        await("相册已就绪") { SyncService.snapshot.scanComplete }
     }
-    fun stopFinished() = SyncService.awaitStoppedForRules(0) &&
-        !HomeRecordingSync.isActive(ctx) && RecordingService.activeSession == null
+    fun stopFinished() = SyncService.awaitStoppedForRules(0)
     fun visibleText(view: View): Sequence<String> {
         if (!view.isShown) return emptySequence()
         if (view is TextView) return sequenceOf(view.text.toString())
         if (view !is ViewGroup) return emptySequence()
         return (0 until view.childCount).asSequence().flatMap { visibleText(view.getChildAt(it)) }
     }
-    fun checkCounts(activity: MainActivity, photos: Int, videos: Int, audio: Int) {
-        val expectedCounts = "本次已同步 $photos 张照片、$videos 个视频、$audio 条录音"
+    fun checkCounts(activity: MainActivity, photos: Int, videos: Int) {
+        val expectedCounts = "本次已同步 $photos 张照片、$videos 个视频"
         await(expectedCounts) {
             var match = false
             test.runOnMainSync {
@@ -137,13 +136,12 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         check(ForwardingRoutes.saveBotToken(ctx, token, history = false))
         check(RealtimeSyncSettings.setTarget(ctx, target, token))
         check(RealtimePhotoSources.save(ctx, setOf(PhotoOrigin.CAMERA)))
-        check(HomeRecordingSync.setSelected(ctx, setOf(HomeRecordingOrigin.QQ)))
         val activity = test.startActivitySync(Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_OPEN_HOME, true)) as MainActivity
         home = activity
         test.runOnMainSync { check(activity.findViewById<Button>(R.id.btnOverviewRealtime).text.toString() == "实时同步") }
         start(activity)
-        checkCounts(activity, 0, 0, 0)
+        checkCounts(activity, 0, 0)
         // 开启后按钮第二行显示「已开启 时:分:秒」，并随时间递增。
         val elapsedPattern = Regex("已开启 (\\d{2}):(\\d{2}):(\\d{2})")
         fun elapsedSeconds(): Long? {
@@ -169,21 +167,19 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
             checkNotNull(resolver.openOutputStream(uri)).use { it.write(fixture.data) }
             check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
         }
-        checkCounts(activity, 1, 2, 3)
+        checkCounts(activity, 1, 2)
         check(requests.toSet() == expected && requests.size == expected.size)
         tapButton(activity)
         await("主页实时同步已停止", ::stopFinished)
         start(activity)
-        checkCounts(activity, 0, 0, 0)
+        checkCounts(activity, 0, 0)
         check(requests.toSet() == expected && requests.size == expected.size)
-        output.putString("home_sync_counts", "PASS: 1 photo, 2 videos, 3 audio files officially confirmed; new session showed 0/0/0; no test or listening prompt on home")
+        output.putString("home_sync_counts", "PASS: 1 photo and 2 videos confirmed with simulated receipts; new session showed 0/0; no test or listening prompt on home")
     } finally {
-        HomeRecordingSync.stop(ctx)
         if (SyncService.snapshot.running) SyncService.pause(ctx)
         await("清理主页实时同步", ::stopFinished)
         test.runOnMainSync { home?.finish() }
         rows.forEach { resolver.delete(it, null, null) }
         RealtimePhotoSources.save(ctx, previousPhotos)
-        HomeRecordingSync.setSelected(ctx, emptySet())
     }
 }

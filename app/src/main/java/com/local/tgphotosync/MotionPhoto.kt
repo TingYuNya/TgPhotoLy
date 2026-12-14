@@ -187,15 +187,18 @@ private fun RandomAccessFile.startsWithJpeg(offset: Long, end: Long): Boolean {
     return readUnsignedShort() == 0xffd8
 }
 
-private fun jpegEnd(file: File, end: Long, start: Long = 0): Long? {
+internal fun jpegEnd(file: File, end: Long, start: Long = 0, checkActive: () -> Unit = {}): Long? {
     return FileInputStream(file).use { stream ->
         stream.channel.position(start)
-        JpegMarkers(stream.buffered(), start, end).findEnd()
+        JpegMarkers(stream.buffered(), start, end, checkActive).findEnd()
     }
 }
 
 /** Entropy bytes may contain FF00 escapes and restart markers. Only FF D9 at a real marker ends an image. */
-private class JpegMarkers(private val input: InputStream, private var offset: Long, private val end: Long) {
+private class JpegMarkers(private val input: InputStream, private var offset: Long, private val end: Long,
+    private val checkActive: () -> Unit) {
+    private var nextCheck = offset
+
     fun findEnd(): Long? {
         if (read() != 0xff || read() != 0xd8) return null
         var inScan = false
@@ -233,7 +236,13 @@ private class JpegMarkers(private val input: InputStream, private var offset: Lo
         return null
     }
 
-    private fun read(): Int = if (offset >= end) -1 else input.read().also { if (it >= 0) offset++ }
+    private fun read(): Int {
+        if (offset >= nextCheck) {
+            checkActive()
+            nextCheck = offset + 64 * 1024
+        }
+        return if (offset >= end) -1 else input.read().also { if (it >= 0) offset++ }
+    }
 
     private fun skip(length: Long): Boolean {
         val next = offset + length
@@ -245,9 +254,9 @@ private class JpegMarkers(private val input: InputStream, private var offset: Lo
     }
 }
 
-private data class MediaBox(val type: String, val data: Long, val end: Long, val sizeToEnd: Boolean)
+internal data class MediaBox(val type: String, val data: Long, val end: Long, val sizeToEnd: Boolean)
 
-private fun RandomAccessFile.box(offset: Long, end: Long): MediaBox? {
+internal fun RandomAccessFile.box(offset: Long, end: Long): MediaBox? {
     if (offset < 0 || offset > end - 8) return null
     seek(offset)
     val shortSize = readInt().toLong() and 0xffffffffL

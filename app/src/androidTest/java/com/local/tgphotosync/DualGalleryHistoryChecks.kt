@@ -69,22 +69,19 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
 
     val manager = context.getSystemService(NotificationManager::class.java)
     fun syncNotice(): Notification? = manager.activeNotifications.firstOrNull { it.id == 1001 }?.notification
-    val guardTitle = context.getString(R.string.guard_notice_title)
     val endLabel = context.getString(R.string.sync_notice_end_history_action)
-    // 26.12.9 起常驻通知对外统一伪装为「KY安全」守护提示：合并历史期间也只显示守护文案，
-    // 不再暴露等待历史的标题或「先发实时照片」动作。结束历史优先仍可用（应用内 MainActivity 对话框），
-    // 这里改为直接调用同款入口 SyncService.endHistoryPriority，验证功能与下游行为不变。
-    await("合并历史期间常驻通知仍只显示守护文案，不泄露等待状态") {
+    await("通知醒目提示实时照片在等历史") {
         val notice = syncNotice()
         notice != null &&
-            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == guardTitle &&
-            notice.actions.orEmpty().none { it.title.toString() == endLabel }
+            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ==
+                context.getString(R.string.sync_notice_waiting_history_title) &&
+            notice.actions.orEmpty().any { it.title.toString() == endLabel }
     }
     check(SyncService.realtimeWaitingForHistory)
-    output.putString("history_wait_notice", "PASS: combined history pass keeps the disguised guard title and exposes no history action")
+    output.putString("history_wait_notice", "PASS: combined history pass shows the waiting title and a one-tap action")
 
-    SyncService.endHistoryPriority(context)
-    await("应用内入口结束历史优先并转入实时") {
+    checkNotNull(syncNotice()).actions.first { it.title.toString() == endLabel }.actionIntent.send()
+    await("通知按钮结束历史优先并转入实时") {
         SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && SyncContinuity.unfinishedHistory(context) == null
     }
     delayedReply.countDown()
@@ -94,12 +91,14 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     val unresolved = pending(LogMediaScope.HISTORY).single()
     check(unresolved.fileName == unknown.name && unresolved.diagnostic.orEmpty().contains("NET-TIMEOUT"))
     check(SyncService.snapshot.running && !SyncService.realtimeWaitingForHistory)
-    await("守护通知在转入实时后保持一致") {
+    await("通知恢复为普通同步标题") {
         val notice = syncNotice()
-        notice != null && notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == guardTitle
+        notice != null && notice.actions.orEmpty().none { it.title.toString() == endLabel } &&
+            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() !=
+                context.getString(R.string.sync_notice_waiting_history_title)
     }
     output.putString("end_history_priority_from_notice",
-        "PASS: the in-app end-history action left unsent history untouched; the live photo reached both targets, while the earlier unknown receipt remains reviewable")
+        "PASS: live photo reached both targets, earlier history checkpoint retained until history resumes")
 }
 
 private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {
@@ -177,38 +176,19 @@ private fun checkHistoryFirst(gallery: GalleryRoutingFixture, output: Bundle) = 
     val live = publish("live-waiting", PhotoOrigin.CAMERA)
     checkScopes(listOf(first, unknown, last), listOf(live))
     delayedReply.countDown()
-    await("越过一份待核对的历史照片，剩余历史先于实时送达") {
+    await("历史照片先自动补发，再完成其余历史和实时照片") {
         SyncContinuity.unfinishedHistory(context) == null && receiptsConfirmed(listOf(live))
     }
-    val unresolved = pending(LogMediaScope.HISTORY).single()
-    check(unresolved.fileName == unknown.name && unresolved.channelKey == telegramChannelKey(CHAT_A))
-    check(unresolved.diagnostic.orEmpty().startsWith("[SEND-UNKNOWN] [NET-TIMEOUT]"))
     val sent = requests.toList()
-    check(sent.take(3) == firstRequests + history(last))
+    check(sent.take(4) == firstRequests + history(unknown) + history(last))
     val expectedLive = setOf(realtime(live, CHAT_A), realtime(live, CHAT_B))
-    check(sent.drop(3).let { it.size == 2 && it.toSet() == expectedLive })
-    checkLogs(LogMediaScope.HISTORY, listOf(first, last))
-    stop()
-    check(SyncContinuity.unfinishedHistory(context) == null)
-    check(pending(LogMediaScope.HISTORY).single() == unresolved)
-
-    start(realtime = true)
-    val another = publish("after-history-pending", PhotoOrigin.DOWNLOAD)
-    await("重建服务后，存在旧历史回执的目标仍接收新照片") { receiptsConfirmed(listOf(another)) }
-    check(SyncService.snapshot.mode == SyncMode.REALTIME_ONLY)
-    check(requests.toList() == sent + realtime(another, CHAT_A))
-    check(pending(LogMediaScope.HISTORY).single() == unresolved)
-    stop()
-    check(SyncService.withPausedSync {
-        SyncDbHelper(context).use { it.resolvePendingDelivery(unresolved.id, true, LogMediaScope.HISTORY) }
-    } == true)
-
-    start(realtime = true)
-    await("人工确认后系统保留全部回执，无额外上传") {
-        SyncService.snapshot.scanComplete && receiptsConfirmed(listOf(live, another))
-    }
-    check(requests.toList() == sent + realtime(another, CHAT_A))
+    check(sent.drop(4).let { it.size == 2 && it.toSet() == expectedLive })
     checkLogs(LogMediaScope.HISTORY, listOf(first, unknown, last))
+    stop()
+    start(realtime = true)
+    val another = publish("after-history-retry", PhotoOrigin.DOWNLOAD)
+    await("重建后只发新照片") { receiptsConfirmed(listOf(another)) }
+    check(requests.toList() == sent + realtime(another, CHAT_A))
     checkLogs(LogMediaScope.REALTIME, listOf(live, another))
     check(pending(LogMediaScope.HISTORY).isEmpty() && pending(LogMediaScope.REALTIME).isEmpty())
     output.putString("gallery_history_first_pause_and_resume", "PASS")
@@ -218,13 +198,18 @@ private fun checkHistoryFirst(gallery: GalleryRoutingFixture, output: Bundle) = 
 /** 用固定长度请求体首段的写入异常模拟确定未送达；错误发生在文件字节交出前。 */
 internal fun checkGalleryItemRetry(test: Instrumentation, output: Bundle) {
     val attempts = CopyOnWriteArrayList<Pair<String, String>>()
-    val allowRetry = java.util.concurrent.atomic.AtomicBoolean(false)
+    val cappedStarted = CountDownLatch(1)
+    val nextIndexed = CountDownLatch(1)
     GalleryRoutingFixture(test.targetContext) { header ->
         val target = header.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n")
         val name = header.substringAfter("filename=\"").substringBefore('"')
         val key = target to name
         attempts.add(key)
-        if (target == CHAT_A && !allowRetry.get() && (
+        if (target == CHAT_A && name.endsWith("-capped.jpg") && attempts.count { it == key } == 1) {
+            cappedStarted.countDown()
+            check(nextIndexed.await(30, TimeUnit.SECONDS))
+        }
+        if (target == CHAT_A && (
                 (name.endsWith("-once.jpg") && attempts.count { it == key } == 1) || name.endsWith("-capped.jpg")
             )) throw IOException("合成文件在请求体首段写入时断开")
     }.use { fixture -> with(fixture) {
@@ -233,30 +218,63 @@ internal fun checkGalleryItemRetry(test: Instrumentation, output: Bundle) {
         val once = publish("once", PhotoOrigin.DOWNLOAD)
         await("发生一次确定未送达的错误") { attempts.isNotEmpty() }
         val capped = publish("capped", PhotoOrigin.CAMERA)
-        val later = publish("later", PhotoOrigin.DOWNLOAD)
-        await("可恢复项先送，耗尽重试的窗口让出队列", timeoutMs = 100_000L) {
-            receiptsConfirmed(listOf(once, later)) && recipients(capped) == mapOf(CHAT_A to false, CHAT_B to true)
+        val later = try {
+            check(cappedStarted.await(30, TimeUnit.SECONDS))
+            publish("later", PhotoOrigin.DOWNLOAD)
+        } finally { nextIndexed.countDown() }
+        await("两次写入中断后只跳过故障目标，另一个目标和后续照片都能收件", timeoutMs = 60_000L) {
+            recipients(capped)[CHAT_B] == true && receiptsConfirmed(listOf(once, later))
         }
-        val beforeManual = requests.toList()
-        check(beforeManual.filter { it.chat == CHAT_A }.map { it.name } == listOf(once.name, later.name))
-        check(beforeManual.filter { it.chat == CHAT_B }.map { it.name } == listOf(capped.name))
         check(attempts.filter { it.first == CHAT_A }.map { it.second } ==
-            listOf(once.name, once.name, capped.name, capped.name, capped.name, later.name))
-        stop()
-        allowRetry.set(true)
-        SyncDbHelper(context).use { db ->
-            val failed = db.getFailureRecords(LogMediaScope.REALTIME).single { it.fileName == capped.name }
-            check(failed.detail.contains("NET-BODY") && pending(LogMediaScope.REALTIME).isEmpty())
-            check(db.requestRetry(LogMediaScope.REALTIME, failed.mediaId) == 1)
+            listOf(once.name, once.name, capped.name, capped.name, later.name))
+        check(recipients(capped) == mapOf(CHAT_A to false, CHAT_B to true))
+        check(skipDetails(capped, CHAT_A).single().let { "[SEND-LIMIT]" in it && "NET-BODY" in it })
+        check(skipDetails(capped, CHAT_B).isEmpty())
+        check(requests.filter { it.chat == CHAT_A }.map { it.name } == listOf(once.name, later.name))
+        check(requests.filter { it.chat == CHAT_B }.map { it.name } == listOf(capped.name))
+        check(pending(LogMediaScope.REALTIME).isEmpty())
+        val changing = publish("saving", PhotoOrigin.DOWNLOAD, incomplete = true)
+        await("未写完的合成照片留下读失败事件") { readAttempts(changing, "retry") > 0 }
+        val ready = publish("ready", PhotoOrigin.DOWNLOAD)
+        check(requests.none { it.name == ready.name })
+        check(requests.none { it.name == changing.name } && readAttempts(changing, "fail") == 0)
+        finishPhoto(changing)
+        await("保存完成后原位发送，再发下一张") { receiptsConfirmed(listOf(changing, ready)) }
+        check(requests.size == 5 && requests.takeLast(2) ==
+            listOf(realtime(changing, CHAT_A), realtime(ready, CHAT_A))) { "补写时的实际发送顺序 $requests" }
+        check(galleryDisplayName(null, true, 12) == "img_12" && galleryDisplayName(" ", false, 13) == "vid_13")
+        // 新行与目标 B 的最后一张在同一个保存秒，行号靠后；只有目标 A 已经发过更新的照片。
+        val middle = savedAt(capped)
+        check(middle > 0L && middle < savedAt(ready))
+        val late = publish("late", PhotoOrigin.CAMERA, savedAtSeconds = middle)
+        checkScopes(emptyList(), listOf(late))
+        await("同一迟到照片只跳过已发过更新照片的目标") {
+            skipDetails(late, CHAT_A).any { "[MEDIA-LATE]" in it } && recipients(late)[CHAT_B] == true
         }
+        val beforeRestart = requests.toList()
+        check(attempts.filter { it.second == late.name } == listOf(CHAT_B to late.name))
+        check(skipDetails(late, CHAT_B).isEmpty())
+        stop()
         start(realtime = true)
-        await("人工重试只补未送达的 A，收到过的 B 不重发") { receiptsConfirmed(listOf(capped)) }
-        check(requests.toList() == beforeManual + realtime(capped, CHAT_A))
-        output.putString("gallery_item_retry", "PASS: incomplete body retried in order, then capped A yielded to later items; B succeeded independently; manual recovery only sent to A")
+        val resumed = publish("after-terminal", PhotoOrigin.CAMERA)
+        await("重启后两个目标继续收件") { receiptsConfirmed(listOf(resumed)) }
+        val afterRestart = requests.drop(beforeRestart.size)
+        check(afterRestart.size == 2 && afterRestart.toSet() == setOf(realtime(resumed, CHAT_A), realtime(resumed, CHAT_B)))
+        check(attempts.count { it == (CHAT_A to capped.name) } == 2 && attempts.none { it == (CHAT_A to late.name) })
+        check(skipDetails(capped, CHAT_A).size == 1 && skipDetails(late, CHAT_A).size == 1)
+        checkEarlierPhotoBeforeWrite(resumed, attempts)
+        for (failure in listOf(IllegalArgumentException(), IllegalStateException(), java.io.FileNotFoundException())) {
+            val saved = runCatching { readFromGalleryProvider({ true }) { throw failure } }.exceptionOrNull()
+            check(saved is MediaFailure && saved.code == "MEDIA-READ")
+        }
+        check(runCatching { readFromGalleryProvider({ false }) { throw SecurityException() } }.exceptionOrNull() is SecurityException)
+        val cancellation = java.util.concurrent.CancellationException()
+        check(runCatching { readFromGalleryProvider({ true }) { throw cancellation } }.exceptionOrNull() === cancellation)
+        output.putString("gallery_item_retry", "PASS: capped per target, repaired JPEG retained order, late handling survived restart and a new predecessor took its turn before the first byte")
     } }
 }
 
-private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: ((String) -> Unit)? = null) : AutoCloseable {
+internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: ((String) -> Unit)? = null) : AutoCloseable {
     data class Photo(val name: String, val origin: PhotoOrigin, val bytes: ByteArray)
     data class Request(val name: String, val chat: String, val bot: String)
     private data class ReplyGate(val release: CountDownLatch, val timeout: Boolean)
@@ -266,6 +284,7 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
     private val realtimeToken = "130000412:OnlyForOfflineRealtime${id.replace("-", "")}"
     private val photos = ConcurrentHashMap<String, Photo>()
     private val replyGates = ConcurrentHashMap<Request, ReplyGate>()
+    private val nextConnect = AtomicReference<(() -> Unit)?>()
     private val failure = AtomicReference<Exception?>()
     private val rows = mutableListOf<Uri>()
     val requests = CopyOnWriteArrayList<Request>()
@@ -290,7 +309,8 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
             setOf(PhotoOrigin.CAMERA, PhotoOrigin.SCREENSHOT)))
         val rules = SyncRules(includeVideos = false, includeLocation = false, includeSource = false)
         check(SyncRulesStore.saveIfUnchanged(context, SyncRulesStore.load(context), rules))
-        interceptOfflineTelegram(beforeDocumentHeader = beforeDocumentHeader) { url, _, body ->
+        interceptOfflineTelegram(connectAttempt = { nextConnect.getAndSet(null)?.invoke() },
+            beforeDocumentHeader = beforeDocumentHeader) { url, _, body ->
             val wire = body.toString(Charsets.ISO_8859_1.name())
             val bot = url.path.substringBeforeLast('/').removePrefix("/bot")
             try {
@@ -312,7 +332,7 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
                         check(actual.toByteArray(Charsets.ISO_8859_1).contentEquals(photo.bytes)) { "$name 原文件字节不一致" }
                         val request = Request(name, chat, if (bot == historyToken) "history" else "realtime")
                         requests.add(request)
-                        replyGates[request]?.let {
+                        replyGates.remove(request)?.let {
                             check(it.release.await(45, TimeUnit.SECONDS))
                             if (it.timeout) throw SocketTimeoutException("synthetic history response timeout")
                         }
@@ -363,7 +383,8 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
         }
     }
 
-    fun publish(label: String, origin: PhotoOrigin, historical: Boolean = false): Photo {
+    fun publish(label: String, origin: PhotoOrigin, historical: Boolean = false, incomplete: Boolean = false,
+                savedAtSeconds: Long? = null): Photo {
         val folder = when (origin) {
             PhotoOrigin.CAMERA -> "DCIM/Camera/"
             PhotoOrigin.SCREENSHOT -> "Pictures/Screenshots/"
@@ -395,16 +416,16 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }))
         rows.add(row)
-        checkNotNull(resolver.openOutputStream(row)).use { it.write(bytes) }
-        if (historical) {
-            // 使用本应用创建的合成照片，避免把 AVD 中其他年份的媒体纳入历史任务。
+        checkNotNull(resolver.openOutputStream(row)).use { it.write(bytes, 0, if (incomplete) bytes.size - 2 else bytes.size) }
+        if (historical || savedAtSeconds != null) {
             @Suppress("DEPRECATION")
             val path = resolver.query(row, arrayOf(MediaStore.MediaColumns.DATA), null, null, null).use {
                 check(it != null && it.moveToFirst())
                 it.getString(0)
             }
-            val date = Instant.parse("$HISTORY_YEAR-07-10T12:00:00Z").plusSeconds(width.toLong())
-            check(File(path).setLastModified(date.toEpochMilli())) { "无法设置合成历史照片的保存年份" }
+            val date = savedAtSeconds?.let(Instant::ofEpochSecond)
+                ?: Instant.parse("$HISTORY_YEAR-07-10T12:00:00Z").plusSeconds(width.toLong())
+            check(File(path).setLastModified(date.toEpochMilli())) { "无法设置合成照片的保存时间" }
         }
         check(resolver.update(row, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
         await("系统相册登记 $label") { findPhotos()[name]?.origin == origin }
@@ -413,6 +434,84 @@ private class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: 
 
     private fun findPhotos(): Map<String, MediaItem> =
         GalleryScanner(context).scan(CancellationSignal(), {}).items.filter { it.name in photos.keys }.associateBy { it.name }
+
+    fun savedAt(photo: Photo): Long = findPhotos().getValue(photo.name).modified
+
+    fun checkEarlierPhotoBeforeWrite(previous: Photo, attempts: List<Pair<String, String>>) {
+        val connected = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val initialHeaders = attempts.size
+        val initialRequests = requests.size
+        // 本场景的下载图片仅发往目标 A。只拦截首次建连，写入请求体首段时已经记次。
+        nextConnect.set {
+            connected.countDown()
+            check(release.await(45, TimeUnit.SECONDS))
+        }
+        val ordered = try {
+            val newer = publish("before-write-newer", PhotoOrigin.DOWNLOAD)
+            check(connected.await(35, TimeUnit.SECONDS)) { "较新照片没有进入模拟建连" }
+            val older = publish("before-write-older", PhotoOrigin.DOWNLOAD, savedAtSeconds = savedAt(newer) - 1)
+            check(savedAt(previous) < savedAt(older) && savedAt(older) < savedAt(newer))
+            // 相册可见不等于调度器已看见。只读查询，等同一接收方两张都入队，尚未消耗首发。
+            await("较早照片在首字节写入前进入队列") { liveAttempts(older) == 0 }
+            check(liveAttempts(newer) == 0 && attempts.size == initialHeaders)
+            await("首字节前较早文件已按保存时间排在前面", timeoutMs = 8_000L) { queueTime(older) < queueTime(newer) }
+            check(liveAttempts(older) == 0 && liveAttempts(newer) == 0 && attempts.size == initialHeaders)
+            listOf(older, newer)
+        } finally {
+            release.countDown()
+        }
+        await("按保存时间先后送达两张照片") { receiptsConfirmed(ordered) }
+        check(attempts.drop(initialHeaders) == ordered.map { CHAT_A to it.name }) {
+            "首段顺序 ${attempts.drop(initialHeaders).map { it.second }}，完整请求 ${requests.drop(initialRequests).map { it.name }}，" +
+                "队列时间 ${ordered.map(::queueTime)}，尝试次数 ${ordered.map(::liveAttempts)}"
+        }
+        check(requests.drop(initialRequests) == ordered.map { realtime(it, CHAT_A) })
+        check(ordered.all { liveAttempts(it) == 1 && skipDetails(it, CHAT_A).isEmpty() })
+        check(pending(LogMediaScope.REALTIME).isEmpty())
+    }
+
+    private fun queueTime(photo: Photo): Long {
+        val item = findPhotos().getValue(photo.name)
+        return SyncDbHelper(context).use { db ->
+            db.readableDatabase.rawQuery("SELECT modified FROM live_send_queue WHERE media_id=? AND channel_key=?",
+                arrayOf(item.id, telegramChannelKey(CHAT_A))).use { check(it.moveToFirst()); it.getLong(0) }
+        }
+    }
+
+    private fun liveAttempts(photo: Photo): Int? {
+        val item = findPhotos().getValue(photo.name)
+        return SyncDbHelper(context).use { db ->
+            db.readableDatabase.rawQuery("SELECT attempts FROM live_send_queue WHERE media_id=? AND channel_key=?",
+                arrayOf(item.id, telegramChannelKey(CHAT_A))).use { if (it.moveToFirst()) it.getInt(0) else null }
+        }
+    }
+
+    fun skipDetails(photo: Photo, target: String): List<String> = SyncDbHelper(context).use { db ->
+        db.readableDatabase.rawQuery("""SELECT detail FROM sync_log WHERE file_name=? AND alert_target_key=?
+            AND log_scope='realtime' AND status='skip'""", arrayOf(photo.name, telegramChannelKey(target))).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }
+    }
+
+    fun readAttempts(photo: Photo, status: String): Int {
+        val item = findPhotos().getValue(photo.name)
+        return SyncDbHelper(context).use { db ->
+            db.readableDatabase.rawQuery("SELECT COUNT(*) FROM developer_upload_events WHERE media_id=? AND status=? AND error_code='MEDIA-CHANGED'",
+                arrayOf(item.id, status)).use { it.moveToFirst(); it.getInt(0) }
+        }
+    }
+
+    fun finishPhoto(photo: Photo) {
+        val resolver = context.contentResolver
+        val uri = findPhotos().getValue(photo.name).uri
+        fun pending(value: Int) = check(resolver.update(uri, ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, value)
+        }, null, null) == 1)
+        pending(1)
+        checkNotNull(resolver.openOutputStream(uri, "rwt")).use { it.write(photo.bytes) }
+        pending(0)
+    }
 
     fun checkScopes(older: List<Photo>, newer: List<Photo>) {
         val items = findPhotos()

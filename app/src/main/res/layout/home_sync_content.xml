@@ -64,62 +64,6 @@
         </HorizontalScrollView>
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/homeRecordingSourceRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginEnd="@dimen/ui_space_8"
-            android:contentDescription="@string/home_sync_recording_row"
-            android:src="@drawable/ic_home_source_radio" />
-
-        <HorizontalScrollView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fadeScrollbars="false"
-            android:scrollbarStyle="insideOverlay"
-            android:scrollbars="horizontal">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <CheckBox
-                    android:id="@+id/cbHomeRecordingCall"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
-                    android:text="@string/recording_origin_call" />
-
-                <CheckBox
-                    android:id="@+id/cbHomeRecordingQq"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
-                    android:text="@string/home_sync_recording_qq" />
-
-                <CheckBox
-                    android:id="@+id/cbHomeRecordingWechat"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
-                    android:text="@string/home_sync_recording_wechat" />
-
-                <CheckBox
-                    android:id="@+id/cbHomeRecordingRecorder"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
-                    android:text="@string/recording_origin_recorder" />
-
-                <CheckBox
-                    android:id="@+id/cbHomeRecordingOther"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
-                    android:text="@string/recording_origin_other" />
-            </LinearLayout>
-        </HorizontalScrollView>
-    </LinearLayout>
-
     <Button
         android:id="@+id/btnHomeLiveRouteSettings"
         style="@style/Widget.TgPhotoLy.TextButton"

@@ -20,7 +20,6 @@
         android:paddingTop="@dimen/ui_space_4"
         android:paddingBottom="@dimen/ui_space_16">
 
-        <include layout="@layout/home_transfer_alert" />
         <include layout="@layout/home_background_warning" />
 
         <com.local.tgphotosync.FrostedGlassLayout
@@ -75,5 +74,6 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="3" />
+        <include layout="@layout/home_transfer_alert" />
     </LinearLayout>
 </ScrollView>

@@ -29,12 +29,6 @@ internal class LivePhotoRoutes(
     }
 }
 
-internal data class LiveRecordingRoutes(
-    val revision: Long,
-    val routes: Map<String, Set<HomeRecordingOrigin>>,
-    val unverifiedSlots: Set<LiveRouteSlot>
-)
-
 internal object LiveForwardRoutes {
     fun photoRoutes(context: Context, restoring: Boolean = false): LivePhotoRoutes =
         RealtimeSyncSettings.photoRoutes(context, restoring)
@@ -47,16 +41,4 @@ internal object LiveForwardRoutes {
 
     fun setPhotoSources(context: Context, slot: LiveRouteSlot, sources: Set<PhotoOrigin>): Boolean =
         RealtimeSyncSettings.setPhotoSources(context, slot, sources)
-
-    fun recordingSources(context: Context, slot: LiveRouteSlot): Set<HomeRecordingOrigin> =
-        RealtimeSyncSettings.recordingSources(context, slot)
-
-    fun setRecordingSources(context: Context, slot: LiveRouteSlot, sources: Set<HomeRecordingOrigin>): Boolean =
-        RealtimeSyncSettings.setRecordingSources(context, slot, sources)
-
-    fun recordingSnapshot(context: Context): LiveRecordingRoutes = RealtimeSyncSettings.recordingSnapshot(context)
-
-    fun recordingRevision(context: Context): Long = RealtimeSyncSettings.recordingRevision(context)
-
-    fun recordingRoutes(context: Context): Map<String, Set<HomeRecordingOrigin>> = recordingSnapshot(context).routes
 }

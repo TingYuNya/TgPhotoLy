@@ -231,33 +231,6 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:accessibilityHeading="true"
-                android:text="@string/help_recording_title"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_section_title" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
-                android:lineSpacingExtra="2dp"
-                android:text="@string/help_recording_body"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
-        </com.local.tgphotosync.FrostedGlassLayout>
-
-        <com.local.tgphotosync.FrostedGlassLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
-            android:orientation="vertical"
-            android:padding="@dimen/ui_space_16"
-            app:glassVariant="card">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:accessibilityHeading="true"
                 android:text="@string/help_realtime_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title" />

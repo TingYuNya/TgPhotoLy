@@ -10,14 +10,10 @@
     <string name="live_route_first_verify">核验窗口 1 接收目标</string>
     <string name="live_route_second_verify">核验窗口 2 接收目标</string>
     <string name="live_route_second_empty">窗口 2 可留空</string>
-    <string name="live_route_sources_open">选择来源（照片视频 %1$d，录音 %2$d）</string>
-    <string name="live_route_sources_close">收起来源（照片视频 %1$d，录音 %2$d）</string>
-    <string name="live_route_sources_open_photo_only">选择来源（照片视频 %1$d）</string>
-    <string name="live_route_sources_close_photo_only">收起来源（照片视频 %1$d）</string>
+    <string name="live_route_sources_open">选择来源（已选 %1$d 项）</string>
+    <string name="live_route_sources_close">收起来源（已选 %1$d 项）</string>
     <string name="live_route_photo_sources">照片和视频</string>
     <string name="live_route_photo_hint">录屏归入截屏。微信和 QQ 保存到相册的内容归入下载。</string>
-    <string name="live_route_recording_sources">录音</string>
-    <string name="live_route_audio_requires_target">本窗口的录音需要单独核验接收目标。只沿用历史方向时可同步照片和视频。</string>
     <string name="live_route_clear">清除目标</string>
     <string name="live_route_clear_title">清除%1$s的接收目标</string>
     <string name="live_route_clear_message">这个窗口将暂停接收，已勾选的来源会保留。另一个窗口可以继续使用。</string>

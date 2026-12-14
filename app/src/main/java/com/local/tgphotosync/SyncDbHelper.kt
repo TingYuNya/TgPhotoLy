@@ -12,6 +12,14 @@ import java.util.Locale
 // The matching developer event has its own structured stage. This row is for the user-facing log.
 internal const val GALLERY_TRANSFER_BLOCKED = "blocked"
 
+// 已安排送达和会话不匹配均不能当作网络中断。
+internal fun isGalleryNetworkRetry(detail: String?): Boolean = detail != null && (
+    detail.startsWith("[SEND-UNKNOWN] [NET-") ||
+    detail.startsWith("[SEND-UNKNOWN] 上次相册同步中断") ||
+    detail.startsWith("[SEND-UNKNOWN] 发送过程中同步停止") ||
+    detail.startsWith("[SEND-UNKNOWN] Telegram 服务或网关异常") ||
+    detail.startsWith("[SEND-UNKNOWN] 未收到有效的 HTTP 状态码"))
+
 internal enum class LogMediaScope(val storedValue: String) {
     HISTORY("history"),
     REALTIME("realtime"),
@@ -22,7 +30,7 @@ internal enum class LogMediaScope(val storedValue: String) {
     }
 }
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 18) {
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 21) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -42,7 +50,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         val fileName: String?,
         val detail: String,
         val updatedAt: Long,
-        val status: String
+        val status: String,
+        val logId: Long = 0
     )
 
     data class FailureCounts(val failed: Int, val queued: Int)
@@ -59,7 +68,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         val updatedAt: Long,
         val scope: LogMediaScope,
         val diagnostic: String?,
-        val targetScoped: Boolean
+        val targetScoped: Boolean,
+        val numericTarget: Boolean
     )
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -88,6 +98,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         limitUploadEvents(db)
         createGalleryReviewTables(db)
         addGalleryDeliveryPlans(db)
+        addGalleryAlertTarget(db)
+        createLiveGalleryQueue(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -160,6 +172,29 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                 AND NOT EXISTS(SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
                 AND NOT EXISTS(SELECT 1 FROM pending_archive_members m WHERE m.media_id=media_records.media_id)""")
         }
+        if (oldVersion < 19) {
+            addGalleryAlertTarget(db)
+            recoverRejectedGalleryCaptions(db)
+        }
+        if (oldVersion < 20) {
+            createLiveGalleryQueue(db)
+            migrateChangedLiveCheckpoints(db)
+        }
+        if (oldVersion == 20) {
+            db.execSQL("ALTER TABLE live_send_queue ADD COLUMN original_modified INTEGER")
+            db.execSQL("ALTER TABLE live_send_queue ADD COLUMN content_digest TEXT")
+            createLiveRevisionIndex(db)
+        }
+    }
+
+    private fun addGalleryAlertTarget(db: SQLiteDatabase) {
+        val existing = db.rawQuery("PRAGMA table_info(sync_log)", null).use { columns ->
+            val name = columns.getColumnIndexOrThrow("name")
+            generateSequence { if (columns.moveToNext()) columns.getString(name) else null }.toSet()
+        }
+        if ("alert_target_key" !in existing) db.execSQL("ALTER TABLE sync_log ADD COLUMN alert_target_key TEXT")
+        if ("alert_dismissed" !in existing) db.execSQL("ALTER TABLE sync_log ADD COLUMN alert_dismissed INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE INDEX IF NOT EXISTS gallery_alert_item ON sync_log(media_id,log_scope,status,alert_target_key,log_id)")
     }
 
     private fun addGalleryDeliveryPlans(db: SQLiteDatabase) {
@@ -245,10 +280,16 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         } finally { db.endTransaction() }
     }
 
-    fun galleryTargetFailures(): Map<String, Set<String>> {
+    fun galleryTargetFailures(interrupted: MutableSet<Pair<String, String>>? = null): Map<String, Set<String>> {
         val failed = HashMap<String, MutableSet<String>>()
-        readableDatabase.rawQuery("SELECT media_id,channel_key FROM gallery_target_failure", null).use { c ->
-            while (c.moveToNext()) failed.getOrPut(c.getString(0)) { HashSet() }.add(c.getString(1))
+        readableDatabase.rawQuery("SELECT media_id,channel_key,detail FROM gallery_target_failure", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val target = c.getString(1)
+                failed.getOrPut(id) { HashSet() }.add(target)
+                // 26.12.8 在请求体连续中断后将原目标记为失败。只允许该目标按原计划恢复。
+                if (c.getString(2).startsWith("[NET-BODY]")) interrupted?.add(id to target)
+            }
         }
         return failed
     }
@@ -579,14 +620,14 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             else -> "log_scope = ? AND status = ?"
         }
         return readableDatabase.rawQuery(
-            "SELECT media_id, file_name, status, detail, updated_at FROM sync_log WHERE $where ORDER BY log_id DESC LIMIT ? OFFSET ?",
+            "SELECT media_id, file_name, status, detail, updated_at, log_id FROM sync_log WHERE $where ORDER BY log_id DESC LIMIT ? OFFSET ?",
             if (status == null) arrayOf(scope.storedValue, *bounds) else arrayOf(scope.storedValue, status, *bounds)
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     val state = cursor.getString(2)
                     add(SyncLogRecord(cursor.getString(0), cursor.getString(1), cursor.getString(3).orEmpty(),
-                        cursor.getLong(4), if (state == GALLERY_TRANSFER_BLOCKED) "fail" else state))
+                        cursor.getLong(4), if (state == GALLERY_TRANSFER_BLOCKED) "fail" else state, cursor.getLong(5)))
                 }
             }
         }
@@ -639,11 +680,35 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
 
     fun beginPendingDelivery(
         mediaId: String, fileName: String, channelKey: String, date: String, divider: Boolean, scope: LogMediaScope,
-        numericTarget: Boolean = false, mediaRevision: String? = null, targetScoped: Boolean = false
+        numericTarget: Boolean = false, mediaRevision: String? = null, targetScoped: Boolean = false,
+        replaceAttempt: Long? = null
     ): Long {
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // 新请求即将发出时才原子替换旧检查点，进程退出不会丢失重试资格。
+            if (replaceAttempt != null) {
+                val args = arrayOf(replaceAttempt.toString(), mediaId, channelKey, scope.storedValue)
+                val previous = db.rawQuery("""SELECT p.diagnostic,r.revision FROM pending_delivery p
+                    LEFT JOIN pending_gallery_revision r ON r.delivery_id=p.id
+                    WHERE p.id=? AND p.media_id=? AND p.channel_key=? AND p.log_scope=?""", args).use {
+                    if (divider || !it.moveToFirst() || !isGalleryNetworkRetry(it.getString(0))) throw MediaAlreadyPending()
+                    if (!it.isNull(1) && it.getString(1) != mediaRevision) {
+                        // 保留第一次投递的证据。此异常仅属于这份原件，不能冻结同一频道。
+                        db.execSQL("UPDATE pending_delivery SET diagnostic=? WHERE id=?", arrayOf(
+                            "[SEND-UNKNOWN] [MEDIA-CHANGED] 首次发送的回执未确认，原件已变化。已暂缓此件，其余文件继续。",
+                            replaceAttempt))
+                        db.insertUploadEvent(mediaId, scope.storedValue, "blocked", UploadLogStage.CHECKPOINT,
+                            UploadIssue.of("MEDIA-CHANGED"))
+                        db.setTransactionSuccessful()
+                        throw MediaRevisionChanged()
+                    }
+                    UploadIssue.fromLegacyDetail(it.getString(0))
+                }
+                db.insertUploadEvent(mediaId, scope.storedValue, "retry", UploadLogStage.CHECKPOINT, previous)
+                db.delete("pending_gallery_revision", "delivery_id=?", arrayOf(args[0]))
+                db.delete("pending_delivery", "id=?", arrayOf(args[0]))
+            }
             val id = try {
                 insertPending(db, mediaId, fileName, channelKey, date, divider, scope, numericTarget, targetScoped)
             } catch (conflict: SQLiteConstraintException) {
@@ -678,17 +743,19 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             put("log_scope", scope.storedValue)
         })
 
-    data class HeldMedia(val channelKey: String, val mediaId: String, val numericTarget: Boolean, val targetScoped: Boolean = false)
+    data class HeldMedia(val channelKey: String, val mediaId: String, val numericTarget: Boolean,
+                         val targetScoped: Boolean = false, val retryId: Long? = null)
 
-    class MediaAlreadyPending : IllegalStateException("本文件已有发送待核对记录")
+    open class MediaAlreadyPending : IllegalStateException("本文件已有发送待核对记录")
+    class MediaRevisionChanged : MediaAlreadyPending()
 
-    fun getPendingDeliveryHolds(knownNumericKeys: Set<String> = emptySet()): List<HeldMedia> {
+    fun getPendingDeliveryHolds(knownNumericKeys: Set<String> = emptySet(), retryScope: LogMediaScope? = null): List<HeldMedia> {
         val proven = mutableSetOf<String>()
         val holds = readableDatabase.rawQuery(
             """
-            SELECT channel_key, media_id, numeric_target, target_scoped FROM pending_delivery
+            SELECT channel_key, media_id, numeric_target, target_scoped, id, log_scope, diagnostic FROM pending_delivery
             UNION ALL
-            SELECT d.channel_key, m.media_id, d.numeric_target, 0 FROM pending_archive_members m
+            SELECT d.channel_key, m.media_id, d.numeric_target, 0, NULL, NULL, NULL FROM pending_archive_members m
             JOIN pending_delivery d ON d.id = m.delivery_id
             """.trimIndent(), null
         ).use { cursor ->
@@ -697,7 +764,12 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                     val key = cursor.getString(0)
                     val numeric = cursor.getInt(2) != 0
                     if (!numeric && key in knownNumericKeys) proven.add(key)
-                    add(HeldMedia(key, cursor.getString(1), numeric || key in proven, cursor.getInt(3) != 0))
+                    val mediaId = cursor.getString(1)
+                    val retry = retryScope != null && retryScope != LogMediaScope.LEGACY &&
+                        cursor.getString(5) == retryScope.storedValue && key in knownNumericKeys &&
+                        !mediaId.startsWith("archive:") && isGalleryNetworkRetry(cursor.getString(6))
+                    add(HeldMedia(key, mediaId, numeric || key in proven, cursor.getInt(3) != 0,
+                        if (retry) cursor.getLong(4) else null))
                 }
             }
         }
@@ -724,9 +796,10 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     /** 仅在新服务会话启动、尚未创建任何发送线程时调用。上次进程退出前可能来不及保存原因。 */
     fun describeInterruptedDeliveries() {
         val values = ContentValues().apply {
-            put("diagnostic", "[SEND-UNKNOWN] 上次相册同步中断，未保存 Telegram 回执。此项保留待核对，其余文件继续发送。")
+            put("diagnostic", "[SEND-UNKNOWN] 上次相册同步中断，未保存 Telegram 回执。恢复原任务时按原接收方补发，可能重复。")
         }
         writableDatabase.update("pending_delivery", values, "diagnostic IS NULL", null)
+        migrateChangedLiveCheckpoints(writableDatabase)
     }
 
     fun noteUploadEvent(
@@ -783,7 +856,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                             check(db.update("gallery_target_delivery", values, "media_id=? AND channel_key=?",
                                 arrayOf(attempt.mediaId, attempt.channelKey)) == 1)
                         }
-                        writeMediaRecord(db, attempt.mediaId, attempt.fileName, "ok", "", attempt.scope)
+                        writeMediaRecord(db, attempt.mediaId, attempt.fileName, "ok", "", attempt.scope,
+                            receiptTarget = attempt.channelKey)
                         if (attempt.targetScoped) {
                             db.delete("gallery_target_failure", "media_id=? AND channel_key=?",
                                 arrayOf(attempt.mediaId, attempt.channelKey))
@@ -820,7 +894,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
 
     private fun android.database.Cursor.pendingDelivery() = PendingDelivery(
         getLong(0), getString(1), getString(2), getString(3), getString(4), getInt(5) != 0, getLong(6),
-        LogMediaScope.fromStored(getString(7)), getString(8), getInt(9) != 0
+        LogMediaScope.fromStored(getString(7)), getString(8), getInt(9) != 0, getInt(10) != 0
     )
 
     private fun writeMediaRecord(
@@ -830,7 +904,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         status: String,
         detail: String,
         scope: LogMediaScope,
-        appendLog: Boolean = true
+        appendLog: Boolean = true,
+        receiptTarget: String? = null
     ) {
         val values = ContentValues().apply {
             put("media_id", mediaId)
@@ -842,7 +917,10 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
         val rowId = db.replaceOrThrow("media_records", null, values)
         if (rowId == -1L) throw SQLiteException("无法保存媒体同步记录")
-        if (appendLog) db.insertOrThrow("sync_log", null, values)
+        if (appendLog) {
+            if (receiptTarget != null) values.put("alert_target_key", receiptTarget)
+            db.insertOrThrow("sync_log", null, values)
+        }
     }
 
     private fun writeChannelDate(db: SQLiteDatabase, key: String, column: String, date: String, lateConfirmation: Boolean) {
@@ -864,7 +942,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         val openLock = Any()
         const val LEGACY_ARCHIVE_SIZE_SKIP = "打包后超过 49.5 MiB，可切换为逐个发送原文件"
         const val MISSING_TARGET_REASON = "COALESCE(detail, '') LIKE '未配置%' OR COALESCE(detail, '') LIKE '[TARGET-MISSING] %'"
-        const val pendingColumns = "id, media_id, file_name, channel_key, send_date, divider, updated_at, log_scope, diagnostic, target_scoped"
+        const val pendingColumns = "id, media_id, file_name, channel_key, send_date, divider, updated_at, log_scope, diagnostic, target_scoped, numeric_target"
     }
 }
 

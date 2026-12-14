@@ -11,7 +11,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 APP = "com.local.tgphotosync.preview"
 RUNNER = APP + ".test/com.local.tgphotosync.SyncRecoveryInstrumentation"
-PERMISSIONS = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "POST_NOTIFICATIONS")
+PERMISSIONS = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS")
 # A successful am command alone also occurs when the test process reports failure.
 EXPECT = {
     "advanced-tools-handoff": ("advanced_tools_explicit_unlock", "manual_file_handoff", "advanced_tools_process_relocked"),
@@ -21,42 +21,40 @@ EXPECT = {
                       "friendly_target_labels_and_private_id_preserved"),
     "appearance": ("appearance", "navigation"),
     "live-forward-routes": ("live_route_legacy_selection", "live_route_numeric_deduplication_and_second_only",
-                            "live_route_stale_credential", "live_route_restore_requires_current_consent",
-                            "live_route_recording_frozen"),
-    "default": ("queue", "gallery", "boot", "media_trace", "credentials", "history_years", "photo_target_ledger"),
+                            "live_route_stale_credential", "live_route_restore_requires_current_consent"),
+    "default": ("queue", "gallery", "boot", "media_trace", "credentials", "history_years", "photo_target_ledger", "live_queue_storage", "gallery_log_details"),
+    "gallery-integrity": ("gallery_integrity_images", "gallery_integrity_video", "gallery_integrity_cancel"),
+    "gallery-integrity-flow": ("gallery_integrity_flow", "gallery_realtime_notice"),
     "developer-upload-log": ("developer_log_retains_previous_versions", "developer_log_pagination_trace_and_redaction"),
     "gallery-review": ("gallery_review",),
-    "media-sources": ("photo_origins", "recording_origins", "source_defaults", "notification_gate"),
+    "media-sources": ("photo_origins", "realtime_source_filter", "source_defaults", "notification_gate"),
     "notice-denied": ("notification_denied",),
     "budget-timeout": ("service_timeout",),
     "retired-provider-cleanup": ("retired_provider_settings_removed", "local_rules_and_consent_restored"),
     "network-health": ("network_health",),
     "receipt-diagnostics": ("pending_scope_redaction", "manual_scope_resolution", "stopped_realtime_receipt_holds"),
     "realtime-sources-all": ("realtime_sources_all", "sqlite_and_developer_log", "fixture_network_boundary"),
+    "gallery-locked": ("realtime_sources_all", "sqlite_and_developer_log", "fixture_network_boundary", "keyguard"),
     "source-revocation": ("source_revocation",),
-    "realtime-receipt-recovery": ("realtime_manual_received", "realtime_manual_retry"),
+    "realtime-receipt-recovery": ("realtime_ordered_restart", "realtime_ordered_timeout", "realtime_ordered_offline"),
     "dual-gallery-history": ("gallery_history_before_live", "gallery_live_sources_and_overlap",
                              "gallery_same_numeric_target_once", "gallery_route_switch_no_backfill"),
-    "gallery-history-resume": ("gallery_history_first_pause_and_resume", "gallery_history_receipt_checkpoint"),
     "gallery-item-retry": ("gallery_item_retry",),
+    "gallery-changed-after-timeout": ("changed_receipt_progress",),
+    "gallery-changed-while-running": ("changed_receipt_progress",),
+    "bounded-live-retry": ("bounded_ordered_retry",),
+    "gallery-history-resume": ("gallery_history_first_pause_and_resume", "gallery_history_receipt_checkpoint"),
     "home-sync-counts": ("home_sync_counts", "home_elapsed_timer"),
     "history-wait-notice": ("history_wait_notice", "end_history_priority_from_notice"),
     "realtime-divider-rejected": ("realtime_divider_rejected", "blocking_receipt_snapshot"),
     "motion-photo": ("camera_placeholder_sizes", "partial_motion_clip", "camera_photo_routes", "live_photo_receipts"),
     "motion-photo-realtime": ("realtime_motion_photo",),
-    "photo-attachment-privacy": ("attachment_privacy",),
-    "recording-authorization": ("recording_frozen_route", "recording_failed_pause", "recording_exit_policy"),
-    "home-recording-live": ("home_recording_only", "home_recording_sources", "home_recording_cancel",
-                            "home_recording_restart", "home_recording_dual"),
-    "recording-audit": ("selected_files_offline_volumes", "trashed_deleted_candidates", "target_digest_wire_bytes"),
-    "historical-recording-config": ("historical_recording_config",),
-    "recording-parts": ("recording_parts",),
-    "recording-folders": ("folder_recordings_classified", "folder_history_inventory", "folder_live_boundary"),
-    "security-boundaries": ("recording_consent", "frozen_inventory", "target_scoped_receipts", "bounded_diagnostics"),
-    "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
-                        "bot_api_message_receipts", "gallery_body_retry_limit"),
-    "recording-pipeline": ("recording_rejected_foreground_start", "recording_history_cutoff", "recordings"),
+    "photo-attachment-privacy": ("attachment_privacy", "gallery_retry_original", "gallery_retry_original_interrupt"),
+    "security-boundaries": ("gallery_only_package", "retired_folder_release", "bounded_diagnostics"),
     "launcher-icon": ("launcher_icon_toggle",),
+    "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
+                        "bot_api_message_receipts", "gallery_body_retry_limit", "gallery_transfer_inactivity",
+                        "gallery_transfer_total_deadline", "gallery_preflight_route_change"),
 }
 
 
@@ -206,7 +204,19 @@ def main():
             if location is not None:
                 adb("shell", "pm", "grant" if location else "revoke", APP, "android.permission.ACCESS_MEDIA_LOCATION")
             foreground(adb)
-            result = adb("shell", "am", "instrument", "-w", "-e", "case", case, RUNNER, timeout=300)
+            # 新建 AOSP AVD 可能默认无锁屏，按下熄屏键并不等于进入锁屏。
+            restore_no_lock = case == "gallery-locked" and adb("shell", "locksettings", "get-disabled") == "true"
+            try:
+                if restore_no_lock:
+                    adb("shell", "locksettings", "set-disabled", "false")
+                    if adb("shell", "locksettings", "get-disabled") != "false":
+                        raise ValueError("临时模拟器未启用锁屏，无法验证锁屏下的通知")
+                result = adb("shell", "am", "instrument", "-w", "-e", "case", case, RUNNER, timeout=300)
+            finally:
+                if restore_no_lock:
+                    adb("shell", "locksettings", "set-disabled", "true")
+                    if adb("shell", "locksettings", "get-disabled") != "true":
+                        raise ValueError("临时模拟器未能恢复原有锁屏设置")
             if case == "advanced-tools-handoff":
                 verify(case, result, EXPECT[case][:-1])
                 print(result, flush=True)

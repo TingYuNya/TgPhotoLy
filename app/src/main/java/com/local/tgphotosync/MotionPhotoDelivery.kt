@@ -16,19 +16,42 @@ internal object MotionPhotoDelivery {
 internal fun sendStagedPhotoOrDocument(
     transport: TelegramSender, target: String, name: String, caption: String, file: File,
     parts: MotionParts?, nativeLive: Boolean, arm: () -> Unit, clear: () -> Unit,
-    onStart: () -> Unit, onRetry: (UploadLogStage, UploadIssue) -> Unit
+    onStart: () -> Unit, videoMime: String? = null, fallbackCaption: String? = null,
+    beforeGalleryAttempt: () -> Unit = {},
+    onRetry: (UploadLogStage, UploadIssue) -> Unit
 ) {
+    var nextCaption = caption
+    fun withCaption(send: (String, Boolean) -> Unit) {
+        try {
+            send(nextCaption, true)
+        } catch (failure: MediaFailure) {
+            // 仅在 Telegram 明确拒绝 HTML 实体时做一次降级。每次仍走原授权和发送检查点。
+            if (!failure.captionRejected) throw failure
+            onRetry(UploadLogStage.RESPONSE, UploadIssue.fromLegacyDetail(failure.diagnostic))
+            // 此处只转换本应用 formatMediaCaption 实际生成的标签和转义，且只解码一层。
+            val plain = (fallbackCaption ?: nextCaption).replace("<u>", "").replace("</u>", "")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            send(plain, false)
+        }
+    }
     if (nativeLive && parts != null) {
         try {
-            transport.sendLivePhoto(target, caption, file, parts, arm, clear, onStart, onRetry)
+            withCaption { text, html ->
+                transport.sendLivePhoto(target, text, file, parts, arm, clear, onStart, onRetry,
+                    htmlCaption = html, beforeGalleryAttempt = beforeGalleryAttempt)
+            }
             return
         } catch (failure: LivePhotoRejected) {
             onRetry(UploadLogStage.RESPONSE, failure.issue)
+            nextCaption = fallbackCaption ?: caption
         }
     }
-    transport.sendDocument(target, name, caption, file.length(), arm, clear, onStart, onRetry, galleryOriginal = true) {
-        try { file.inputStream() } catch (_: IOException) {
-            throw MediaFailure("无法打开本机媒体暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
+    withCaption { text, html ->
+        transport.sendDocument(target, name, text, file.length(), arm, clear, onStart, onRetry,
+            galleryOriginal = true, videoMime = videoMime, htmlCaption = html, beforeGalleryAttempt = beforeGalleryAttempt) {
+            try { file.inputStream() } catch (_: IOException) {
+                throw MediaFailure("无法打开本机媒体暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
+            }
         }
     }
 }

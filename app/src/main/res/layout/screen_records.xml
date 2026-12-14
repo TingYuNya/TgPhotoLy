@@ -10,24 +10,6 @@
     android:paddingEnd="@dimen/ui_space_16"
     android:paddingBottom="@dimen/ui_space_8">
 
-    <Button
-        android:id="@+id/btnReviewLiveRecordingReceipt"
-        style="@style/Widget.TgPhotoLy.Secondary"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_8"
-        android:visibility="gone"
-        android:text="@string/live_audio_review_action" />
-
-    <Button
-        android:id="@+id/btnLiveRecordingFailureLog"
-        style="@style/Widget.TgPhotoLy.Secondary"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_8"
-        android:text="@string/recording_failure_log_live"
-        android:visibility="gone" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -63,6 +45,15 @@
         android:layout_marginBottom="@dimen/ui_space_8"
         android:text="@string/records_scope_legacy_hint"
         android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/recordRealtimeQueue"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_space_8"
+        android:textColor="@color/app_ink"
         android:textSize="@dimen/ui_body_text"
         android:visibility="gone" />
 

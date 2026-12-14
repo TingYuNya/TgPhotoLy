@@ -168,12 +168,6 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
         awaitHome()
 
         drawer()
-        click(R.id.navRecordings)
-        awaitWindow(RecordingActivity::class.java, R.id.recordingAddress)
-        click(R.id.recordingHome)
-        awaitHome()
-
-        drawer()
         click(R.id.navSettings)
         awaitPage(R.id.settingsScreen)
         val targetDraft = "-10000000000001"

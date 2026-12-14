@@ -24,22 +24,28 @@ internal data class MediaItem(
     val added: Long? = null,
     val generationAdded: Long? = null,
     val generationModified: Long? = null,
-    val origin: PhotoOrigin = PhotoOrigin.OTHER
+    val origin: PhotoOrigin = PhotoOrigin.OTHER,
+    val trustedFreshSource: Boolean = false
 )
 
 internal data class GalleryVolume(val name: String, val images: Int, val videos: Int)
 
 internal val galleryOrder = compareBy<MediaItem> { it.modified }.thenBy { ContentUris.parseId(it.uri) }.thenBy { it.id }
 
+// Some providers publish a new row with DATE_MODIFIED=0 before finishing its metadata.
+internal fun MediaItem.savedSecondOr(fallbackSeconds: Long): Long =
+    modified.takeIf { it > 0 } ?: added?.takeIf { it > 0 } ?: fallbackSeconds
+
 internal data class GalleryScan(val items: List<MediaItem>, val volumes: List<GalleryVolume>,
     val complete: Boolean = true, val unavailable: List<String> = emptyList())
 
 internal data class MediaSelection(val sql: String, val args: Array<String>)
 
+internal fun galleryDisplayName(name: String?, image: Boolean, rowId: Long): String =
+    name?.takeIf { it.isNotBlank() } ?: (if (image) "img_" else "vid_") + rowId
+
 /** MediaStore 的行号只在一个卷的同一版索引内有效。 */
-internal fun mediaIndexVersion(context: Context, volume: String): String? = if (volume == RecordingFolders.VOLUME) {
-    RecordingFolders.version(context)
-} else try {
+internal fun mediaIndexVersion(context: Context, volume: String): String? = try {
     val version: String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.getVersion(context, volume)
     else MediaStore.getVersion(context)
     version?.takeIf(String::isNotBlank)
@@ -164,6 +170,8 @@ internal class GalleryScanner(private val context: Context) {
             val dateColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
             val relativePathColumn = it.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
             val ownerColumn = it.getColumnIndex(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+            val downloadColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                it.getColumnIndex(MediaStore.MediaColumns.IS_DOWNLOAD) else -1
             @Suppress("DEPRECATION")
             val legacyPathColumn = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) it.getColumnIndex(MediaStore.MediaColumns.DATA) else -1
             val addedIndex = it.getColumnIndex(addedColumn)
@@ -174,9 +182,10 @@ internal class GalleryScanner(private val context: Context) {
                 checkActive()
                 val rawId = it.getLong(idColumn)
                 val key = if (image) "img_$rawId" else "vid_$rawId"
-                val name = it.getString(nameColumn) ?: key
+                val name = galleryDisplayName(it.getString(nameColumn), image, rawId)
                 val relativePath = it.stringOrNull(relativePathColumn) ?: legacyRelativePath(it.stringOrNull(legacyPathColumn))
                 val owner = it.stringOrNull(ownerColumn)
+                val origin = classifyPhotoOrigin(name, relativePath, owner, it.longOrNull(downloadColumn) == 1L)
                 val source = if (image) inferPhotoSource(name, relativePath, owner) else null
                 val screenshot = image && isPhotoScreenshot(name, relativePath)
                 items.add(MediaItem(key + keySuffix, ContentUris.withAppendedId(collection, rawId),
@@ -184,7 +193,7 @@ internal class GalleryScanner(private val context: Context) {
                     added = it.longOrNull(addedIndex),
                     generationAdded = it.longOrNull(generationIndex),
                     generationModified = it.longOrNull(modifiedGenerationIndex)?.takeIf { value -> value > 0 },
-                    origin = classifyPhotoOrigin(name, relativePath, owner)))
+                    origin = origin, trustedFreshSource = hasTrustedPhotoOwner(origin, owner)))
             }
             items
         }
@@ -192,7 +201,10 @@ internal class GalleryScanner(private val context: Context) {
 
     private fun queryCollection(collection: Uri, image: Boolean, cancellation: CancellationSignal, selection: MediaSelection?): Cursor? {
         // 视频也需要目录和保存应用，供实时同步按来源筛选。
-        val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val flag = MediaStore.MediaColumns.IS_DOWNLOAD
+            listOf(sourceProjection + flag, sourceProjection, pathProjection + flag, pathProjection, projection)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             listOf(sourceProjection, pathProjection, projection)
         } else {
             @Suppress("DEPRECATION")

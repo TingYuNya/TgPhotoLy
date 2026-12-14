@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26120901
-        versionName = "26.12.9"
+        versionCode = 26121405
+        versionName = "26.12.14"
     }
 
     val localSigning = signingProperties?.let { config ->

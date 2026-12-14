@@ -36,6 +36,7 @@ internal class SyncRecordsScreen(
     private val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private val list = root.findViewById<ListView>(R.id.syncLogList)
     private val scopeTitle = root.findViewById<TextView>(R.id.recordScopeTitle)
+    private val queueStatus = root.findViewById<TextView>(R.id.recordRealtimeQueue)
     private val switchScopeButton = root.findViewById<Button>(R.id.btnRecordLegacyScope)
     private val legacyHint = root.findViewById<TextView>(R.id.recordLegacyScopeHint)
     private val logButton = root.findViewById<Button>(R.id.btnRecordLog)
@@ -81,14 +82,19 @@ internal class SyncRecordsScreen(
         val status: String,
         val mediaId: String,
         val retryAvailable: Boolean = false,
-        val pending: SyncDbHelper.PendingDelivery? = null
-    )
+        val pending: SyncDbHelper.PendingDelivery? = null,
+        val logId: Long? = null
+    ) {
+        val automatic: Boolean get() = pending != null && pending.numericTarget && pending.scope != LogMediaScope.LEGACY &&
+            !pending.mediaId.startsWith("archive:") && isGalleryNetworkRetry(pending.diagnostic)
+    }
 
     private data class Page(
         val offset: Int,
         val rows: List<Row>,
         val hasNext: Boolean,
-        val failures: SyncDbHelper.FailureCounts? = null
+        val failures: SyncDbHelper.FailureCounts? = null,
+        val focus: Int? = null
     )
 
     init {
@@ -143,11 +149,11 @@ internal class SyncRecordsScreen(
         })
     }
 
-    fun showTransferResult(status: String, scope: LogMediaScope = primaryScope) {
-        selectScope(scope)
-        currentFilter = status
-        mode = Mode.LOG
-        load(0)
+    fun showTransferAlert(alert: TransferAlert) {
+        selectScope(alert.source.galleryScope)
+        currentFilter = alert.status.takeUnless { it == "pending" }
+        mode = if (alert.status == "pending") Mode.PENDING else Mode.LOG
+        load(0, alert)
     }
 
     private fun selectScope(next: LogMediaScope) {
@@ -168,8 +174,15 @@ internal class SyncRecordsScreen(
         load(offset)
     }
 
+    fun renderRealtimeQueue(state: SyncSnapshot) {
+        val message = activity.galleryQueueMessage(scope, state)
+        queueStatus.isVisible = message != null
+        if (queueStatus.text != message.orEmpty()) queueStatus.text = message.orEmpty()
+    }
+
     private fun updateControls() {
         scopeTitle.setText(scopeLabel(scope))
+        renderRealtimeQueue(SyncService.snapshot)
         val viewingLegacy = scope == LogMediaScope.LEGACY
         switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
         legacyHint.isVisible = viewingLegacy
@@ -185,7 +198,7 @@ internal class SyncRecordsScreen(
         uncertain.isVisible = scope == LogMediaScope.HISTORY && mode == Mode.LOG
     }
 
-    private fun load(requestedOffset: Int) {
+    private fun load(requestedOffset: Int, alert: TransferAlert? = null) {
         if (closed) return
         loaded = true
         offset = requestedOffset
@@ -209,7 +222,12 @@ internal class SyncRecordsScreen(
         dbExecutor.execute {
             val result = try {
                 SyncDbHelper(context).use { db ->
-                    getPage(db, requestedScope, requestedMode, requestedFilter, requestedOffset, context)
+                    val position = alert?.let { db.alertPosition(it) }
+                    val start = position?.let { it / PAGE_SIZE * PAGE_SIZE } ?: requestedOffset
+                    getPage(db, requestedScope, requestedMode, requestedFilter, start, context)
+                        .let { page -> if (alert == null) page else page.copy(focus = page.rows.indexOfFirst {
+                            (it.pending?.id ?: it.logId) == alert.id
+                        }) }
                 }
             } catch (_: SQLException) {
                 null
@@ -247,7 +265,7 @@ internal class SyncRecordsScreen(
             return Page(position, rows, position + PAGE_SIZE < total, counts)
         }
         val records = db.getSyncLog(scope, filter, requestedOffset, PAGE_SIZE + 1)
-        val rows = records.take(PAGE_SIZE).map { Row(it.fileName, it.detail, it.updatedAt, it.status, it.mediaId) }
+        val rows = records.take(PAGE_SIZE).map { Row(it.fileName, it.detail, it.updatedAt, it.status, it.mediaId, logId = it.logId) }
         return Page(requestedOffset, rows, records.size > PAGE_SIZE)
     }
 
@@ -266,14 +284,16 @@ internal class SyncRecordsScreen(
         val recordedTimeFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM)
         val rows = pending.take(PAGE_SIZE).map { record ->
             val title = if (record.divider) context.getString(R.string.records_pending_divider) else record.fileName
-            val channel = channels[record.channelKey]?.let(context::savedForwardingTargetLabel)
+            val channel = channels[record.channelKey]?.let { context.forwardingTargetLabel(null, it) }
                 ?: context.getString(R.string.records_pending_unknown_channel)
-            val diagnostic = record.diagnostic ?: context.getString(R.string.records_pending_unknown_reason)
+            val diagnostic = context.galleryLogReason("pending", record.diagnostic)
+            val date = record.date.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) }
+                ?: context.getString(R.string.trace_unknown)
             val recordedTime = record.updatedAt.takeIf { it > 0 }
                 ?.let { recordedTimeFormat.format(Date(it)) } ?: context.getString(R.string.trace_unknown)
             Row(
                 title, diagnostic + "\n" + context.getString(
-                    R.string.records_pending_destination, record.date, recordedTime, channel
+                    R.string.records_pending_destination, date, recordedTime, channel
                 ),
                 record.updatedAt, "pending", record.mediaId, pending = record
             )
@@ -318,11 +338,12 @@ internal class SyncRecordsScreen(
             page.rows.isEmpty() -> activity.getString(R.string.sync_log_empty)
             else -> activity.getString(R.string.sync_log_page, page.offset + 1, page.offset + page.rows.size)
         }
-        val waiting = SyncService.snapshot.connectionWait?.takeIf { runningTaskHandles(scope) }
+        val waiting = SyncService.snapshot.connectionWait?.takeIf { !queueStatus.isVisible && runningTaskHandles(scope) }
         renderSummary(listOfNotNull(waiting, message).joinToString("\n\n"),
             if (page.rows.isEmpty() && waiting == null) R.drawable.ic_records else 0)
         list.adapter = RecordsAdapter(page.rows)
-        list.setSelection(0)
+        val selected = page.focus?.takeIf { it in page.rows.indices }
+        list.setSelection(selected?.let { list.headerViewsCount + it } ?: 0)
         previous.isEnabled = page.offset > 0
         next.isEnabled = page.hasNext
         pager.isVisible = previous.isEnabled || next.isEnabled
@@ -351,13 +372,13 @@ internal class SyncRecordsScreen(
                 }
                 setTextColor(ContextCompat.getColor(activity, color))
             }
-            view.findViewById<TextView>(R.id.failureDescription).apply {
+            val description = view.findViewById<TextView>(R.id.failureDescription).apply {
                 isVisible = row.detail.isNotBlank() || row.status == "fail"
                 text = reason(row)
             }
-            val action = if (row.pending == null) R.string.record_view_details else R.string.records_pending_view
+            val action = if (row.pending == null || row.automatic) R.string.record_view_details else R.string.records_pending_view
             view.findViewById<TextView>(R.id.recordRowAction).setText(action)
-            val content = listOfNotNull(metadata(row), name(row), row.detail.takeIf { it.isNotBlank() },
+            val content = listOfNotNull(metadata(row), name(row), description.text.takeIf { description.isVisible },
                 activity.getString(action))
             view.contentDescription = content.joinToString("\n")
             return view
@@ -405,8 +426,8 @@ internal class SyncRecordsScreen(
         task = mediaExecutor.submit {
             val timeline = try {
                 SyncDbHelper(activity.applicationContext).use { db ->
-                    val trace = db.mediaTrace(row.mediaId, traceScope)?.takeIf { it.discoveredMs <= row.time }
-                    formatTrace(trace)
+                    db.galleryTimeline(activity.applicationContext, row.mediaId, traceScope, row.status, row.time,
+                        row.logId, row.pending?.id, UploadIssue.fromLegacyDetail(row.detail))
                 }
             } catch (_: SQLException) {
                 activity.getString(R.string.trace_unavailable)
@@ -427,21 +448,9 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun formatTrace(trace: MediaTrace?): String {
-        if (trace == null) return activity.getString(R.string.trace_no_data)
-        val clock = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
-        fun whenRecorded(at: Long?) = at?.let { clock.format(Date(it)) } ?: activity.getString(R.string.trace_unknown)
-        return listOf(
-            activity.getString(R.string.trace_title),
-            activity.getString(R.string.trace_added, whenRecorded(trace.publishedEstimateMs)),
-            activity.getString(R.string.trace_detected, whenRecorded(trace.discoveredMs)),
-            activity.getString(R.string.trace_readable, whenRecorded(trace.readableMs)),
-            activity.getString(R.string.trace_request, whenRecorded(trace.requestMs)),
-            activity.getString(R.string.trace_receipt, whenRecorded(trace.receiptMs))
-        ).joinToString("\n")
-    }
-
-    private fun pendingReason(row: Row): String = listOfNotNull(
+    private fun pendingReason(row: Row): String = if (row.automatic) {
+        row.detail + "\n\n" + activity.getString(R.string.records_auto_retry_hint)
+    } else listOfNotNull(
         row.detail,
         activity.getString(R.string.records_pending_pause_first).takeIf { SyncService.snapshot.running },
         pendingResumeHint().takeUnless { SyncService.snapshot.running || scope == LogMediaScope.HISTORY }
@@ -452,7 +461,7 @@ internal class SyncRecordsScreen(
     )
 
     private fun configurePendingButtons(builder: AlertDialog.Builder, row: Row): AlertDialog.Builder {
-        if (retrying) return builder.setPositiveButton(R.string.close_dialog, null)
+        if (retrying || row.automatic) return builder.setPositiveButton(R.string.close_dialog, null)
         if (SyncService.snapshot.running) {
             return builder.setNegativeButton(R.string.close_dialog, null)
                 .setPositiveButton(R.string.records_pause_album) { _, _ ->
@@ -633,7 +642,7 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun name(row: Row): String = row.fileName?.takeIf { it.isNotBlank() }
+    private fun name(row: Row): String = galleryLogName(row.fileName)
         ?: activity.getString(R.string.failure_no_name)
 
     private fun metadata(row: Row): String {
@@ -642,18 +651,17 @@ internal class SyncRecordsScreen(
             "fail" -> R.string.sync_log_failed
             "skip" -> R.string.sync_log_skipped
             "retry" -> R.string.records_waiting_retry
-            "pending" -> R.string.records_pending_status
+            "pending" -> if (row.automatic) R.string.records_auto_retry else R.string.records_pending_status
             else -> R.string.sync_log_unknown
         }
-        return activity.getString(R.string.records_item_meta, activity.getString(label), dateFormat.format(Date(row.time)))
+        val time = if (row.time > 0) dateFormat.format(Date(row.time)) else activity.getString(R.string.trace_unknown)
+        return activity.getString(R.string.records_item_meta, activity.getString(label), time)
     }
 
     private val Row.isOversized get() = status == "skip" && UploadIssue.fromLegacyDetail(detail).code == "MEDIA-SIZE"
 
-    private fun reason(row: Row): String = if (row.isOversized) activity.getString(R.string.transfer_oversized_reason)
-    else row.detail.ifBlank {
-        activity.getString(if (row.status == "ok") R.string.sync_log_uploaded else R.string.failure_no_reason)
-    }
+    private fun reason(row: Row): String = if (row.pending != null) row.detail
+        else activity.galleryLogReason(row.status, row.detail)
 
     private fun scopeLabel(scope: LogMediaScope): Int = when (scope) {
         LogMediaScope.HISTORY -> R.string.records_scope_history

@@ -4,6 +4,7 @@
     android:id="@+id/homeTransferAlert"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/ui_space_8"
     android:layout_marginBottom="@dimen/ui_space_8"
     android:background="@drawable/home_warning_background"
     android:orientation="vertical"
@@ -25,6 +26,8 @@
             android:drawableStart="@drawable/ic_home_warning"
             android:drawablePadding="@dimen/ui_space_8"
             android:fontFamily="sans-serif-medium"
+            android:maxLines="2"
+            android:ellipsize="end"
             android:textColor="@color/home_warning_ink"
             android:textSize="@dimen/ui_section_title" />
 
@@ -43,6 +46,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_4"
+        android:maxLines="4"
+        android:ellipsize="end"
         android:textColor="@color/home_warning_ink"
         android:textSize="@dimen/ui_body_text"
         android:visibility="gone" />
@@ -54,4 +59,17 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_4"
         android:text="@string/home_transfer_alert_details" />
+    <LinearLayout
+        android:id="@+id/homeTransferAlertRows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    <Button
+        android:id="@+id/homeTransferAlertMore"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_4"
+        android:text="@string/home_transfer_alert_more"
+        android:visibility="gone" />
 </LinearLayout>

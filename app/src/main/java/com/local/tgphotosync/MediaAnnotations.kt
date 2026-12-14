@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal data class MediaAnnotation(val time: LocalDateTime, val city: String? = null, val source: String? = null) {
-    fun telegramCaption(): String = formatMediaCaption(time, city, source)
+    fun telegramCaption(resend: Boolean = false): String = formatMediaCaption(time, city, source, resend)
 }
 
 internal class MediaAnnotations(private val context: Context) {
@@ -25,8 +25,8 @@ internal class MediaAnnotations(private val context: Context) {
             readExif(item.uri, requireOriginal = true)
         } else null
         val regular by lazy { readExif(item.uri) }
-        val time = captureTime(original) ?: captureTime(regular) ?: modified
-        val city = if (withLocation) city(original) ?: city(regular) else null
+        val time = optionalExifValue { captureTime(original) } ?: optionalExifValue { captureTime(regular) } ?: modified
+        val city = if (withLocation) optionalExifValue { city(original) } ?: optionalExifValue { city(regular) } else null
         return MediaAnnotation(time, city, item.source.takeIf { rules.includeSource })
     }
 
@@ -45,15 +45,22 @@ internal class MediaAnnotations(private val context: Context) {
         return cities.cityFor(coordinates[0].toDouble(), coordinates[1].toDouble())
     }
 
-    private fun readExif(uri: Uri, requireOriginal: Boolean = false): ExifInterface? = try {
+    private fun readExif(uri: Uri, requireOriginal: Boolean = false): ExifInterface? = optionalExifValue {
         val source = if (requireOriginal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(uri)
         else uri
         context.contentResolver.openInputStream(source)?.use(::ExifInterface)
-    } catch (_: IOException) { null } catch (_: SecurityException) { null }
-        catch (_: UnsupportedOperationException) { null }
-        catch (_: IllegalArgumentException) { null }
+    }
 
     private companion object {
         val exifDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", Locale.ROOT)
     }
 }
+
+/** 可选的说明文字无法读取时，仍走原有的附件权限和完整性检查。 */
+internal inline fun <T> optionalExifValue(read: () -> T?): T? = try {
+    read()
+} catch (cancelled: java.util.concurrent.CancellationException) {
+    throw cancelled
+} catch (_: IOException) { null } catch (_: SecurityException) { null }
+    catch (_: UnsupportedOperationException) { null } catch (_: IllegalArgumentException) { null }
+    catch (_: IllegalStateException) { null }

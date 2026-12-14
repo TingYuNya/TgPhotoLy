@@ -6,12 +6,14 @@ import android.os.SystemClock
 import android.util.JsonReader
 import android.util.JsonToken
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.io.StringReader
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,7 +37,6 @@ internal fun dividerFor(date: LocalDate, previous: String?): String? {
 internal const val MAX_MEDIA_BYTES = 51_904_512L
 internal const val SEND_LIVE_PHOTO = "sendLivePhoto"
 private const val DEFAULT_MAX_INCOMPLETE_BODIES = 10
-private const val GALLERY_MAX_INCOMPLETE_BODIES = 3
 // 建连后若因限流等待过久，服务器、节点或运营商可能已关闭这条空闲连接。
 // 此时写出的短请求会“看似写完”再读不到回执，被误记为回执不明，因此改为重新建连。
 internal const val IDLE_CONNECTION_LIMIT_MS = 10_000L
@@ -44,7 +45,7 @@ internal enum class FailureScope { ITEM, CHANNEL, BOT_AUTH }
 
 internal class MediaFailure(
     val reason: String, val status: String = "fail", val scope: FailureScope = FailureScope.ITEM,
-    val code: String = "MEDIA-READ"
+    val code: String = "MEDIA-READ", val captionRejected: Boolean = false
 ) : Exception(reason) {
     val diagnostic: String get() = "[$code] $reason"
 }
@@ -54,13 +55,16 @@ internal class DeliveryUnconfirmed(val reason: String, val code: String = "SEND-
 }
 
 internal class LivePhotoRejected(val issue: UploadIssue) : Exception()
+internal class OptionalDividerRejected(val failure: MediaFailure) : Exception()
+private class DividerFormatRejected(val failure: MediaFailure) : Exception()
 
 private val captionTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT)
 
 internal fun formatMediaCaption(
-    time: LocalDateTime, city: String? = null, source: String? = null
+    time: LocalDateTime, city: String? = null, source: String? = null, resend: Boolean = false
 ): String = buildString {
     append(time.format(captionTimestamp))
+    if (resend) append("（补）")
     if (!city.isNullOrBlank()) {
         append(' ')
         append(escapeCaptionText(city))
@@ -83,7 +87,12 @@ internal class TelegramSender(
     private val report: (String) -> Unit,
     private val rate: TelegramRateGate = TelegramRateGate(context),
     private val connectionRetry: TelegramConnectionRetry = TelegramConnectionRetry({ it?.let(report) }),
-    private val idleConnectionLimitMs: Long = IDLE_CONNECTION_LIMIT_MS
+    private val idleConnectionLimitMs: Long = IDLE_CONNECTION_LIMIT_MS,
+    private val galleryInactivityMs: Long = 45_000L,
+    private val beforeBodyWrite: () -> Unit = {},
+    private val checkReceiptActive: () -> Unit = checkActive,
+    private val galleryTotalMs: Long = 5 * 60_000L,
+    private val onGalleryAwaitingReceipt: () -> Unit = {}
 ) {
     @Volatile private var connection: HttpsURLConnection? = null
     private val transport = TelegramRouteTransport(context)
@@ -102,9 +111,22 @@ internal class TelegramSender(
         onRetry: (UploadLogStage, UploadIssue) -> Unit = { _, _ -> }
     ) {
         fun encode(s: String) = URLEncoder.encode(s, "UTF-8")
-        val body = "chat_id=${encode(channel)}&disable_notification=true&parse_mode=HTML&text=${encode(html)}".toByteArray()
-        send(channel, "sendMessage", "application/x-www-form-urlencoded", body.size.toLong(),
-            beforeTransmit, definitelyNotDelivered, onRetry = onRetry) { it.write(body) }
+        fun transmit(text: String, withHtml: Boolean) {
+            val format = if (withHtml) "&parse_mode=HTML" else ""
+            val body = "chat_id=${encode(channel)}&disable_notification=true$format&text=${encode(text)}".toByteArray()
+            send(channel, "sendMessage", "application/x-www-form-urlencoded", body.size.toLong(),
+                beforeTransmit, definitelyNotDelivered, onRetry = onRetry, galleryRequest = true) { it.write(body) }
+        }
+        try {
+            transmit(html, true)
+        } catch (rejected: DividerFormatRejected) {
+            onRetry(UploadLogStage.DIVIDER, UploadIssue.fromLegacyDetail(rejected.failure.diagnostic))
+            // dividerFor 只生成日期、月份和这些固定标签。保留全部文字、换行与分隔线。
+            val plain = html.replace("<blockquote>", "").replace("</blockquote>", "")
+                .replace("<b>", "").replace("</b>", "").replace("<u>", "").replace("</u>", "")
+            try { transmit(plain, false) }
+            catch (again: DividerFormatRejected) { throw OptionalDividerRejected(again.failure) }
+        }
     }
 
     fun sendDocument(
@@ -117,6 +139,10 @@ internal class TelegramSender(
         onRequestStart: () -> Unit = {},
         onRetry: (UploadLogStage, UploadIssue) -> Unit = { _, _ -> },
         galleryOriginal: Boolean = false,
+        videoMime: String? = null,
+        htmlCaption: Boolean = true,
+        maxIncompleteBodies: Int = DEFAULT_MAX_INCOMPLETE_BODIES,
+        beforeGalleryAttempt: () -> Unit = {},
         open: () -> InputStream
     ) {
         val boundary = UUID.randomUUID().toString()
@@ -124,12 +150,15 @@ internal class TelegramSender(
         // 相册原件按文档发送，避免 Telegram 根据内容把 MP4 等识别成另一类消息。
         val documentOption = if (galleryOriginal)
             "--$boundary\r\nContent-Disposition: form-data; name=\"disable_content_type_detection\"\r\n\r\ntrue\r\n" else ""
-        val start = (multipartFields(boundary, channel, caption) + documentOption +
+        val start = (multipartFields(boundary, channel, caption, htmlCaption) + documentOption +
             multipartFileHeader(boundary, "document", safeName, "application/octet-stream")).toByteArray()
         val end = "\r\n--$boundary--\r\n".toByteArray()
         send(channel, "sendDocument", "multipart/form-data; boundary=$boundary", start.size + size + end.size,
             beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, documentBytes = size.takeIf { galleryOriginal },
-            maxIncompleteBodies = if (galleryOriginal) GALLERY_MAX_INCOMPLETE_BODIES else DEFAULT_MAX_INCOMPLETE_BODIES) { out ->
+            galleryRequest = galleryOriginal, expectedVideo = videoMime?.takeIf {
+                galleryOriginal && it.startsWith("video/") && it.length > 6
+            }?.let { VideoIdentity(name, it, size) }, maxIncompleteBodies = maxIncompleteBodies,
+            beforeGalleryAttempt = beforeGalleryAttempt) { out ->
             open().use { input ->
                 out.write(start)
                 val buffer = ByteArray(64 * 1024)
@@ -157,7 +186,9 @@ internal class TelegramSender(
         beforeTransmit: () -> Unit,
         definitelyNotDelivered: () -> Unit,
         onRequestStart: () -> Unit,
-        onRetry: (UploadLogStage, UploadIssue) -> Unit
+        onRetry: (UploadLogStage, UploadIssue) -> Unit,
+        htmlCaption: Boolean = true,
+        beforeGalleryAttempt: () -> Unit = {}
     ) {
         val photoName = when (parts.photoMime) {
             "image/jpeg" -> "photo.jpg"
@@ -168,7 +199,7 @@ internal class TelegramSender(
             throw MediaFailure("无法读取完整的实况照片。")
         }
         val boundary = UUID.randomUUID().toString()
-        val start = (multipartFields(boundary, channel, caption) +
+        val start = (multipartFields(boundary, channel, caption, htmlCaption) +
             multipartFileHeader(boundary, "photo", photoName, parts.photoMime)).toByteArray()
         val between = ("\r\n" + multipartFileHeader(boundary, "live_photo", "live_photo.mp4", "video/mp4")).toByteArray()
         val end = "\r\n--$boundary--\r\n".toByteArray()
@@ -178,7 +209,8 @@ internal class TelegramSender(
         }
         val length = start.size + parts.photoLength + between.size + parts.videoLength + end.size
         send(channel, SEND_LIVE_PHOTO, "multipart/form-data; boundary=$boundary", length,
-            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, maxIncompleteBodies = GALLERY_MAX_INCOMPLETE_BODIES) { out ->
+            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, galleryRequest = true,
+            beforeGalleryAttempt = beforeGalleryAttempt) { out ->
             val source = try { RandomAccessFile(file, "r") } catch (_: IOException) {
                 throw MediaFailure("无法打开实况照片。")
             }
@@ -215,10 +247,10 @@ internal class TelegramSender(
     private fun changedMotionPhoto() =
         MediaFailure("读取期间实况照片大小发生变化，请等保存完成后重试。", code = "MEDIA-CHANGED")
 
-    private fun multipartFields(boundary: String, channel: String, caption: String) = buildString {
+    private fun multipartFields(boundary: String, channel: String, caption: String, htmlCaption: Boolean) = buildString {
         append("--$boundary\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n$channel\r\n")
         append("--$boundary\r\nContent-Disposition: form-data; name=\"disable_notification\"\r\n\r\ntrue\r\n")
-        append("--$boundary\r\nContent-Disposition: form-data; name=\"parse_mode\"\r\n\r\nHTML\r\n")
+        if (htmlCaption) append("--$boundary\r\nContent-Disposition: form-data; name=\"parse_mode\"\r\n\r\nHTML\r\n")
         append("--$boundary\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\n$caption\r\n")
     }
 
@@ -235,7 +267,10 @@ internal class TelegramSender(
         onRequestStart: () -> Unit = {},
         onRetry: (UploadLogStage, UploadIssue) -> Unit,
         documentBytes: Long? = null,
+        galleryRequest: Boolean = false,
+        expectedVideo: VideoIdentity? = null,
         maxIncompleteBodies: Int = DEFAULT_MAX_INCOMPLETE_BODIES,
+        beforeGalleryAttempt: () -> Unit = {},
         write: (OutputStream) -> Unit
     ) {
         val chatId = channel.toLongOrNull()?.takeIf { it != 0L }
@@ -270,7 +305,7 @@ internal class TelegramSender(
                 }
                 try {
                     checkActive()
-                    onRequestStart()
+                    if (!galleryRequest) onRequestStart()
                 } catch (stopped: Exception) {
                     // 授权、文件或线路可能在限流等待期间改变，此时尚未交出请求体。
                     definitelyNotDelivered()
@@ -281,13 +316,39 @@ internal class TelegramSender(
                     definitelyNotDelivered()
                     continue
                 }
-                when (deliver(routed.connection, chatId, method, length, documentBytes, definitelyNotDelivered, onRetry, write)) {
+                val watchdog = if (galleryRequest)
+                    GalleryTransferTimeout(routed.connection, galleryInactivityMs, galleryTotalMs) else null
+                val result = watchdog.use { timeout ->
+                    val startGalleryBody = if (galleryRequest) fun(): Boolean {
+                        if (routes.read() != routed.config) return false
+                        if (method != "sendMessage") {
+                            // 复读原件可能耗时。先检查授权、线路和时限，确认仍能写首块才登记次数。
+                            beforeGalleryAttempt()
+                            checkActive()
+                            beforeBodyWrite()
+                            if (routes.read() != routed.config) return false
+                            try {
+                                timeout?.checkDeadline()
+                            } catch (_: SocketTimeoutException) {
+                                throw MediaFailure("发送前核对相册原件超时，稍后重新读取。", code = "MEDIA-READ")
+                            }
+                        }
+                        onRequestStart()
+                        return true
+                    } else null
+                    deliver(routed.connection, chatId, method, length, documentBytes, expectedVideo, timeout,
+                        startGalleryBody, definitelyNotDelivered, onRetry, write)
+                }
+                when (result) {
                     Delivery.SENT -> {
                         if (method == "sendDocument" || method == SEND_LIVE_PHOTO) routes.recordUpload(routed.route)
                         return
                     }
                     Delivery.RATE_LIMITED -> Unit
                     Delivery.BODY_INCOMPLETE -> {
+                        // 相册调度器按文件和接收方安排下一次补试，别占用其他相册文件和频道的网络冷却。
+                        if (galleryRequest) throw MediaFailure(
+                            "请求体未完整写出，将在原接收方按序补发。", code = "NET-BODY")
                         // 请求体未写完时连接中断，Telegram 不会处理残缺的固定长度请求。按网络故障退避后重发。
                         incompleteBodies++
                         // 连续多次在同一文件上断开，多半是线路或节点限制了请求体，不再无限重试。
@@ -300,6 +361,11 @@ internal class TelegramSender(
                             "[NET-IO] 上传途中网络中断，Telegram 未收到完整文件", delay)
                     }
                 }
+            } catch (stopped: FirstGalleryWriteAborted) {
+                definitelyNotDelivered()
+                stopped.failure?.let { throw it }
+                // 读取本地原件或打开输出流时线路发生变化，本次没有写入任何请求体。
+                continue
             } finally {
                 connection?.disconnect()
                 connection = null
@@ -316,6 +382,9 @@ internal class TelegramSender(
         method: String,
         length: Long,
         documentBytes: Long?,
+        expectedVideo: VideoIdentity?,
+        timeout: GalleryTransferTimeout?,
+        startGalleryBody: (() -> Boolean)?,
         definitelyNotDelivered: () -> Unit,
         onRetry: (UploadLogStage, UploadIssue) -> Unit,
         write: (OutputStream) -> Unit
@@ -326,14 +395,21 @@ internal class TelegramSender(
         fun bodyIncomplete() = (body?.attempted ?: 0L) < length
         val (code, receipt) = try {
             conn.outputStream.use {
-                val counted = AttemptCountingOutput(it)
+                timeout?.progressed()
+                val counted = AttemptCountingOutput(it, timeout, beforeBodyWrite, startGalleryBody)
                 body = counted
                 write(counted)
             }
+            timeout?.progressed()
+            if (timeout != null && method != "sendMessage") {
+                // 提示状态只供展示。即使界面无法更新，仍需读取这个已写完请求的真实回执。
+                try { onGalleryAwaitingReceipt() } catch (_: Exception) { }
+            }
             val status = conn.responseCode
             receivedStatus = status.takeIf { it in 100..599 }
+            timeout?.progressed()
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-            status to stream?.use { readDeliveryReceipt(it) }
+            status to stream?.use { readDeliveryReceipt(it, timeout) }
         } catch (failure: MediaFailure) {
             // 本地文件异常发生在固定大小的 multipart 请求体完整写出之前。
             definitelyNotDelivered()
@@ -342,9 +418,15 @@ internal class TelegramSender(
             if (receivedStatus == null && bodyIncomplete()) {
                 definitelyNotDelivered()
                 checkActive()
+                timeout?.expirationReason?.let { reason ->
+                    throw MediaFailure("${reason}，请求体未写完，将按序补发。", code = "NET-BODY")
+                }
                 return Delivery.BODY_INCOMPLETE
             }
             val http = receivedStatus?.let { "（HTTP $it）" }.orEmpty()
+            timeout?.expirationReason?.let { reason ->
+                throw DeliveryUnconfirmed("[NET-TIMEOUT] ${reason}，请求可能已写完，尚未核实回执$http。")
+            }
             throw DeliveryUnconfirmed("${TelegramNetworkIssue.from(error).detail}$http，未能确认 Telegram 是否收到。")
         } catch (stopped: InterruptedException) {
             throw stoppedDuringSend(stopped, receivedStatus == null && bodyIncomplete(), definitelyNotDelivered)
@@ -361,7 +443,8 @@ internal class TelegramSender(
             )
             val mismatch = when {
                 receipt.chatId != chatId -> "回执未确认本次选定的会话"
-                receipt.method != method -> "回执未确认本次发送的消息类型"
+                receipt.method != method && !(method == "sendDocument" && receipt.method == "video" &&
+                    expectedVideo != null && expectedVideo == receipt.video) -> "回执未确认本次发送的消息类型或原文件信息"
                 documentBytes != null && receipt.documentBytes != null && documentBytes != receipt.documentBytes ->
                     "回执中的文档大小与实际上传的字节数不同"
                 else -> null
@@ -379,8 +462,8 @@ internal class TelegramSender(
             val retry = (receipt.retryAfter ?: 15).coerceAtLeast(1)
             rate.deferAll(retry)
             definitelyNotDelivered()
-            onRetry(UploadLogStage.RESPONSE, UploadIssue.of("TG-429", code))
             report("[TG-429] Telegram 限流（HTTP $code）。所有频道等待 $retry 秒后自动重试。")
+            onRetry(UploadLogStage.RESPONSE, UploadIssue.of("TG-429", code))
             return Delivery.RATE_LIMITED
         }
         definitelyNotDelivered()
@@ -395,7 +478,21 @@ internal class TelegramSender(
             else -> FailureScope.ITEM
         }
         val hint = failureHint(apiCode, description)
-        throw MediaFailure("$action（HTTP $code，Telegram $apiCode）：$hint", scope = scope, code = "TG-$apiCode")
+        val reason = description.removePrefix("bad request: ").removePrefix("forbidden: ").trim()
+        val entities = reason == "can't parse entities" || reason.startsWith("can't parse entities:")
+        val failure = MediaFailure("$action（HTTP $code，Telegram $apiCode）：$hint", scope = scope, code = "TG-$apiCode",
+            captionRejected = apiCode == 400 && scope == FailureScope.ITEM && entities)
+        if (method == "sendMessage") {
+            // 文本种类的禁止不等同禁止发帖。绝不在这里放行未知 403 或全会话写入限制。
+            if (apiCode in setOf(400, 403) && reason in setOf("chat_send_plain_forbidden",
+                    "not enough rights to send text messages to the chat"))
+                throw OptionalDividerRejected(MediaFailure("日期分割线文字被拒绝（HTTP $code，Telegram $apiCode）。",
+                    code = "TG-$apiCode"))
+            if (apiCode == 400 && scope == FailureScope.ITEM &&
+                (entities || reason == "message text is empty" || reason == "message is too long"))
+                throw DividerFormatRejected(failure)
+        }
+        throw failure
     }
 
     private fun stoppedDuringSend(
@@ -407,12 +504,21 @@ internal class TelegramSender(
         return stopped
     }
 
-    private fun readDeliveryReceipt(input: InputStream): DeliveryReceipt? {
-        val reader = InputStreamReader(input, Charsets.UTF_8.newDecoder())
+    private fun readDeliveryReceipt(input: InputStream, timeout: GalleryTransferTimeout?): DeliveryReceipt? {
+        // 字符解码器可能先积攒多批网络字节再返回。以底层实际读到的字节判断回执是否有进展。
+        val source = if (timeout == null) input else object : FilterInputStream(input) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val count = super.read(b, off, len)
+                if (count > 0) timeout.progressed() else timeout.checkDeadline()
+                return count
+            }
+        }
+        val reader = InputStreamReader(source, Charsets.UTF_8.newDecoder())
         val chars = CharArray(4096)
         val raw = StringBuilder()
         while (true) {
-            checkActive()
+            // 请求体已完整交出，仍为该请求接收回执，以便准确保存结果。
+            checkReceiptActive()
             val size = reader.read(chars)
             if (size < 0) break
             if (raw.length + size > 256 * 1024) return null
@@ -457,25 +563,45 @@ private fun isLivePhotoRejection(code: Int, description: String): Boolean {
     )
 }
 
+/** 首块写入前线路已变（failure 为空），或发送登记失败，原异常由发送循环在清理检查点后抛出。 */
+private class FirstGalleryWriteAborted(val failure: Exception? = null) : Exception(failure)
+
 /** 统计已交给连接的请求体字节。先累加再写入，写入失败的那一段也计入，判定偏保守。 */
-private class AttemptCountingOutput(private val out: OutputStream) : OutputStream() {
+private class AttemptCountingOutput(
+    private val out: OutputStream, private val timeout: GalleryTransferTimeout?, private val beforeWrite: () -> Unit,
+    private val startGalleryBody: (() -> Boolean)?
+) : OutputStream() {
     var attempted = 0L
         private set
 
+    private fun recordAttempt(length: Int) {
+        beforeWrite()
+        timeout?.checkDeadline()
+        if (attempted == 0L && length > 0 && startGalleryBody != null) {
+            val ready = try { startGalleryBody.invoke() } catch (error: Exception) { throw FirstGalleryWriteAborted(error) }
+            if (!ready) throw FirstGalleryWriteAborted()
+        }
+        attempted += length
+    }
+
     override fun write(b: Int) {
-        attempted++
+        recordAttempt(1)
         out.write(b)
+        timeout?.progressed()
     }
 
     override fun write(b: ByteArray, off: Int, len: Int) {
-        attempted += len
+        recordAttempt(len)
         out.write(b, off, len)
+        if (len > 0) timeout?.progressed()
     }
 
     override fun flush() = out.flush()
 
     override fun close() = out.close()
 }
+
+private data class VideoIdentity(val name: String, val mime: String, val bytes: Long)
 
 private data class DeliveryReceipt(
     val ok: Boolean?,
@@ -485,7 +611,8 @@ private data class DeliveryReceipt(
     val description: String,
     val chatId: Long?,
     val method: String?,
-    val documentBytes: Long?
+    val documentBytes: Long?,
+    val video: VideoIdentity?
 ) {
     fun confirmedRejection(http: Int): Int? {
         if (ok != false || messageId != null) return null
@@ -509,6 +636,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var chatId: Long? = null
         var method: String? = null
         var documentBytes: Long? = null
+        var video: VideoIdentity? = null
         reader.readUniqueFields { name ->
             when (name) {
                 "ok" -> {
@@ -540,6 +668,32 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                                 require(method == null && reader.peek() == JsonToken.STRING && reader.nextString().isNotBlank())
                                 method = "sendMessage"
                             }
+                            "video" -> {
+                                require(method == null)
+                                var fileId = ""
+                                var fileName: String? = null
+                                var mime: String? = null
+                                var size: Long? = null
+                                reader.readUniqueFields { key ->
+                                    when (key) {
+                                        "file_id", "file_name", "mime_type" -> {
+                                            require(reader.peek() == JsonToken.STRING)
+                                            val value = reader.nextString()
+                                            when (key) {
+                                                "file_id" -> fileId = value
+                                                "file_name" -> fileName = value
+                                                else -> mime = value
+                                            }
+                                        }
+                                        "file_size" -> size = reader.readWholeNumber().also { require(it >= 0) }
+                                        else -> reader.skipValue()
+                                    }
+                                }
+                                require(fileId.isNotBlank())
+                                method = "video"
+                                if (fileName != null && mime != null && size != null)
+                                    video = VideoIdentity(checkNotNull(fileName), checkNotNull(mime), checkNotNull(size))
+                            }
                             else -> reader.skipValue()
                         }
                     }
@@ -558,7 +712,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
             }
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
-        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes)
+        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes, video)
     }
 } catch (_: IOException) {
     null

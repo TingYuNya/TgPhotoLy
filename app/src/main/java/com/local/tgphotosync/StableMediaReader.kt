@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -37,35 +38,35 @@ internal class StableMediaReader(private val context: Context) {
 
     fun read(item: MediaItem, access: GalleryAttachmentAccess, consume: (InputStream) -> Unit) {
         if (!item.matchesMediaIndex(context)) throw changed()
-        val before = revision(item.uri)
+        val before = revision(item)
         if (before.name != item.name || before.modified != item.modified || before.indexedSize != item.size ||
             (before.generation != null && item.generationModified != null && before.generation != item.generationModified)) {
             throw changed()
         }
-        val input = try {
+        val fullAccess = { MainActivity.hasFullMediaAccess(context) }
+        val opened = readFromGalleryProvider(fullAccess) {
             context.contentResolver.openInputStream(access.source(item.uri)) ?: throw MediaFailure("无法打开媒体。")
-        } catch (_: UnsupportedOperationException) {
-            throw MediaFailure("系统无法按所选方式提供此附件，请在设置中核对附件方式后重试。", code = "MEDIA-PERMISSION")
-        } catch (_: IOException) {
-            throw MediaFailure("无法打开媒体，原文件可能已移除。")
-        } catch (error: SecurityException) {
-            if (!MainActivity.hasFullMediaAccess(context)) throw error
-            throw MediaFailure("系统禁止读取此文件，请核对文件是否仍在共享相册。", code = "MEDIA-PERMISSION")
+        }
+        val input = object : FilterInputStream(opened) {
+            override fun read(): Int = readFromGalleryProvider(fullAccess) { opened.read() }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                readFromGalleryProvider(fullAccess) { opened.read(buffer, offset, length) }
         }
         try {
             consume(input)
         } finally {
-            try { input.close() } catch (_: IOException) { }
+            try { input.close() } catch (_: IOException) { } catch (_: IllegalStateException) { }
         }
         // 索引大小可能与应用可读取的字节数不同。只比较同一个索引行的读取前后状态。
-        if (access != GalleryAttachmentAccess.current(context) || revision(item.uri) != before || !item.matchesMediaIndex(context)) {
+        if (access != GalleryAttachmentAccess.current(context) || revision(item) != before || !item.matchesMediaIndex(context)) {
             throw changed()
         }
     }
 
     private fun changed() = MediaFailure("相册中的文件仍在更新，请等手机保存完成后重试。", code = "MEDIA-CHANGED")
 
-    private fun revision(uri: Uri): Revision {
+    private fun revision(item: MediaItem): Revision {
+        val uri = item.uri
         val basic = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.SIZE)
         val cursor = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -86,7 +87,8 @@ internal class StableMediaReader(private val context: Context) {
         return cursor.use {
             if (!it.moveToFirst()) throw changed()
             val generation = it.getColumnIndex(MediaStore.MediaColumns.GENERATION_MODIFIED)
-            Revision(it.getString(0).orEmpty(), it.getLong(1), it.getLong(2),
+            // 按与扫描器相同的规则命名。部分媒体提供方不返回展示名称，但内容 URI 仍可正常读取。
+            Revision(galleryDisplayName(it.getString(0), item.image, android.content.ContentUris.parseId(uri)), it.getLong(1), it.getLong(2),
                 if (generation >= 0 && !it.isNull(generation)) it.getLong(generation) else null)
         }
     }
@@ -102,5 +104,25 @@ internal class StableMediaReader(private val context: Context) {
                 resolver.query(uri, columns, "${MediaStore.MediaColumns.IS_PENDING} IS NOT 1", null, null)
             else -> resolver.query(uri, columns, null, null, null)
         }
+    }
+}
+
+/** 仅包围本机媒体提供方的调用。单条 URI 不可读时继续其他文件，全局相册授权撤销时仍立即停发。 */
+internal inline fun <T> readFromGalleryProvider(fullAccess: () -> Boolean, read: () -> T): T {
+    try {
+        return read()
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (_: UnsupportedOperationException) {
+        throw MediaFailure("系统无法按所选方式提供此附件，请在设置中核对附件方式后重试。", code = "MEDIA-PERMISSION")
+    } catch (error: SecurityException) {
+        if (!fullAccess()) throw error
+        throw MediaFailure("系统禁止读取此文件，请核对文件是否仍在共享相册。", code = "MEDIA-PERMISSION")
+    } catch (_: IllegalArgumentException) {
+        throw MediaFailure("系统相册暂时无法打开此文件，请等待相册索引更新。", code = "MEDIA-READ")
+    } catch (_: IllegalStateException) {
+        throw MediaFailure("系统相册暂时未能提供此文件，请等待保存完成。", code = "MEDIA-READ")
+    } catch (_: IOException) {
+        throw MediaFailure("无法读取此媒体，文件可能尚未保存完成或已移除。", code = "MEDIA-READ")
     }
 }

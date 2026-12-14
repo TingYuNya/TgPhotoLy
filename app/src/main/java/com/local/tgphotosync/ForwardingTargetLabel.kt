@@ -47,6 +47,5 @@ internal fun Context.savedForwardingTargetLabel(id: String): String {
     val photo = historical?.unified?.takeIf { it.chatId.toString() == id }
         ?: historical?.years?.values?.firstOrNull { it.chatId.toString() == id }
     if (photo != null) return forwardingTargetLabel(photo.homeDisplayAddress(), id, photo.title)
-    val recording = HistoricalRecordingSettings.savedDestination(this)?.takeIf { it.id == id }
-    return forwardingTargetLabel(recording?.address ?: id, id, recording?.title)
+    return forwardingTargetLabel(id, id)
 }

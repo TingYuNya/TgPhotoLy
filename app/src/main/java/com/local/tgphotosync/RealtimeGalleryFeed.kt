@@ -8,6 +8,30 @@ import android.os.SystemClock
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
+internal data class RealtimeCandidates(val live: List<MediaItem>, val uncertain: Int, val backfillCount: Int)
+
+/** 先按相册基准拦截，再由服务按接收方排队。回填计数是待核对总数的一部分。 */
+internal fun RealtimeMediaBoundary.Snapshot.realtimeCandidates(
+    items: List<MediaItem>, ambiguous: Set<String>, previouslyUncertain: Set<String>, checkActive: () -> Unit
+): RealtimeCandidates {
+    val live = ArrayList<MediaItem>()
+    val uncertain = previouslyUncertain.toMutableSet()
+    var backfillCount = 0
+    for (item in items) {
+        checkActive()
+        if (item.id in ambiguous) uncertain.add(item.id)
+        else when (classify(item)) {
+            RealtimeMediaScope.LIVE -> { live.add(item); uncertain.remove(item.id) }
+            RealtimeMediaScope.UNVERIFIED -> {
+                uncertain.add(item.id)
+                if (isBackfill(item)) backfillCount++
+            }
+            RealtimeMediaScope.HISTORY -> Unit
+        }
+    }
+    return RealtimeCandidates(live, uncertain.size, backfillCount)
+}
+
 /** 相册监听单独运行。完整基准和发送账本落盘，内存快照可在恢复时从系统相册重建。 */
 internal class RealtimeGalleryFeed(
     private val context: Context,
@@ -16,10 +40,12 @@ internal class RealtimeGalleryFeed(
     private val includeHistory: Boolean,
     private val publish: (Frame) -> Unit,
     private val report: (String) -> Unit,
-    private val fatal: (Exception) -> Unit
+    private val fatal: (Exception) -> Unit,
+    private val publicationLock: Any
 ) : AutoCloseable {
     data class Frame(val gallery: GalleryScan, val scope: RealtimeMediaBoundary.Snapshot,
-        val ambiguous: Set<String>, val live: List<MediaItem>, val uncertain: Int)
+        val ambiguous: Set<String>, val live: List<MediaItem>, val uncertain: Int, val liveVersion: Long,
+        val backfillCount: Int = 0)
 
     private data class Inventory(val volumes: List<GalleryVolume>, val history: List<MediaItem>,
         val uncertain: Set<String>, val ambiguous: Set<String>)
@@ -113,17 +139,8 @@ internal class RealtimeGalleryFeed(
         if (includeHistory && counts == null) return
         val ambiguous = if (legacy) db.reconcileGalleryKeys(result, scope) + counts?.ambiguous.orEmpty()
             else emptySet()
-        val live = ArrayList<MediaItem>()
-        val uncertain = counts?.uncertain.orEmpty().toMutableSet()
-        for (item in result.items) {
-            cancel.throwIfCanceled()
-            if (item.id in ambiguous) uncertain.add(item.id)
-            else when (scope.classify(item)) {
-                RealtimeMediaScope.LIVE -> { live.add(item); uncertain.remove(item.id) }
-                RealtimeMediaScope.UNVERIFIED -> uncertain.add(item.id)
-                RealtimeMediaScope.HISTORY -> Unit
-            }
-        }
+        val (live, uncertain, backfillCount) = scope.realtimeCandidates(
+            result.items, ambiguous, counts?.uncertain.orEmpty(), cancel::throwIfCanceled)
         val mounted = result.volumes.mapTo(HashSet()) { it.name }
         val items = if (!includeHistory) live else {
             val old = counts?.history.orEmpty().filter {
@@ -136,9 +153,11 @@ internal class RealtimeGalleryFeed(
         val gallery = GalleryScan(items, totals, false, result.unavailable)
         val previous = latest
         if (previous == null || previous.gallery != gallery || previous.ambiguous != ambiguous ||
-            previous.live != live || previous.uncertain != uncertain.size) {
-            val frame = Frame(gallery, scope, ambiguous, live, uncertain.size)
-            latest = frame
+            previous.live != live || previous.uncertain != uncertain || previous.backfillCount != backfillCount) {
+            val liveVersion = if (previous == null) 1L else if (previous.live == live) previous.liveVersion
+                else previous.liveVersion + 1L
+            val frame = Frame(gallery, scope, ambiguous, live, uncertain, liveVersion, backfillCount)
+            synchronized(publicationLock) { latest = frame }
             publish(frame)
             if (!includeHistory && !legacy && recovered.isEmpty() && previous?.live != live) inventories.offer(Unit)
         }

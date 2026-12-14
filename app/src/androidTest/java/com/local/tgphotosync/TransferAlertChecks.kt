@@ -2,6 +2,7 @@ package com.local.tgphotosync
 
 import android.app.Instrumentation
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -42,7 +43,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             check(store.latest() == null) { "A request in flight must stay quiet" }
             gallery.savePendingDiagnostic(held, "[SEND-UNKNOWN] [NET-TIMEOUT] 等待 Telegram 回执超时")
             val ambiguous = checkNotNull(store.latest())
-            check(ambiguous.diagnostic?.contains("NET-TIMEOUT") == true && ambiguous.status == "pending")
+            check(ambiguous.diagnostic?.contains("NET-TIMEOUT") == true && ambiguous.status == "pending" && !ambiguous.automatic)
             check(store.dismiss(ambiguous) && store.dismiss(ambiguous))
             check(TransferAlertStore(isolated).latest() == null && gallery.getPendingDeliveryKeys().size == 1)
             check(gallery.resolvePendingDelivery(held, delivered = false, scope = LogMediaScope.REALTIME))
@@ -51,6 +52,21 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             gallery.savePendingDiagnostic(retried, "[SEND-UNKNOWN] [NET-TIMEOUT] 等待 Telegram 回执超时")
             check(store.latest()?.id == retried)
             check(gallery.resolvePendingDelivery(retried, delivered = true, scope = LogMediaScope.REALTIME))
+            check(store.latest() == null)
+            // A 无权限时 B 的成功回执不能抹掉 A 的失败；A 随后收到才移除提醒。
+            val partial = MediaItem("img_two_dest", Uri.EMPTY, "two-windows.jpg", 600, 0, true)
+            val a = telegramChannelKey("offline-A")
+            val b = telegramChannelKey("offline-B")
+            gallery.saveGalleryDeliveryPlans(mapOf(partial.id to setOf(a, b)))
+            gallery.noteGalleryTransferFailure(partial, LogMediaScope.REALTIME, "[TG-403] 限制发帖", a)
+            fun received(target: String) {
+                val id = gallery.beginPendingDelivery(partial.id, partial.name, target, "2000-01-01", false,
+                    LogMediaScope.REALTIME, numericTarget = true, targetScoped = true)
+                check(gallery.resolvePendingDelivery(id, true, LogMediaScope.REALTIME, officialReceiptMs = System.currentTimeMillis()))
+            }
+            received(b)
+            check(store.recent().single().let { it.fileName == partial.name && it.status == "fail" && it.diagnostic!!.contains("TG-403") })
+            received(a)
             check(store.latest() == null)
         }
         output.putString("transfer_alert_identity", "PASS: newer failures/holds reappear; in-flight sends and manual stops stay quiet; resolution clears the alert")
@@ -105,7 +121,12 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             check(gallery.getSyncLog(LogMediaScope.HISTORY, "ok").isEmpty())
             check(gallery.getPendingDeliveryKeys().isEmpty())
         }
-        await("历史超限提醒") { activity.findViewById<View>(alertId).isShown && title().contains("超限") }
+        await("首页底部显示历史超限的文件名和原因") {
+            val card = activity.findViewById<View>(alertId)
+            val home = activity.findViewById<ViewGroup>(R.id.homeScrollContent)
+            card.isShown && home.getChildAt(home.childCount - 1) === card && title().contains("超限") &&
+                card.containsTransferText("oversized-fixture.mp4") && card.containsTransferText("[MEDIA-SIZE]")
+        }
         click(detailsId)
         await("历史跳过日志") {
             val log = activity.findViewById<View>(R.id.historyRecordsHost)
@@ -120,47 +141,72 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
 
         val pendingPhoto = SyncDbHelper(app).use { gallery ->
             gallery.beginPendingDelivery("img_hold_fixture", "held-fixture.jpg", "qa-route", "2000-01-01", false,
-                LogMediaScope.HISTORY).also {
+                LogMediaScope.HISTORY, numericTarget = true).also {
                 gallery.savePendingDiagnostic(it, "[SEND-UNKNOWN] [NET-TIMEOUT] 等待 Telegram 回执超时")
             }
         }
-        await("历史待核对警告") { activity.findViewById<View>(alertId).isShown && title().contains("待核对") }
+        await("历史补发提示") { activity.findViewById<View>(alertId).isShown && title().contains("等待自动补发") }
         click(detailsId)
-        await("历史待核对页面") {
+        await("历史补发页面") {
             val log = activity.findViewById<View>(R.id.historyRecordsHost)
-            log.isShown && log.containsTransferText("held-fixture.jpg") && log.containsTransferText("NET-TIMEOUT")
+            log.isShown && log.containsTransferText("held-fixture.jpg") && log.containsTransferText("NET-TIMEOUT") &&
+                log.containsTransferText("待自动补发") && !log.containsTransferText("允许重试")
         }
         SyncDbHelper(app).use { check(it.resolvePendingDelivery(pendingPhoto, false, LogMediaScope.HISTORY)) }
         click(R.id.btnNavigateUp)
         await("已处理的相册待核对消失") { !activity.findViewById<View>(alertId).isShown }
 
-        val recording = RecordingFile("aud_fixture", Uri.EMPTY, "transfer-fixture.m4a", 1024, 0)
-        RecordingJournal(app, live = true).use { it.put(recording, "-10000001", "fail", "[TG-403] 离线拒绝") }
-        await("实时录音提醒") { activity.findViewById<View>(alertId).isShown && title().startsWith("实时录音") }
-        click(detailsId)
-        await("实时录音错误日志") {
-            WindowInspector.getGlobalWindowViews().any {
-                it.containsTransferText("实时录音错误日志") && it.containsTransferText("transfer-fixture.m4a")
+        val keys = (1..4).map { "footer-gallery-$it" }
+        SyncDbHelper(app).use { gallery ->
+            keys.forEachIndexed { i, key ->
+                gallery.markRecord(key, "footer-${i + 1}.jpg", "fail",
+                    "[MEDIA-READ] offline-only-private-marker", LogMediaScope.REALTIME)
             }
         }
+        await("最近三项与更多日志") {
+            val card = activity.findViewById<View>(alertId)
+            card.isShown && card.containsTransferText("footer-4.jpg") && card.containsTransferText("footer-3.jpg") &&
+                card.containsTransferText("footer-2.jpg") && !card.containsTransferText("footer-1.jpg") &&
+                card.containsTransferText("目前无法读取原文件") && !card.containsTransferText("offline-only-private-marker") &&
+                activity.findViewById<View>(R.id.homeTransferAlertMore).isShown
+        }
+        onMain {
+            val more = activity.findViewById<View>(R.id.homeTransferAlertMore)
+            more.requestRectangleOnScreen(Rect(0, 0, more.width, more.height), true)
+        }
+        await("滚动到底部可点击完整入口") {
+            val more = activity.findViewById<View>(R.id.homeTransferAlertMore)
+            val visible = Rect()
+            more.getGlobalVisibleRect(visible) && visible.height() >= more.height - 1
+        }
+        click(R.id.homeTransferAlertMore)
+        await("完整日志类别") {
+            WindowInspector.getGlobalWindowViews().any { it.containsTransferText("要查看哪份日志") && it.containsTransferText("实时相册") }
+        }
         test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        onMain {
+            val rows = activity.findViewById<ViewGroup>(R.id.homeTransferAlertRows)
+            check(rows.getChildAt(0).performClick())
+        }
+        await("第二条直接打开实时相册日志") {
+            val page = activity.findViewById<View>(R.id.recordsScreen)
+            page.isShown && page.containsTransferText("footer-3.jpg")
+        }
+        click(R.id.btnNavigateUp)
+        await("返回展开的提醒清单") { activity.findViewById<View>(alertId).isShown }
         click(closeId)
-        await("录音提醒关闭") { !activity.findViewById<View>(alertId).isShown }
-        RecordingJournal(app, live = true).use {
-            it.put(recording, "-10000001", "pending", "请核对")
-            it.noteUnconfirmed(recording.id, "-10000001", UploadIssue.fromLegacyDetail("[SEND-UNKNOWN] [NET-TIMEOUT] 等待回执超时"))
+        await("只关闭当前照片，保留其他未完成项") {
+            val card = activity.findViewById<View>(alertId)
+            card.isShown && card.containsTransferText("footer-3.jpg") && !card.containsTransferText("footer-4.jpg")
         }
-        await("实时录音待核对") { activity.findViewById<View>(alertId).isShown && title().contains("待核对") }
-        click(detailsId)
-        await("精确录音回执") {
-            WindowInspector.getGlobalWindowViews().any {
-                it.containsTransferText("核对录音发送") && it.containsTransferText("transfer-fixture.m4a")
+        SyncDbHelper(app).use { gallery ->
+            keys.forEachIndexed { i, key ->
+                gallery.markRecord(key, "footer-${i + 1}.jpg", "ok", "", LogMediaScope.REALTIME)
             }
         }
-        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        RecordingJournal(app, live = true).use { it.resolve(recording.id, "-10000001", received = true) }
-        await("已收录音待核对消失") { !activity.findViewById<View>(alertId).isShown }
-        output.putString("transfer_alert_navigation", "PASS: home opens scoped history skips, gallery holds, and real-time recording errors and receipt review")
+        await("文件成功后底部区域收起") { !activity.findViewById<View>(alertId).isShown }
+
+        output.putString("transfer_alert_navigation", "PASS: home opens matching history skips and gallery holds and dismisses only the selected alert")
     } finally {
         test.finishPreviewTask(activity)
     }

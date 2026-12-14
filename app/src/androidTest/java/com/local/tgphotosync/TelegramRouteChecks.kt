@@ -5,7 +5,10 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Bundle
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -16,6 +19,7 @@ import java.net.URLConnection
 import java.net.URLStreamHandler
 import java.security.cert.Certificate
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
@@ -112,8 +116,15 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         var breakBodyAt: Int? = null
         var persistentBodyBreak: Int? = null
         var failOnClose = false
+        var blockedStep: String? = null
+        var steadyWrites = false
+        var steadyReceipt = false
+        var onDividerForm: ((String) -> Unit)? = null
+        var requestedDisconnects = 0
         val attempts = mutableListOf<TelegramRoute>()
         val writes = mutableListOf<TelegramRoute>()
+        // 打开输出流并不表示写出了请求体，单独记录首块数据交给了哪条线路。
+        val firstBlocks = mutableListOf<TelegramRoute>()
         URL.setURLStreamHandlerFactory { protocol -> if (protocol != "https") null else object : URLStreamHandler() {
             override fun openConnection(url: URL): URLConnection = error("未指定明确的传输路线")
             override fun openConnection(url: URL, proxy: Proxy): URLConnection {
@@ -123,24 +134,38 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
                     node
                 }
                 return object : HttpsURLConnection(url) {
+                    private val release = CountDownLatch(1)
+                    private val step = blockedStep
+                    private fun stall(at: String) {
+                        if (step != at) return
+                        check(release.await(5, TimeUnit.SECONDS)) { "相册请求在 $at 没有获释" }
+                        throw IOException("模拟系统中止无进展连接")
+                    }
                     override fun connect() {
                         attempts += route
                         check(!instanceFollowRedirects)
                         failConnect(route)
                     }
-                    override fun disconnect() {}
+                    override fun disconnect() {
+                        if (Thread.currentThread().name == "gallery-request-disconnect") requestedDisconnects++
+                        release.countDown()
+                    }
                     override fun usingProxy() = route == node
                     override fun getCipherSuite() = "offline-test"
                     override fun getLocalCertificates(): Array<Certificate>? = null
                     override fun getServerCertificates(): Array<Certificate> = emptyArray()
                     override fun getOutputStream(): java.io.OutputStream {
                         writes += route
+                        stall("open")
                         val limit = persistentBodyBreak ?: breakBodyAt
                         val closeFails = failOnClose
                         breakBodyAt = null
                         failOnClose = false
                         return object : ByteArrayOutputStream() {
                             override fun write(b: ByteArray, off: Int, len: Int) {
+                                if (len > 0 && size() == 0) firstBlocks += route
+                                stall("write")
+                                if (steadyWrites) Thread.sleep(100)
                                 if (limit != null && size() + len > limit) {
                                     super.write(b, off, limit - size())
                                     throw IOException("模拟上传途中断网")
@@ -148,15 +173,27 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
                                 super.write(b, off, len)
                             }
                             override fun close() {
+                                stall("close")
                                 if (closeFails) throw IOException("模拟请求体写完后断网")
+                                if (url.path.endsWith("/sendMessage")) onDividerForm?.invoke(toString("UTF-8"))
                             }
                         }
                     }
                     override fun getResponseCode(): Int {
+                        stall("receipt")
                         if (loseReceipt) throw IOException("模拟回执丢失")
                         return responseStatus
                     }
-                    override fun getInputStream() = (targetReplies[url.path.substringAfterLast('/')] ?: receipt).byteInputStream()
+                    override fun getInputStream(): InputStream {
+                        val input = (targetReplies[url.path.substringAfterLast('/')] ?: receipt).byteInputStream()
+                        if (!steadyReceipt) return input
+                        return object : FilterInputStream(input) {
+                            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                                Thread.sleep(100)
+                                return super.read(b, off, minOf(8, len))
+                            }
+                        }
+                    }
                     override fun getErrorStream() = receipt.byteInputStream()
                 }
             }
@@ -165,6 +202,7 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             settings.save(TelegramRouteConfig(mode, "127.0.0.1", 3128))
             attempts.clear()
             writes.clear()
+            firstBlocks.clear()
             failConnect = { if (it == unavailable) throw ConnectException("模拟建连失败") }
         }
         fun probe() = transport.connect(null, null) { it.requestMethod = "HEAD" }.also { it.connection.disconnect() }.route
@@ -256,7 +294,8 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
 
         // 请求体未写完就断开：不留待核对，退避后自动重发。快进时钟避免真实等待。
         var fakeNow = 0L
-        val fastRetry = TelegramConnectionRetry({}, now = { fakeNow += 600_000L; fakeNow })
+        val cooldowns = mutableListOf<String>()
+        val fastRetry = TelegramConnectionRetry({ it?.let(cooldowns::add) }, now = { fakeNow += 600_000L; fakeNow })
         var armed = 0
         var cleared = 0
         val retrying = TelegramSender(isolated, token, {}, {}, connectionRetry = fastRetry)
@@ -266,8 +305,9 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         loseReceipt = false
         receipt = TelegramReceiptFixtures.document(123, -10003)
         breakBodyAt = 40
-        uploadTracked("-10003")
-        check(writes.size == 2 && armed == 2 && cleared == 1)
+        val partial = runCatching { uploadTracked("-10003") }.exceptionOrNull()
+        check(partial is MediaFailure && partial.code == "NET-BODY" && cooldowns.isEmpty())
+        check(writes.size == 1 && armed == 1 && cleared == 1)
         set(TelegramRouteMode.DIRECT_ONLY)
         armed = 0
         cleared = 0
@@ -278,20 +318,82 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             persistentBodyBreak = null
         }
         check(exhausted is MediaFailure && exhausted.code == "NET-BODY" && exhausted.scope == FailureScope.ITEM)
-        check(writes.size == 3 && armed == 3 && cleared == 3) { "同一文件的残缺请求只能尝试三次，均应解除待核对" }
+        check(writes.size == 1 && armed == 1 && cleared == 1 && cooldowns.isEmpty()) { "相册坏件应立即让出队列，无全局冷却" }
         receipt = TelegramReceiptFixtures.document(124, -10203, 3)
         uploadTracked("-10203")
-        check(writes.size == 4 && armed == 4 && cleared == 3)
-        set(TelegramRouteMode.DIRECT_ONLY)
-        armed = 0
-        cleared = 0
-        receipt = TelegramReceiptFixtures.document(128, -10204)
-        retrying.sendDocument("-10204", "test.m4a", "", 3L, beforeTransmit = { armed++ },
-            definitelyNotDelivered = { cleared++ }, onRequestStart = { if (armed <= 3) breakBodyAt = 40 }) {
+        check(writes.size == 2 && armed == 2 && cleared == 1)
+        output.putString("gallery_body_retry_limit", "PASS: one interrupted gallery body immediately yielded without shared cooldown; the next document succeeded")
+        val bounded = TelegramSender(isolated, token, {}, {}, connectionRetry = fastRetry, galleryInactivityMs = 450)
+        for ((index, step) in listOf("open", "write", "close", "receipt").withIndex()) {
+            set(TelegramRouteMode.DIRECT_ONLY)
+            blockedStep = step
+            armed = 0
+            cleared = 0
+            val failure = try {
+                runCatching {
+                    bounded.sendDocument((-12020 - index).toString(), "picture.jpg", "", 3,
+                        beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ },
+                        galleryOriginal = true) { byteArrayOf(1, 2, 3).inputStream() }
+                }.exceptionOrNull()
+            } finally {
+                blockedStep = null
+            }
+            if (step in setOf("open", "write"))
+                check(failure is MediaFailure && failure.code == "NET-BODY" && cleared == 1)
+            else check(failure is DeliveryUnconfirmed && failure.diagnostic.contains("NET-TIMEOUT") && cleared == 0)
+            check(armed == 1 && writes.size == 1 && requestedDisconnects == index + 1)
+        }
+        // 总时长超过无进展阈值，但每次写入都有进展。这条新连接不应被上一项的定时器中止。
+        val steady = ByteArray(64 * 1024 * 8)
+        val transferTarget = -12025L
+        receipt = TelegramReceiptFixtures.document(123, transferTarget, steady.size.toLong())
+        steadyWrites = true
+        steadyReceipt = true
+        try {
+            bounded.sendDocument(transferTarget.toString(), "steady.jpg", "", steady.size.toLong(), galleryOriginal = true) {
+                steady.inputStream()
+            }
+        } finally {
+            steadyWrites = false
+            steadyReceipt = false
+        }
+        check(requestedDisconnects == 4)
+        output.putString("gallery_transfer_inactivity", "PASS: no progress opening, writing, closing and awaiting a receipt is isolated; slow progress completes; no stale timer")
+        val totalLimited = TelegramSender(isolated, token, {}, {}, connectionRetry = fastRetry,
+            galleryInactivityMs = 2_000, galleryTotalMs = 450)
+        // 请求体与回执各自每 100 毫秒产生进展；总时限仍应结束传输，并按请求是否已交完整决定是否清除记录。
+        for (slowBody in listOf(true, false)) {
+            set(TelegramRouteMode.DIRECT_ONLY)
+            armed = 0
+            cleared = 0
+            val target = if (slowBody) -12026L else -12027L
+            receipt = TelegramReceiptFixtures.document(125, target, steady.size.toLong())
+            steadyWrites = slowBody
+            steadyReceipt = !slowBody
+            val failure = try {
+                runCatching {
+                    totalLimited.sendDocument(target.toString(), "deadline.jpg", "", steady.size.toLong(),
+                        beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ },
+                        galleryOriginal = true) { steady.inputStream() }
+                }.exceptionOrNull()
+            } finally {
+                steadyWrites = false
+                steadyReceipt = false
+            }
+            if (slowBody) {
+                check(failure is MediaFailure && failure.code == "NET-BODY" && "总时限" in failure.reason && cleared == 1)
+            } else {
+                check(failure is DeliveryUnconfirmed && "NET-TIMEOUT" in failure.reason && "总时限" in failure.reason && cleared == 0)
+            }
+            check(armed == 1 && writes.size == 1)
+        }
+        val nextTarget = -12028L
+        receipt = TelegramReceiptFixtures.document(126, nextTarget, 3)
+        totalLimited.sendDocument(nextTarget.toString(), "next.jpg", "", 3, galleryOriginal = true) {
             byteArrayOf(1, 2, 3).inputStream()
         }
-        check(writes.size == 4 && armed == 4 && cleared == 3) { "录音应保留原有的分片重试预算" }
-        output.putString("gallery_body_retry_limit", "PASS: partial gallery body stopped after three attempts; the next document and a recording after three interruptions succeeded")
+        check(writes.size == 2)
+        output.putString("gallery_transfer_total_deadline", "PASS: continued writes and receipt reads reach the total deadline, preserve the correct delivery state, and the next photo succeeds")
         set(TelegramRouteMode.DIRECT_ONLY)
         armed = 0
         cleared = 0
@@ -319,6 +421,54 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         switchRoute.get(2, TimeUnit.SECONDS)
         check(attempts == listOf(direct, node) && writes == listOf(node) && armed == 2 && cleared == 1)
         output.putString("queued_route_change", "PASS: connected direct route wrote zero bodies; same file sent once via proxy")
+
+        val staged = File.createTempFile("route-gallery-", ".jpg", isolated.cacheDir)
+        try {
+            staged.writeBytes(byteArrayOf(1, 2, 3))
+            for (native in listOf(false, true)) {
+                set(TelegramRouteMode.DIRECT_ONLY)
+                armed = 0
+                cleared = 0
+                val target = if (native) -12030L else -12029L
+                receipt = if (native) TelegramReceiptFixtures.livePhoto(129, target)
+                    else TelegramReceiptFixtures.document(129, target, staged.length())
+                val checks = mutableListOf<TelegramRoute>()
+                val starts = mutableListOf<TelegramRoute>()
+                sendStagedPhotoOrDocument(retrying, target.toString(), staged.name, "", staged,
+                    MotionParts(1, 1, 2, "image/jpeg"), native, { armed++ }, { cleared++ },
+                    onStart = { starts += attempts.last() }, beforeGalleryAttempt = {
+                        checks += attempts.last()
+                        if (checks.size == 1) settings.save(TelegramRouteConfig(mode, "127.0.0.1", 3128))
+                    }) { _, _ -> error("首块前改线不应触发媒体重试") }
+                check(attempts == listOf(direct, node) && writes == attempts && checks == attempts)
+                check(armed == 2 && cleared == 1 && starts == listOf(node) && firstBlocks == listOf(node)) {
+                    "复核原件时切换线路，旧线路应清除检查点、零写入且不扣发送次数"
+                }
+            }
+        } finally {
+            staged.delete()
+        }
+        for (revoke in listOf(true, false)) {
+            set(TelegramRouteMode.DIRECT_ONLY)
+            armed = 0
+            cleared = 0
+            var authorized = true
+            var starts = 0
+            val guarded = TelegramSender(isolated, token, {}, {}, connectionRetry = fastRetry,
+                galleryInactivityMs = 450, beforeBodyWrite = { if (!authorized) throw InterruptedException() })
+            val failure = runCatching {
+                guarded.sendDocument(if (revoke) "-12031" else "-12032", "photo.jpg", "", 3L,
+                    beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ },
+                    onRequestStart = { starts++ }, galleryOriginal = true, beforeGalleryAttempt = {
+                        if (revoke) authorized = false else Thread.sleep(550)
+                    }) { byteArrayOf(1, 2, 3).inputStream() }
+            }.exceptionOrNull()
+            if (revoke) check(failure is InterruptedException)
+            else check(failure is MediaFailure && failure.code == "MEDIA-READ")
+            check(armed == 1 && cleared == 1 && starts == 0 && firstBlocks.isEmpty())
+        }
+        output.putString("gallery_preflight_route_change",
+            "PASS: documents and live photos only counted and wrote on the new route; revoked or timed-out checks wrote nothing")
 
         // 建连后另一频道触发 429，本通道闲置超过上限：旧连接不写请求体，清除检查点后重连，只发送一次。
         set(TelegramRouteMode.DIRECT_ONLY)
@@ -348,9 +498,68 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             responseStatus = status
             receipt = body
         }
+        val month = checkNotNull(dividerFor(java.time.LocalDate.of(2026, 12, 7), null))
+        val text = "🗓 【 2026年 12月 】\n2026年12月07日\n▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
+        val badHtml = """{"ok":false,"error_code":400,"description":"Bad Request: can't parse entities: invalid tag"}"""
+        for (i in 0..4) {
+            val chat = -11690L - i
+            setReceipt(400, badHtml)
+            var retries = 0
+            val forms = mutableListOf<Map<String, String>>()
+            onDividerForm = { raw ->
+                forms.add(raw.split('&').associate { pair ->
+                    pair.substringBefore('=') to java.net.URLDecoder.decode(pair.substringAfter('='), "UTF-8")
+                })
+                when {
+                    i == 0 && forms.size == 2 -> { responseStatus = 200; receipt = TelegramReceiptFixtures.text(11, chat) }
+                    i == 2 -> { responseStatus = 403; receipt = """{"ok":false,"error_code":403,"description":"Forbidden: CHAT_SEND_PLAIN_FORBIDDEN"}""" }
+                    i == 3 -> { responseStatus = 403; receipt = TelegramReceiptFixtures.forbidden }
+                    i == 4 -> { responseStatus = 200; receipt = TelegramReceiptFixtures.text(11, chat - 1) }
+                }
+            }
+            val error = try {
+                runCatching {
+                    sender.sendDivider(chat.toString(), month, { armed++ }, { cleared++ }) { stage, issue ->
+                        check(stage == UploadLogStage.DIVIDER && issue.code == "TG-400")
+                        retries++
+                    }
+                }.exceptionOrNull()
+            } finally { onDividerForm = null }
+            check(forms.first()["parse_mode"] == "HTML" && forms.first()["text"] == month)
+            check(forms.all { it["chat_id"] == chat.toString() })
+            if (i <= 1) check(forms.size == 2 && "parse_mode" !in forms.last() && forms.last()["text"] == text && retries == 1)
+            else check(forms.size == 1 && retries == 0)
+            check(armed == forms.size && cleared == when (i) { 1 -> 2; 4 -> 0; else -> 1 })
+            check(when (i) {
+                0 -> error == null
+                1, 2 -> error is OptionalDividerRejected
+                3 -> error is MediaFailure && error.scope == FailureScope.CHANNEL
+                else -> error is DeliveryUnconfirmed
+            })
+        }
+        output.putString("optional_divider_receipt", "PASS: exact dates preserved on plain retry; only explicit text failures are optional; unknown receipts and general posting forbidden retained")
         setReceipt(200, TelegramReceiptFixtures.document(876, -10006, 3))
         uploadTracked("-10006")
         check(writes.size == 1 && armed == 1 && cleared == 0)
+
+        // 已核验的同会话、视频原名、媒体类型和精确大小缺一不可；发送照片时不能凭视频回执确认。
+        val videoChat = -1_000_123_456_780L
+        val videoName = "VID_摄像_001.mp4"
+        fun videoReply(id: Long, name: String, bytes: Int, mime: String) =
+            """{"ok":true,"result":{"message_id":876,"chat":{"id":$id},"video":{"file_id":"fixture","file_name":"$name","file_size":$bytes,"mime_type":"$mime"}}}"""
+        for (i in 0..5) {
+            val id = videoChat - i
+            setReceipt(200, videoReply(if (i == 1) id - 1 else id, if (i == 2) "different.mp4" else videoName,
+                if (i == 3) 4 else 3, if (i == 4) "video/quicktime" else "video/mp4"))
+            val problem = runCatching {
+                retrying.sendDocument(id.toString(), videoName, "", 3L, beforeTransmit = { armed++ },
+                    definitelyNotDelivered = { cleared++ }, galleryOriginal = true, videoMime = "video/mp4".takeIf { i != 5 }) {
+                    byteArrayOf(1, 2, 3).inputStream()
+                }
+            }.exceptionOrNull()
+            check(if (i == 0) problem == null else problem is DeliveryUnconfirmed)
+            check(writes.size == 1 && armed == 1 && cleared == 0)
+        }
 
         setReceipt(200, TelegramReceiptFixtures.document(0, -10007))
         val scheduled = runCatching { uploadTracked("-10007") }.exceptionOrNull()

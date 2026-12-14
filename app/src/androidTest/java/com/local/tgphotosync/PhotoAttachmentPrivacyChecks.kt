@@ -56,6 +56,9 @@ internal fun checkPhotoAttachmentPrivacy(test: Instrumentation, output: Bundle) 
         val systemBytes = checkNotNull(resolver.openInputStream(item.uri)).use { it.readBytes() }
         val reader = StableMediaReader(context)
         val annotations = MediaAnnotations(context)
+        check(optionalExifValue<String> { throw IllegalStateException("模拟厂商拒绝读取附加信息") } == null)
+        check(runCatching { optionalExifValue<String> { throw java.util.concurrent.CancellationException() } }
+            .exceptionOrNull() is java.util.concurrent.CancellationException)
         for (original in listOf(false, true)) {
             GalleryAttachmentAccess.select(context, original)
             val access = GalleryAttachmentAccess.current(context)

@@ -130,6 +130,9 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
                 val stages = listOf(trace.discoveredMs, checkNotNull(trace.readableMs),
                     checkNotNull(trace.requestMs), checkNotNull(trace.receiptMs))
                 check(stages == stages.sorted())
+                if (result.fileName != names.last()) {
+                    check(stages[2] - stages[0] >= 10_000L) { "实时照片提前上传: $stages" }
+                }
             }
             check(TelegramRouteSettings(ctx).lastUploadRoute() == TelegramRoute.DIRECT)
         }
@@ -143,7 +146,7 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
             val destination = RealtimeSyncSettings.activeConfig(ctx).channels.values
             val visible = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
                 .joinToString(" ") { publicNotice.extras.getCharSequence(it)?.toString().orEmpty() }
-            check("TgPhotoLy" in visible && names.none { it in visible })
+            check(visible.trim() == "Syncing media in real time" && names.none { it in visible })
             check(destination.none { it in visible } && "OnlyForOfflineFixture" !in visible)
             // 解锁后在通知栏仍可暂停。
             notice.actions.orEmpty().first { it.actionIntent != null && "暂停" in it.title }.actionIntent.send()

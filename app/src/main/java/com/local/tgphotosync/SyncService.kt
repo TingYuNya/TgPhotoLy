@@ -49,6 +49,7 @@ internal data class SyncSnapshot(
     val realtimeUploadedImages: Int = 0,
     val realtimeUploadedVideos: Int = 0,
     val realtimeScanSummary: String = "",
+    val backfillCount: Int = 0,
     val pendingReviewTargets: Int = 0,
     val waitingForReceiptReview: Boolean = false,
     val rejectedTargets: Int = 0,
@@ -211,6 +212,7 @@ class SyncService : BackupForegroundService() {
         if (feed != null) feed.refresh() else events.offer(Unit)
     }
     private val rebuildQueue = AtomicBoolean()
+    private val rejectedTextDividers = ConcurrentHashMap.newKeySet<Pair<String, String>>()
     private val stateLock = Any()
     // Scheduler order is already oldest first (including stable tie breaking). Parallel workers update only their own row.
     private var queueItems = MediaQueueTraceIndex()
@@ -240,6 +242,7 @@ class SyncService : BackupForegroundService() {
     private val senders = ConcurrentHashMap.newKeySet<TelegramSender>()
     private val recentFailureNotices = HashMap<Pair<LogMediaScope, String>, Long>()
     private var nextProgressNotification = 0L
+    private var lastNoticeRealtime = false
     private var registered = false
     private var networkRegistered = false
     @Volatile private var stopReason = "已停止"
@@ -272,9 +275,21 @@ class SyncService : BackupForegroundService() {
             }
         }, hasNetwork = { connectivity.activeNetwork != null })
     }
+    @Volatile private var catchUpBefore = System.currentTimeMillis() / 1000L
+    private val connectionGeneration = AtomicLong()
     private val networkObserver = object : ConnectivityManager.NetworkCallback() {
+        @Volatile var wasOffline = false
+
+        override fun onLost(network: Network) { wasOffline = true }
+
         override fun onAvailable(network: Network) {
             if (!stopped) {
+                // DATE_ADDED 仅精确到秒，恢复连接当秒也包含断网期间入库的文件。
+                if (wasOffline) {
+                    catchUpBefore = System.currentTimeMillis() / 1000L + 1
+                    connectionGeneration.incrementAndGet()
+                }
+                wasOffline = false
                 connectionRetry.retryNow()
                 events.offer(Unit)
             }
@@ -408,6 +423,7 @@ class SyncService : BackupForegroundService() {
             rules
         }
         try {
+            networkObserver.wasOffline = connectivity.activeNetwork == null
             connectivity.registerDefaultNetworkCallback(networkObserver)
             networkRegistered = true
         } catch (_: RuntimeException) {
@@ -415,6 +431,7 @@ class SyncService : BackupForegroundService() {
         }
         activeService = this
         manager.notify(NOTIFICATION, notification(snapshot.status))
+        lastNoticeRealtime = sessionMode == SyncMode.REALTIME_ONLY
         main.post(checkBackgroundAccess)
         events.offer(Unit)
         task = queue.submit {
@@ -468,12 +485,63 @@ class SyncService : BackupForegroundService() {
         val item: MediaItem, val local: LocalDateTime, val target: String?, val channelKey: String?,
         val realtimeRevision: Long?,
         val logScope: LogMediaScope, val historyObservation: Long?, val review: GalleryReviewRequest? = null,
-        val targetScoped: Boolean = false
+        val targetScoped: Boolean = false, val queuedAtResume: Boolean = false,
+        val liveSlot: LiveQueueSlot? = null
     ) {
         val queueId: String get() = if (targetScoped) "${item.id}:$channelKey" else item.id
     }
 
+    private val liveOrder = compareBy<RoutedItem> { checkNotNull(it.liveSlot).modified }
+        .thenBy { checkNotNull(it.liveSlot).rowId }.thenBy { it.item.id }
+    // 队首发布与第一字节记次共用一把锁。一个快照中的同目标工作本来就按顺序执行。
+    private val liveOrderLock = Object()
+    private class LiveOrderSnapshot(sorted: List<RoutedItem>, holds: DeliveryHolds, val liveVersion: Long) {
+        private val lanes = HashMap<String, LinkedHashMap<String, RoutedItem>>()
+        private val held = HashMap<Pair<String, String>, MediaItem>()
+        init {
+            for (e in sorted) {
+                val key = checkNotNull(e.channelKey)
+                // 写首块前本次请求已建立检查点。仍在扫描结果中的原件并未因此离队。
+                if (holds.hasHold(e.item.id, key)) held[key to e.item.id] = e.item
+                else lanes.getOrPut(key) { LinkedHashMap() }[e.item.id] = e
+            }
+        }
+
+        fun stillIncludes(entry: RoutedItem): Boolean {
+            val key = checkNotNull(entry.channelKey)
+            return (lanes[key]?.get(entry.item.id)?.item ?: held[key to entry.item.id]) == entry.item
+        }
+
+        fun hasNewPredecessor(entry: RoutedItem, previous: LiveOrderSnapshot, order: Comparator<RoutedItem>): Boolean {
+            val key = checkNotNull(entry.channelKey)
+            val original = previous.lanes[key]
+            for ((id, candidate) in lanes[key].orEmpty()) {
+                if (order.compare(candidate, entry) >= 0) break
+                // 此工作批次原本就排在前面的项已经处理过，旧快照可能暂时还显示它们。
+                val earlier = original?.get(id) ?: return true
+                if (order.compare(earlier, entry) >= 0) return true
+            }
+            return false
+        }
+    }
+    private var liveOrderSnapshot: LiveOrderSnapshot? = null
+    private class EarlierLiveItemQueued : InterruptedException()
+
+    // 扫描线程已发现新件时，等调度线程把这一批按来源和目标排好。超时即让位，不占用发送次数。
+    private fun awaitLiveOrder() = synchronized(liveOrderLock) {
+        val required = liveFeed?.latest?.liveVersion ?: throw SyncPhaseChanged()
+        val deadline = SystemClock.elapsedRealtime() + 2_000L
+        while (checkNotNull(liveOrderSnapshot).liveVersion < required) {
+            checkActive()
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0L) throw EarlierLiveItemQueued()
+            events.offer(Unit)
+            liveOrderLock.wait(remaining)
+        }
+    }
+
     private class DividerTargetRejected(val failure: MediaFailure) : Exception(failure)
+    private class RetryGalleryConnection(val issue: UploadIssue, val stage: UploadLogStage = UploadLogStage.CONNECT) : Exception()
 
     private class RealtimeRouteChanged : InterruptedException()
     private class GalleryReviewChanged : InterruptedException()
@@ -490,10 +558,16 @@ class SyncService : BackupForegroundService() {
         // 不明确的回执只保留本件。别名和旧版归档成员不能辨别两个接收方时，
         // 对这同一件跨目标防重；不影响任何其他照片或视频。
         private val pairs = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+        private val retries = mutableMapOf<Pair<String, String>, Long>()
         private val legacyMedia = ConcurrentHashMap<String, String>()
         private val relevant = ConcurrentHashMap.newKeySet<String>()
         init {
             for (attempt in attempts) {
+                if (attempt.retryId != null && attempt.channelKey in activeChannels) {
+                    retries[attempt.mediaId to attempt.channelKey] = attempt.retryId
+                    if (!attempt.targetScoped) legacyMedia[attempt.mediaId] = attempt.channelKey
+                    continue
+                }
                 pairs.add(attempt.mediaId to attempt.channelKey)
                 if (!attempt.targetScoped || !attempt.numericTarget || hasAliases) {
                     legacyMedia[attempt.mediaId] = attempt.channelKey
@@ -505,12 +579,15 @@ class SyncService : BackupForegroundService() {
         val count: Int get() = relevant.size
 
         fun blocks(mediaId: String, channelKey: String?): Boolean {
+            if (retryId(mediaId, channelKey) != null) return false
             legacyMedia[mediaId]?.let { relevant.add(it) }
             return hasHold(mediaId, channelKey)
         }
 
-        fun hasHold(mediaId: String, channelKey: String?): Boolean =
-            hasLegacyAttempt(mediaId) || (channelKey != null && (mediaId to channelKey) in pairs)
+        fun retryId(mediaId: String, channelKey: String?): Long? = channelKey?.let { retries[mediaId to it] }
+
+        fun hasHold(mediaId: String, channelKey: String?): Boolean = retryId(mediaId, channelKey) == null &&
+            (hasLegacyAttempt(mediaId) || (channelKey != null && (mediaId to channelKey) in pairs))
 
         fun hasLegacyAttempt(mediaId: String): Boolean = legacyMedia.containsKey(mediaId)
 
@@ -521,7 +598,12 @@ class SyncService : BackupForegroundService() {
         }
     }
 
-    internal data class ChangingFile(val attempts: Int, val retryAt: Long) {
+    internal data class ChangingFile(val attempts: Int, val retryAt: Long, val target: String? = null,
+        val waitingForNetwork: Long? = null) {
+        fun onConnectionChange(generation: Long): ChangingFile =
+            if (waitingForNetwork != null && generation > waitingForNetwork) copy(retryAt = 0L, waitingForNetwork = null)
+            else this
+
         companion object {
             private val delaysMs = longArrayOf(2_000L, 6_000L, 18_000L)
 
@@ -529,10 +611,19 @@ class SyncService : BackupForegroundService() {
                 failureCode == "MEDIA-CHANGED" || failureCode == "MEDIA-EMPTY" || failureCode == "MEDIA-READ"
 
             fun next(previous: ChangingFile?, failureCode: String, now: Long): ChangingFile? {
+                if (failureCode == "MEDIA-CORRUPT" || failureCode == "MEDIA-INCOMPLETE") {
+                    // 只重新读取一次，尚未发送到网络，不消耗上传次数。
+                    return if (previous == null) ChangingFile(1, now + 2_000L) else null
+                }
                 if (!canWaitForChange(failureCode)) return null
                 val attempts = previous?.attempts ?: 0
                 val delay = delaysMs.getOrNull(attempts) ?: return null
                 return ChangingFile(attempts + 1, now + delay)
+            }
+
+            fun afterNetworkError(previous: ChangingFile?, now: Long): ChangingFile {
+                val attempts = (previous?.attempts ?: 0).coerceAtMost(4)
+                return ChangingFile(attempts + 1, now + (5_000L shl attempts).coerceAtMost(60_000L))
             }
         }
     }
@@ -584,7 +675,10 @@ class SyncService : BackupForegroundService() {
             return PhaseResult.CHANGED
         }
         val scanner = GalleryScanner(this)
+        rejectedTextDividers.clear()
         val changing = ConcurrentHashMap<String, ChangingFile>()
+        val networkRetries = ConcurrentHashMap<String, ChangingFile>()
+        var observedConnection = connectionGeneration.get()
         val blocked = ConcurrentHashMap<String, String>()
         val authProblem = AtomicReference<String?>(null)
         val workers = Executors.newFixedThreadPool(rules.maxChannels)
@@ -593,6 +687,18 @@ class SyncService : BackupForegroundService() {
         val rate = TelegramRateGate(this)
         val discovery = MediaTraceDiscovery(db)
         val historyObservations = HashMap<String, Long>()
+        val settleDeadlines = HashMap<String, Long>()
+        fun settleRemaining(entry: RoutedItem): Long {
+            if (!entry.item.image) return 0
+            val firstSeen = entry.liveSlot?.discovered ?: return 0
+            val now = SystemClock.elapsedRealtime()
+            val deadline = settleDeadlines.getOrPut(entry.item.id) {
+                val age = (System.currentTimeMillis() - firstSeen).coerceIn(0L, LIVE_IMAGE_SETTLE_MS)
+                now + LIVE_IMAGE_SETTLE_MS - age
+            }
+            return (deadline - now).coerceAtLeast(0L)
+        }
+        var resumeBacklog: Set<String>? = null
         val historicalKeys = config.channels.filterKeys { config.unified || it != "default" }
             .values.associateWith(::telegramChannelKey)
         OriginalMediaStage.prune(cacheDir)
@@ -609,11 +715,12 @@ class SyncService : BackupForegroundService() {
             val zone = ZoneId.systemDefault()
             val routes = LiveForwardRoutes.photoRoutes(this, restoring)
             val excluded = frame.live.count {
-                val year = Instant.ofEpochSecond(it.modified).atZone(zone).year
+                val year = Instant.ofEpochSecond(it.savedSecondOr(System.currentTimeMillis() / 1000)).atZone(zone).year
                 !rules.allows(year, it.image, screenshot = false) || routes.targetsFor(it.origin, year).isEmpty()
             }
             val summary = getString(R.string.realtime_scan_summary, images, frame.live.size - images, excluded, frame.uncertain)
             change { it.copy(scanned = true, total = if (realtimeOnly) frame.live.size else it.total, realtimeScanSummary = summary,
+                backfillCount = frame.backfillCount,
                 imageCount = frame.gallery.volumes.sumOf { v -> v.images },
                 videoCount = frame.gallery.volumes.sumOf { v -> v.videos }) }
             notifyStatus(force = true)
@@ -621,7 +728,7 @@ class SyncService : BackupForegroundService() {
         }, { message -> change { it.copy(detail = message) }; notifyStatus(force = true) }, { error ->
             finishWith(if (error is SecurityException) "[MEDIA-PERMISSION] 请检查完整相册权限。"
                 else "[MEDIA-INDEX] 实时检测中断，请重新开启同步。")
-        }) else null
+        }, publicationLock = liveOrderLock) else null
         liveFeed = feed
         try {
             feed?.start()
@@ -657,7 +764,15 @@ class SyncService : BackupForegroundService() {
                 }
                 if (rebuildQueue.getAndSet(false)) {
                     changing.clear()
+                    networkRetries.clear()
+                    rejectedTextDividers.clear()
                     blocked.clear()
+                }
+                val currentConnection = connectionGeneration.get()
+                if (currentConnection != observedConnection) {
+                    // 连接恢复只提前唤醒断网前等待建连的项目，保留补发标识及服务端限流时间。
+                    observedConnection = currentConnection
+                    networkRetries.replaceAll { _, retry -> retry.onConnectionChange(currentConnection) }
                 }
                 val lock = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:upload")
@@ -712,7 +827,6 @@ class SyncService : BackupForegroundService() {
                         checkedHistoryReads = true
                     }
                     val done = db.getDoneRecords(items = if (realtimeOnly) frame?.gallery?.items else null)
-                    if (changing.isNotEmpty()) changing.keys.retainAll(gallery.items.mapTo(HashSet()) { it.id })
                     val previouslyUnrouted = db.getUnroutedMedia()
                     val activeRoutes = if (historyOnly) historicalKeys else liveKeys
                     val savedTargets = ForwardingRoutes.load(this)
@@ -722,13 +836,15 @@ class SyncService : BackupForegroundService() {
                         savedTargets?.years?.values?.forEach { add(telegramChannelKey(it.chatId.toString())) }
                         savedTargets?.unified?.let { add(telegramChannelKey(it.chatId.toString())) }
                     }
-                    val holds = DeliveryHolds(db.getPendingDeliveryHolds(knownNumericChannels), activeRoutes.values.toSet(),
+                    val activeScope = if (historyOnly) LogMediaScope.HISTORY else LogMediaScope.REALTIME
+                    val holds = DeliveryHolds(db.getPendingDeliveryHolds(knownNumericChannels, activeScope), activeRoutes.values.toSet(),
                         activeRoutes.keys.any { it.startsWith('@') })
                     val retryScopes = db.getRetryScopes()
                     val pending = ArrayList<RoutedItem>()
                     val reviewRequests = db.galleryRequests()
                     val deliveryPlans = if (realtimeOnly) db.galleryDeliveryPlans(eligibleItems) else emptyMap()
-                    val targetFailures = if (realtimeOnly) db.galleryTargetFailures() else emptyMap()
+                    val oldNetworkFailures = mutableSetOf<Pair<String, String>>()
+                    val targetFailures = if (realtimeOnly) db.galleryTargetFailures(oldNetworkFailures) else emptyMap()
                     val newDeliveryPlans = LinkedHashMap<String, Set<String>>()
                     var total = 0
                     var uploaded = 0
@@ -746,6 +862,11 @@ class SyncService : BackupForegroundService() {
                         when (done[item.id]) { "ok", "skip" -> return false }
                         val year = Instant.ofEpochSecond(item.modified).atZone(zone).year
                         return config.historyTarget(year) != null && rules.allows(year, item.image, item.screenshot)
+                    }
+                    // 首次扫描只记已获授权、尚未发完的实时项，覆盖同秒暂停恢复和缺少 DATE_ADDED 的设备。
+                    if (frame != null && resumeBacklog == null) {
+                        resumeBacklog = frame.live.filter { done[it.id] == null || it.id in deliveryPlans }
+                            .mapTo(HashSet()) { it.id }
                     }
                     for (item in eligibleItems) {
                         checkActive()
@@ -777,7 +898,8 @@ class SyncService : BackupForegroundService() {
                             if (scope == RealtimeMediaScope.LIVE) liveFiltered++
                             continue
                         }
-                        val local = Instant.ofEpochSecond(item.modified).atZone(zone).toLocalDateTime()
+                        val savedTime = if (realtimeOnly) item.savedSecondOr(System.currentTimeMillis() / 1000) else item.modified
+                        val local = Instant.ofEpochSecond(savedTime).atZone(zone).toLocalDateTime()
                         val status = done[item.id]
                         val plan = deliveryPlans[item.id]
                         val failedKeys = targetFailures[item.id].orEmpty()
@@ -818,8 +940,9 @@ class SyncService : BackupForegroundService() {
                                         !holds.hasLegacyAttempt(item.id)
                                     if (plan == null && scoped) newDeliveryPlans[item.id] = targetKeys.toSet()
                                     val undelivered = targets.filter {
-                                        val key = liveKeys[it]
-                                        (plan == null || plan[key] == false) && key !in failedKeys
+                                        val key = liveKeys.getValue(it)
+                                        (plan == null || plan[key] == false) && (key !in failedKeys ||
+                                            (plan?.get(key) == false && (item.id to key) in oldNetworkFailures))
                                     }
                                     if (undelivered.isEmpty()) {
                                         if (!partialFailure) {
@@ -829,7 +952,9 @@ class SyncService : BackupForegroundService() {
                                     }
                                     for (target in undelivered) {
                                         pending.add(RoutedItem(item, local, target, liveKeys.getValue(target),
-                                            liveRoutes?.revision, logScope, null, targetScoped = scoped))
+                                            liveRoutes?.revision, logScope, null, targetScoped = scoped,
+                                            queuedAtResume = resumeBacklog?.contains(item.id) == true ||
+                                                (item.id to liveKeys.getValue(target)) in oldNetworkFailures))
                                     }
                                     continue
                                 }
@@ -859,19 +984,75 @@ class SyncService : BackupForegroundService() {
                         pending.add(RoutedItem(item, local, destination.target, telegramChannelKey(destination.target),
                             realtime.revision.takeIf { request.scope == LogMediaScope.REALTIME }, request.scope, null, request))
                     }
-                    if (reviewRequests.isNotEmpty()) pending.sortWith { a, b -> galleryOrder.compare(a.item, b.item) }
+                    // 补写中的照片可能暂时离开某个接收方的可发送列表，重新发布时修改时间还会改变。
+                    val dispatchedOrder = if (realtimeOnly) synchronized(liveOrderLock) {
+                        val entries = pending.map { it.item to checkNotNull(it.channelKey) }
+                        val slots = db.liveQueueSlots(entries, System.currentTimeMillis(), scanScope::confirmedNewDownload)
+                        val inFlight = activeUploads.flatMapTo(HashSet()) { it.ids }
+                        val terminal = db.liveQueueSkips(entries, inFlight)
+                        for (i in pending.indices) {
+                            val e = pending[i]
+                            val key = checkNotNull(e.channelKey)
+                            val id = e.item.id to key
+                            var slot = slots.getValue(id)
+                            val skip = terminal[id]
+                            if (skip != null && (!holds.hasHold(e.item.id, key) || skip.issue == "SEND-LIMIT")) {
+                                db.skipLiveTurn(e.item, key, skip)
+                                changing.remove(e.queueId)
+                                networkRetries.remove(e.queueId)
+                                slot = slot.copy(skipped = true)
+                            }
+                            pending[i] = e.copy(liveSlot = slot, local = Instant.ofEpochSecond(slot.modified).atZone(zone).toLocalDateTime())
+                            if (slot.skipped) {
+                                skipped++
+                                e.review?.let { db.endGalleryRequest(it, "此件已在原目标结束自动发送，请查看已有跳过日志。", "skip") }
+                            }
+                        }
+                        pending.removeAll { it.liveSlot?.skipped == true }
+                        pending.sortWith(liveOrder)
+                        LiveOrderSnapshot(pending, holds, checkNotNull(frame).liveVersion).also {
+                            liveOrderSnapshot = it
+                            liveOrderLock.notifyAll()
+                        }
+                    } else null
+                    val missingHeads = mutableMapOf<String, Long>()
+                    if (!realtimeOnly && reviewRequests.isNotEmpty()) pending.sortWith { a, b -> galleryOrder.compare(a.item, b.item) }
+                    if (changing.isNotEmpty() || networkRetries.isNotEmpty()) {
+                        val present = pending.mapTo(HashSet()) { it.queueId }
+                        val heads = HashSet<String>()
+                        for (waiting in listOf(changing, networkRetries)) {
+                            for ((id, retry) in waiting) {
+                                if (id in present) {
+                                    heads.add(id)
+                                    continue
+                                }
+                                val target = retry.target ?: continue
+                                val until = retry.retryAt + 15_000L
+                                if (until > lastScanAt) missingHeads[target] = until else waiting.remove(id, retry)
+                            }
+                        }
+                        // 已尝试的队首先于后来发现的文件。稳定排序保留其余项目的保存时间和同秒顺序。
+                        if (!realtimeOnly && heads.isNotEmpty()) pending.sortBy { it.queueId !in heads }
+                    }
+                    if (settleDeadlines.isNotEmpty()) settleDeadlines.keys.retainAll(pending.mapTo(HashSet()) { it.item.id })
                     val lanes = planChannelLanes(pending) { it.target }
                     // A scheduler wake can race the live feed's publication callback.
                     if (frame != null) discovery.observeLive(frame.live)
                     val now = SystemClock.elapsedRealtime()
                     val limitedUntil = if (pending.isEmpty()) 0L else now + rate.serverWaitRemainingMs()
                     val nextQueue = MediaQueueTraceIndex(pending.size)
+                    val ahead = mutableMapOf<String?, Int>()
                     for (entry in pending) {
                         val item = entry.item
                         if (holds.hasHold(item.id, entry.channelKey)) continue
+                        val prior = ahead[entry.channelKey] ?: 0
+                        ahead[entry.channelKey] = prior + 1
                         val reason = when {
                             entry.target != null && blocked.containsKey(entry.target) -> blocked[entry.target].orEmpty()
-                            (changing[item.id]?.retryAt ?: 0) > now -> "本机文件尚未稳定可读，等待重新读取"
+                            settleRemaining(entry) > 0L -> "新图片已发现，等待满 10 秒"
+                            (changing[entry.queueId]?.retryAt ?: 0) > now -> "本机文件尚未稳定可读，等待重新读取"
+                            (networkRetries[entry.queueId]?.retryAt ?: 0) > now -> "等待自动补发，此接收方后续文件按序排队"
+                            prior > 0 -> "已排队，同一接收方前面还有 ${prior} 项"
                             else -> "已排入发送队列"
                         }
                         nextQueue.add(entry.queueId, entry.target, MediaQueueTrace(item.name, reason))
@@ -895,7 +1076,8 @@ class SyncService : BackupForegroundService() {
                             total = total, scanned = true, scanComplete = true, filtered = filtered,
                             imageCount = gallery.volumes.sumOf { volume -> volume.images },
                             videoCount = gallery.volumes.sumOf { volume -> volume.videos },
-                            realtimeScanSummary = realtimeSummary, pendingReviewTargets = holds.count,
+                            realtimeScanSummary = realtimeSummary, backfillCount = frame?.backfillCount ?: 0,
+                            pendingReviewTargets = holds.count,
                             waitingForReceiptReview = false,
                             rejectedTargets = blocked.size,
                             volumeSummary = gallery.volumes.joinToString("\n") { volume ->
@@ -904,6 +1086,7 @@ class SyncService : BackupForegroundService() {
                     }
                     notifyStatus(force = true)
                     val nextRetry = AtomicLong(Long.MAX_VALUE)
+                    missingHeads.values.minOrNull()?.let { nextRetry.set(it) }
                     if (feed != null) {
                         val reserved = activeUploads.flatMapTo(HashSet()) { it.ids }
                         val exclusive = pending.any { it.target?.startsWith('@') == true }
@@ -911,25 +1094,26 @@ class SyncService : BackupForegroundService() {
                             if (activeUploads.size >= rules.maxChannels) break
                             val target = lane.first().target
                             if (activeUploads.any { it.exclusive || exclusive || it.target == target }) continue
-                            val ready = lane.asSequence().takeWhile { it.item.id !in reserved }
+                            if (target in missingHeads) continue
+                            val ready = lane.asSequence()
                                 .filter { !holds.blocks(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) }
+                                .takeWhile { entry ->
+                                    val retry = maxOf(changing[entry.queueId]?.retryAt ?: 0L,
+                                        networkRetries[entry.queueId]?.retryAt ?: 0L, now + settleRemaining(entry))
+                                    if (retry > now) nextRetry.accumulateAndGet(retry, ::minOf)
+                                    retry <= now
+                                }
+                                .takeWhile { it.item.id !in reserved }
                                 .take(16).toList()
                             if (ready.isEmpty()) continue
-                            val retry = changing[ready.first().item.id]?.retryAt
-                            if (retry != null && retry > SystemClock.elapsedRealtime()) {
-                                nextRetry.accumulateAndGet(retry, ::minOf)
-                                continue
-                            }
                             val task = object : FutureTask<Unit>({
                                 val uploadLock = getSystemService(PowerManager::class.java)
                                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:live-upload")
                                 uploadLock.setReferenceCounted(false)
                                 uploadLock.acquire(WAKE_WINDOW_MS)
                                 try {
-                                    sendLane(db, config, rules, rate, ready, changing, AtomicLong(Long.MAX_VALUE),
-                                        waitingCount, blocked, holds, authProblem, { uploadLock.acquire(WAKE_WINDOW_MS) }) {
-                                        feed.latest !== frame
-                                    }
+                                    sendLane(db, config, rules, rate, ready, changing, networkRetries, AtomicLong(Long.MAX_VALUE),
+                                        waitingCount, blocked, holds, authProblem, { uploadLock.acquire(WAKE_WINDOW_MS) }, dispatchedOrder)
                                 } finally { if (uploadLock.isHeld) uploadLock.release() }
                             }, Unit) {
                                 override fun done() { events.offer(Unit) }
@@ -939,13 +1123,14 @@ class SyncService : BackupForegroundService() {
                             workers.execute(task)
                         }
                     } else {
-                        for (lane in lanes) {
+                        val readyLanes = lanes.filterNot { it.first().target in missingHeads }
+                        for (lane in readyLanes) {
                             completion.submit {
-                                sendLane(db, config, rules, rate, lane, changing, nextRetry, waitingCount, blocked, holds,
-                                    authProblem, renewWakeLock) { false }
+                                sendLane(db, config, rules, rate, lane, changing, networkRetries, nextRetry, waitingCount, blocked, holds,
+                                    authProblem, renewWakeLock)
                             }
                         }
-                        repeat(lanes.size) {
+                        repeat(readyLanes.size) {
                             try { completion.take().get() } catch (e: ExecutionException) { throw e.cause ?: e }
                         }
                     }
@@ -1051,19 +1236,29 @@ class SyncService : BackupForegroundService() {
         rate: TelegramRateGate,
         lane: List<RoutedItem>,
         changing: MutableMap<String, ChangingFile>,
+        networkRetries: MutableMap<String, ChangingFile>,
         nextRetry: AtomicLong,
         waitingCount: AtomicInteger,
         blocked: MutableMap<String, String>,
         holds: DeliveryHolds,
         authProblem: AtomicReference<String?>,
         renewWakeLock: () -> Unit,
-        newerGallery: () -> Boolean
+        dispatchedOrder: LiveOrderSnapshot? = null
     ) {
         var waitingRevision: Long? = null
         var transmitting = false
+        var activeAttachment: GalleryAttachmentAccess? = null
         var currentEntry: RoutedItem? = null
         var nextConsentCheck = 0L
         val phase = if (lane.first().logScope == LogMediaScope.REALTIME) SyncMode.REALTIME_ONLY else SyncMode.HISTORY_ONLY
+        fun checkRealtimeRevision() {
+            val expected = waitingRevision
+            if (expected != null && RealtimeSyncSettings.currentRevision(this) != expected) throw RealtimeRouteChanged()
+        }
+        fun checkTransferActive() {
+            checkActive()
+            if (authProblem.get() != null) throw InterruptedException()
+        }
         val checkRoute = {
             if (!transmitting && requestedPhase() != phase) throw SyncPhaseChanged()
             if (!SyncContinuity.canShowSyncNotification(this) || !MainActivity.hasFullMediaAccess(this) ||
@@ -1071,12 +1266,10 @@ class SyncService : BackupForegroundService() {
                 finishWith(getString(R.string.sync_upload_permission_changed), remindAboutAccess = true)
                 throw InterruptedException()
             }
-            val expected = waitingRevision
-            if (expected != null && RealtimeSyncSettings.currentRevision(this) != expected) throw RealtimeRouteChanged()
+            checkRealtimeRevision()
         }
         val transport = TelegramSender(this, config.token, {
-            checkActive()
-            if (authProblem.get() != null) throw InterruptedException()
+            checkTransferActive()
             val now = SystemClock.elapsedRealtime()
             if (!transmitting || now >= nextConsentCheck) {
                 checkRoute()
@@ -1091,7 +1284,16 @@ class SyncService : BackupForegroundService() {
                 }
             }
             change { it.copy(detail = detail) }
-        }, rate, connectionRetry)
+        }, rate, connectionRetry, beforeBodyWrite = {
+            checkTransferActive()
+            checkRealtimeRevision()
+            if (!MainActivity.hasFullMediaAccess(this) || activeAttachment != GalleryAttachmentAccess.current(this)) {
+                finishWith(getString(R.string.attachment_access_changed))
+                throw InterruptedException()
+            }
+        },
+            checkReceiptActive = ::checkTransferActive,
+            onGalleryAwaitingReceipt = { currentEntry?.let { stage(it, "请求体已写完，等待 Telegram 回执") } })
         fun progress(entry: RoutedItem, status: String, realtimeStartedAt: Long? = null) {
             val item = entry.item
             change { state ->
@@ -1115,21 +1317,53 @@ class SyncService : BackupForegroundService() {
             blocked[target] = reason
             synchronized(stateLock) { queueItems.blockTarget(target, reason) }
         }
+        fun finishSkipped(entry: RoutedItem, failure: LiveQueueSkip) {
+            persist { db.skipLiveTurn(entry.item, checkNotNull(entry.channelKey), failure) }
+            networkRetries.remove(entry.queueId)
+            changing.remove(entry.queueId)
+            progress(entry, "skip")
+            leaveQueue(entry.queueId, completed = true)
+            events.offer(Unit)
+        }
+
+        fun retryInOrder(entry: RoutedItem, stage: UploadLogStage, issue: UploadIssue) {
+            val code = issue.network ?: issue.code ?: "SEND-UNKNOWN"
+            if (entry.liveSlot != null) {
+                db.writableDatabase.execSQL("UPDATE live_send_queue SET last_issue=? WHERE media_id=? AND channel_key=?",
+                    arrayOf(code, entry.item.id, checkNotNull(entry.channelKey)))
+                try {
+                    db.checkLiveTurn(entry.item.id, entry.channelKey)
+                } catch (limit: LiveQueueSkip) {
+                    finishSkipped(entry, limit)
+                    return
+                }
+            }
+            val retry = ChangingFile.afterNetworkError(networkRetries[entry.queueId], SystemClock.elapsedRealtime())
+            networkRetries[entry.queueId] = retry.copy(target = entry.target,
+                waitingForNetwork = if (stage == UploadLogStage.CONNECT) connectionGeneration.get() else null)
+            nextRetry.accumulateAndGet(retry.retryAt, ::minOf)
+            db.noteUploadEvent(entry.item.id, entry.logScope, "retry", stage, issue)
+            val waitMs = maxOf(retry.retryAt - SystemClock.elapsedRealtime(), rate.serverWaitRemainingMs(), 0L)
+            val waitSeconds = (waitMs + 999L) / 1000L
+            change { it.copy(detail = "[$code] ${entry.item.name} 等待自动补发，约 ${waitSeconds} 秒后重试。后续文件按序排队。") }
+            leaveQueue(entry.queueId, completed = false)
+        }
 
         senders.add(transport)
         try {
             for (entry in lane) {
                 checkActive()
-                if (requestedPhase() != phase || rebuildQueue.get() || authProblem.get() != null || newerGallery()) return
-                // 已开始的请求保留原回执。到达相机文件的重试时刻后，其他长队列在文件之间让出本轮扫描。
+                if (requestedPhase() != phase || rebuildQueue.get() || authProblem.get() != null) return
+                // 大批历史文件可持续数小时；某个补试到期时，在两份文件之间重新按时间排队。
                 if (SystemClock.elapsedRealtime() >= nextRetry.get()) return
                 val item = entry.item
                 val target = entry.target
                 if (holds.blocks(item.id, entry.channelKey)) continue
                 if (target != null && blocked.containsKey(target)) continue
-                val previousChange = changing[item.id]
-                if (previousChange != null && SystemClock.elapsedRealtime() < previousChange.retryAt) {
-                    nextRetry.accumulateAndGet(previousChange.retryAt, ::minOf)
+                val previousChange = changing[entry.queueId]
+                val deferredUntil = maxOf(previousChange?.retryAt ?: 0L, networkRetries[entry.queueId]?.retryAt ?: 0L)
+                if (SystemClock.elapsedRealtime() < deferredUntil) {
+                    nextRetry.accumulateAndGet(deferredUntil, ::minOf)
                     return
                 }
                 renewWakeLock()
@@ -1139,10 +1373,25 @@ class SyncService : BackupForegroundService() {
                     currentEntry = entry
                     stage(entry, "正在核对和读取本机原文件")
                     checkRoute()
-                    upload(db, entry, transport, rules, checkRoute) { transmitting = it }
-                    changing.remove(item.id)
+                    val retryId = holds.retryId(item.id, entry.channelKey)
+                    val catchUp = entry.logScope == LogMediaScope.REALTIME &&
+                        (entry.queuedAtResume || (item.added ?: Long.MAX_VALUE) < catchUpBefore)
+                    if (entry.liveSlot != null) db.checkLiveTurn(item.id, checkNotNull(entry.channelKey))
+                    val resend = retryId != null || entry.queueId in networkRetries.keys || catchUp ||
+                        entry.liveSlot?.originalModified != null ||
+                        (entry.liveSlot?.attempts ?: 0) > 0
+                    val access = GalleryAttachmentAccess.current(this)
+                    activeAttachment = access
+                    upload(db, entry, transport, rules, checkRoute, retryId, resend, access, dispatchedOrder) { transmitting = it }
+                    changing.remove(entry.queueId)
+                    networkRetries.remove(entry.queueId)
                     progress(entry, "ok", realtimeStartedAt)
                     leaveQueue(entry.queueId, completed = true)
+                } catch (limit: LiveQueueSkip) {
+                    finishSkipped(entry, limit)
+                } catch (_: EarlierLiveItemQueued) {
+                    leaveQueue(entry.queueId, completed = false)
+                    return
                 } catch (_: SyncPhaseChanged) {
                     leaveQueue(entry.queueId, completed = false)
                     return
@@ -1152,11 +1401,32 @@ class SyncService : BackupForegroundService() {
                 } catch (_: RealtimeRouteChanged) {
                     leaveQueue(entry.queueId, completed = false)
                     events.offer(Unit)
-                } catch (_: SyncDbHelper.MediaAlreadyPending) {
+                } catch (held: SyncDbHelper.MediaAlreadyPending) {
                     // 旧请求已经持有检查点；本次未发出请求体，下一轮重新从账本取其范围。
+                    if (held is SyncDbHelper.MediaRevisionChanged && entry.liveSlot != null) {
+                        finishSkipped(entry, LiveQueueSkip("MEDIA-CHANGED", "上次发送未获回执，原件已变化，已跳过。"))
+                        continue
+                    }
+                    changing.remove(entry.queueId)
+                    networkRetries.remove(entry.queueId)
                     leaveQueue(entry.queueId, completed = true)
                     events.offer(Unit)
+                } catch (retry: RetryGalleryConnection) {
+                    retryInOrder(entry, retry.stage, retry.issue)
+                    return
                 } catch (uncertain: DeliveryUnconfirmed) {
+                    if (isGalleryNetworkRetry(uncertain.diagnostic) && target?.toLongOrNull() != null) {
+                        retryInOrder(entry, UploadLogStage.RESPONSE, UploadIssue.fromLegacyDetail(uncertain.diagnostic))
+                        return
+                    }
+                    if (entry.liveSlot != null) {
+                        try {
+                            db.checkLiveTurn(item.id, checkNotNull(entry.channelKey))
+                        } catch (limit: LiveQueueSkip) {
+                            finishSkipped(entry, limit)
+                            continue
+                        }
+                    }
                     holds.hold(item.id, checkNotNull(entry.channelKey), entry.targetScoped)
                     leaveQueue(entry.queueId, completed = true)
                     change { it.copy(detail = "${item.name}：${uncertain.diagnostic}", pendingReviewTargets = holds.count) }
@@ -1165,8 +1435,8 @@ class SyncService : BackupForegroundService() {
                     val diagnostic = rejection.failure.diagnostic
                     db.noteUploadEvent(item.id, entry.logScope, "fail", UploadLogStage.DIVIDER,
                         UploadIssue.fromLegacyDetail(diagnostic))
-                    db.noteGalleryTransferFailure(item, entry.logScope, diagnostic)
-                    changing.remove(item.id)
+                    db.noteGalleryTransferFailure(item, entry.logScope, diagnostic, entry.channelKey)
+                    changing.remove(entry.queueId)
                     blockTarget(checkNotNull(target), "$diagnostic（${entry.local.year} 年）")
                     leaveQueue(entry.queueId, completed = false)
                     notifyFailure(diagnostic, entry.logScope, targetRejected = true)
@@ -1181,7 +1451,7 @@ class SyncService : BackupForegroundService() {
                         db.noteUploadEvent(item.id, entry.logScope, "fail", issue.failureStage(failure.diagnostic), issue)
                         stage(entry, "机器人令牌已被 Telegram 拒绝")
                         if (authProblem.compareAndSet(null, affected)) {
-                            db.noteGalleryTransferFailure(item, entry.logScope, affected)
+                            db.noteGalleryTransferFailure(item, entry.logScope, affected, entry.channelKey)
                             if (!ForwardingRoutes.recordRejectedCredential(this, config.token)) {
                                 authProblem.set("$affected；无法保存令牌状态，请检查手机剩余空间。")
                             }
@@ -1190,6 +1460,12 @@ class SyncService : BackupForegroundService() {
                         }
                         return
                     }
+                    val now = SystemClock.elapsedRealtime()
+                    if (failure.code == "NET-BODY" && failure.scope == FailureScope.ITEM) {
+                        retryInOrder(entry, UploadLogStage.BODY, UploadIssue.of(failure.code))
+                        return
+                    }
+                    networkRetries.remove(entry.queueId)
                     if (entry.review != null) {
                         if (oversized) db.endGalleryRequest(entry.review, affected, status = "skip")
                         else db.endGalleryRequest(entry.review, "此次补选未完成：$affected")
@@ -1202,26 +1478,34 @@ class SyncService : BackupForegroundService() {
                     if (failure.scope == FailureScope.CHANNEL && target != null) {
                         db.noteUploadEvent(item.id, entry.logScope, "fail", UploadLogStage.CHECKPOINT,
                             UploadIssue.fromLegacyDetail(affected))
-                        db.noteGalleryTransferFailure(item, entry.logScope, affected)
+                        db.noteGalleryTransferFailure(item, entry.logScope, affected, entry.channelKey)
                         blockTarget(target, affected)
                         notifyFailure(affected, entry.logScope, targetRejected = true)
                         leaveQueue(entry.queueId, completed = false)
                         return
                     }
-                    val now = SystemClock.elapsedRealtime()
                     val retry = ChangingFile.next(previousChange, failure.code, now)
                     if (retry != null) {
                         db.noteUploadEvent(item.id, entry.logScope, "retry", UploadLogStage.READ_RETRY,
                             UploadIssue.of(failure.code))
-                        changing[item.id] = retry
+                        changing[entry.queueId] = retry.copy(target = target)
                         stage(entry, "本机文件尚未稳定可读，等待重新读取")
                         liveFeed?.refresh()
                         nextRetry.accumulateAndGet(retry.retryAt, ::minOf)
-                        change { it.copy(detail = "正在等待 ${item.name} 保存完成，${(retry.retryAt - now) / 1000} 秒后重新扫描并排序。") }
+                        change { it.copy(detail = "${item.name} 暂不可读，稍后按序重试。") }
+                        leaveQueue(entry.queueId, completed = true)
                         return
                     }
-                    changing.remove(item.id)
+                    changing.remove(entry.queueId)
+                    if (entry.liveSlot != null && failure.code in setOf("MEDIA-CORRUPT", "MEDIA-INCOMPLETE")) {
+                        finishSkipped(entry, LiveQueueSkip(failure.code, "重新读取后原件仍不完整或无法解码，未上传。"))
+                        continue
+                    }
                     val watch = item.takeIf { ChangingFile.canWaitForChange(failure.code) }
+                    if (watch != null && entry.liveSlot != null) {
+                        finishSkipped(entry, LiveQueueSkip(failure.code, "多次读取仍未取得稳定原件，已跳过。"))
+                        continue
+                    }
                     val detail = if (watch == null) affected else
                         "$affected 下次历史补传或实时恢复时会重新打开。"
                     val remoteItemFailure = failure.status == "fail" &&
@@ -1237,6 +1521,7 @@ class SyncService : BackupForegroundService() {
                     leaveQueue(entry.queueId, completed = true)
                 } finally {
                     currentEntry = null
+                    activeAttachment = null
                     waitingRevision = null
                     transmitting = false
                 }
@@ -1250,7 +1535,9 @@ class SyncService : BackupForegroundService() {
 
     private fun upload(
         db: SyncDbHelper, entry: RoutedItem, transport: TelegramSender, rules: SyncRules,
-        checkRoute: () -> Unit, onTransmit: (Boolean) -> Unit
+        checkRoute: () -> Unit, retryId: Long?, resend: Boolean, access: GalleryAttachmentAccess,
+        dispatchedOrder: LiveOrderSnapshot?,
+        onTransmit: (Boolean) -> Unit
     ) {
         val (item, local, channel) = entry
         // A large historical scan only retains observation stamps in memory. Persist a row when it reaches a lane.
@@ -1260,8 +1547,9 @@ class SyncService : BackupForegroundService() {
         }
         val target = channel ?: throw MediaFailure("未配置 ${local.year} 年转发目标", "skip", code = "TARGET-MISSING")
         val targetKey = checkNotNull(entry.channelKey)
-        val access = GalleryAttachmentAccess.current(this)
         val digest = galleryRevisionDigest(item, access)
+        // 原件复核摘要含相册行号，不能用于辨认同一文件重新登记。复用同一遍读取计算内容摘要。
+        val bytesHash = if (entry.liveSlot != null) java.security.MessageDigest.getInstance("SHA-256") else null
         fun checkAttachmentAccess() {
             if (access.original && !access.locationGranted || access != GalleryAttachmentAccess.current(this)) {
                 finishWith(getString(R.string.attachment_access_changed))
@@ -1285,32 +1573,83 @@ class SyncService : BackupForegroundService() {
             checkRoute()
         }, { copy ->
             mediaReader.read(item, access) { input ->
-                copy(java.security.DigestInputStream(input, digest))
-                annotation = mediaAnnotations.describe(item, local, rules)
+                val original = java.security.DigestInputStream(input, digest)
+                copy(if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash))
+                val captionTime = entry.liveSlot?.originalModified?.let {
+                    Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDateTime()
+                } ?: local
+                annotation = mediaAnnotations.describe(item, captionTime, rules)
             }
         }) { staged, _ ->
             val revision = digest.galleryHex()
+            val contentDigest = bytesHash?.galleryHex()
+            if (entry.liveSlot != null) db.checkLiveTurn(item.id, targetKey, revision = revision)
             if (entry.review != null && revision != entry.review.revision) throw GalleryReviewChanged()
+            if (contentDigest != null && db.alreadyDeliveredCopy(item, targetKey, contentDigest))
+                throw LiveQueueSkip("MEDIA-DUPLICATE", "此接收方已确认收到相同原件，未重复发送。")
             val motion = inspectMotionPhoto(staged, item)
+            checkGalleryIntegrity(staged, item) { checkActive() }
+            checkRoute()
+            // MIME 只作回执核对的附加证据，提供方缺少类型时仍可以按文档发送原件。
+            val videoMime = if (item.image) null else try {
+                contentResolver.getType(item.uri)?.lowercase(java.util.Locale.ROOT)?.takeIf { it.startsWith("video/") }
+            } catch (_: RuntimeException) { null }
             recordObservedStage(db, entry, MediaTraceStage.READABLE)
             stage(entry, "准备按频道顺序投递", connecting = true)
-            sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
+            // 分割线回执丢失时直接续发该日原件，避免重复发送装饰消息。
+            if (retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
             stage(entry, "正在准备媒体请求", connecting = true)
+            var replaceAttempt = retryId
             withDeliveryCheckpoint(db, checkApprovedRoute, onTransmit, {
                 db.beginPendingDelivery(item.id, item.name, targetKey, local.toLocalDate().toString(), false,
                     entry.logScope, numericTarget = target.toLongOrNull() != null, mediaRevision = revision,
-                    targetScoped = entry.targetScoped)
+                    targetScoped = entry.targetScoped, replaceAttempt = replaceAttempt).also { replaceAttempt = null }
             }) { arm, clear ->
-                sendStagedPhotoOrDocument(transport, target, item.name, annotation.telegramCaption(), staged,
-                    motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart = {
-                        checkRoute()
-                        checkAttachmentAccess()
-                        recordObservedStage(db, entry, MediaTraceStage.REQUEST)
-                        stage(entry, "已开始发送媒体，等待 Telegram 回执")
-                    },
-                    onRetry = { phase, issue ->
-                        db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                    })
+                var reserved = false
+                fun beforeGalleryAttempt() {
+                    if (entry.liveSlot == null) return
+                    if (reserved || entry.liveSlot.attempts > 0) {
+                        verifyGalleryRetryOriginal(item, access, revision, mediaReader::read) {
+                            checkActive()
+                            checkAttachmentAccess()
+                        }
+                    }
+                    awaitLiveOrder()
+                }
+                fun reserveMediaAttempt() {
+                    checkActive()
+                    checkRoute()
+                    checkAttachmentAccess()
+                    if (entry.liveSlot != null) synchronized(liveOrderLock) {
+                        val latest = checkNotNull(liveOrderSnapshot)
+                        if (latest.liveVersion != liveFeed?.latest?.liveVersion) throw EarlierLiveItemQueued()
+                        if (latest !== dispatchedOrder && (!latest.stillIncludes(entry) ||
+                                latest.hasNewPredecessor(entry, checkNotNull(dispatchedOrder), liveOrder)))
+                            throw EarlierLiveItemQueued()
+                        db.checkLiveTurn(item.id, targetKey, reserve = true, revision = revision, contentDigest = contentDigest)
+                    }
+                    reserved = true
+                }
+                try {
+                    sendStagedPhotoOrDocument(transport, target, item.name, annotation.telegramCaption(resend), staged,
+                        motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart = {
+                            reserveMediaAttempt()
+                            recordObservedStage(db, entry, MediaTraceStage.REQUEST)
+                            stage(entry, "正在上传媒体")
+                        }, beforeGalleryAttempt = ::beforeGalleryAttempt, onRetry = { phase, issue ->
+                            if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
+                                throw RetryGalleryConnection(issue)
+                            if (entry.liveSlot != null && phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
+                                throw RetryGalleryConnection(issue, phase)
+                            db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
+                        }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true).takeIf { entry.liveSlot != null })
+                } catch (failure: MediaFailure) {
+                    // An established connection can repeatedly fail while opening its output stream.
+                    // Count that failed media operation once; an offline, cancelled or rerouted wait is free.
+                    if (entry.liveSlot != null && !reserved && failure.code == "NET-BODY" && connectionRetry.networkAvailable())
+                        reserveMediaAttempt()
+                    throw failure
+                }
             }
         }
     }
@@ -1328,22 +1667,39 @@ class SyncService : BackupForegroundService() {
     ) {
         val target = checkNotNull(entry.target)
         val date = entry.local.toLocalDate()
+        val dividerKey = checkNotNull(entry.channelKey) to date.toString()
+        if (dividerKey in rejectedTextDividers) return
         val state = db.getChannelState(target)
         val divider = dividerFor(date, state.lastDividerDate ?: state.lastMediaDate) ?: return
-        if (db.hasPendingDivider(checkNotNull(entry.channelKey), date.toString())) return
-        withDeliveryCheckpoint(db, checkRoute, onTransmit, {
-            db.beginPendingDelivery(entry.item.id, entry.item.name, checkNotNull(entry.channelKey), date.toString(),
-                true, entry.logScope, numericTarget = target.toLongOrNull() != null, targetScoped = entry.targetScoped)
-        }) { arm, clear ->
-            try {
-                transport.sendDivider(target, divider, arm, clear, onRetry = { _, issue ->
+        if (db.hasPendingDivider(dividerKey.first, dividerKey.second)) return
+        try {
+            withDeliveryCheckpoint(db, checkRoute, onTransmit, {
+                db.beginPendingDelivery(entry.item.id, entry.item.name, dividerKey.first, dividerKey.second,
+                    true, entry.logScope, numericTarget = target.toLongOrNull() != null, targetScoped = entry.targetScoped)
+            }) { arm, clear ->
+                transport.sendDivider(target, divider, arm, clear, onRetry = { phase, issue ->
+                    if (phase == UploadLogStage.CONNECT) throw RetryGalleryConnection(issue)
+                    if (entry.liveSlot != null && issue.code == "TG-429") {
+                        // The transport has recorded the server deadline and released the text checkpoint.
+                        // Let the photograph take the next permitted turn instead of repeatedly posting decoration.
+                        throw OptionalDividerRejected(MediaFailure("分割线被限流，媒体等待限流解除后发送。", code = "TG-429"))
+                    }
                     db.noteUploadEvent(entry.item.id, entry.logScope, "retry", UploadLogStage.DIVIDER, issue)
                 })
-            } catch (failure: MediaFailure) {
-                // 发送器已清除被拒分割线的检查点，此时媒体请求还未开始。
-                if (failure.scope == FailureScope.CHANNEL) throw DividerTargetRejected(failure)
-                throw failure
             }
+        } catch (rejection: OptionalDividerRejected) {
+            // 仅 Telegram 明确拒绝文字本身，并已清除其发送检查点时，才能略过该装饰消息。
+            rejectedTextDividers.add(dividerKey)
+            db.noteUploadEvent(entry.item.id, entry.logScope, "skip", UploadLogStage.DIVIDER,
+                UploadIssue.fromLegacyDetail(rejection.failure.diagnostic))
+        } catch (failure: MediaFailure) {
+            if (failure.scope == FailureScope.CHANNEL) throw DividerTargetRejected(failure)
+            if (entry.liveSlot != null && failure.code == "NET-BODY") {
+                rejectedTextDividers.add(dividerKey)
+                db.noteUploadEvent(entry.item.id, entry.logScope, "skip", UploadLogStage.DIVIDER, UploadIssue.of(failure.code))
+                return
+            }
+            throw failure
         }
     }
 
@@ -1414,18 +1770,32 @@ class SyncService : BackupForegroundService() {
         val pause = PendingIntent.getService(
             this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
         )
-        // 26.12.9 起对外统一显示为「KY安全」守护提示：常驻通知只展示守护文案，
-        // 不暴露相册 / 历史备份进度（progress 文本仅保留给应用内查看），保留暂停控制。
-        val guard = getString(R.string.guard_notice_active)
+        // 历史与实时同时开启时，实时照片要等历史完成。标题直接说明，并提供一键先发实时照片。
+        val waitingForHistory = sessionMode == SyncMode.COMBINED && !finishing
+        val realtimeOnly = sessionMode == SyncMode.REALTIME_ONLY && !finishing
+        val endHistory = PendingIntent.getService(
+            this, 3, Intent(this, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY), PendingIntent.FLAG_IMMUTABLE
+        )
         fun base() = NotificationCompat.Builder(this, CHANNEL)
             .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(getString(R.string.guard_notice_title))
-            .setSmallIcon(R.drawable.ic_notify_guard).setOngoing(true)
+            .setContentTitle(when {
+                realtimeOnly -> getString(R.string.sync_notice_realtime_active)
+                waitingForHistory -> getString(R.string.sync_notice_waiting_history_title)
+                else -> getString(R.string.sync_notification_title, getString(R.string.app_name))
+            })
+            .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true)
             .setOnlyAlertOnce(true).setContentIntent(open)
+            .apply { if (waitingForHistory) addAction(0, getString(R.string.sync_notice_end_history_action), endHistory) }
             .addAction(0, getString(R.string.dashboard_pause), pause)
-        val publicNotice = base().setContentText(guard).build()
-        return base().setContentText(guard)
+        if (realtimeOnly) {
+            val publicNotice = base().build()
+            return base().setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
+        }
+        val publicNotice = base().setContentText(getString(if (waitingForHistory)
+            R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
+        val shown = if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text
+        return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
             .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     }
 
@@ -1433,6 +1803,9 @@ class SyncService : BackupForegroundService() {
         synchronized(stateLock) {
             val now = SystemClock.elapsedRealtime()
             if (stopped || finishing || (!force && now < nextProgressNotification)) return
+            val realtime = sessionMode == SyncMode.REALTIME_ONLY
+            if (realtime && lastNoticeRealtime) return
+            lastNoticeRealtime = realtime
             nextProgressNotification = now + 1500
             val state = snapshot
             val progress = "${state.displayStatus} · 已同步 ${state.uploaded} / ${state.total}"

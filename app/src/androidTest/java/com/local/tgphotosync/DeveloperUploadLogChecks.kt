@@ -23,7 +23,6 @@ internal fun checkDeveloperUploadLog(context: Context, output: Bundle) {
     val mediaId = "private-media-id"
     val name = "private-file-name"
     val target = "private-target"
-    val oldRecording = "private-recording-id"
     val forbidden = listOf("private-", "654321:Abc", "@secretuser", "/some/path", "SENSITIVE-CODE")
 
     SyncDbHelper(local).use { helper ->
@@ -40,14 +39,6 @@ internal fun checkDeveloperUploadLog(context: Context, output: Bundle) {
         db.execSQL("UPDATE media_records SET status='retry'")
         db.version = 11
     }
-    local.openOrCreateDatabase("recording_receipts.db", Context.MODE_PRIVATE, null).use { db ->
-        db.execSQL("""CREATE TABLE receipts (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL,
-            modified INTEGER NOT NULL, target TEXT NOT NULL, digest TEXT, state TEXT NOT NULL, detail TEXT NOT NULL)""")
-        db.execSQL("CREATE INDEX recording_digest ON receipts(digest, state)")
-        db.execSQL("INSERT INTO receipts VALUES (?, ?, 1, 123, ?, ?, 'sent', '')",
-            arrayOf(oldRecording, name, target, "private-audio-digest"))
-        db.version = 1
-    }
 
     val migrated = DeveloperUploadLog.read(local)
     check(!migrated.hasMore)
@@ -55,13 +46,9 @@ internal fun checkDeveloperUploadLog(context: Context, output: Bundle) {
     check(migratedFailure.scope == "legacy" && migratedFailure.errorCode == "TG-403" && migratedFailure.httpStatus == 502)
     val queued = migrated.entries.single { it.status == "retry" }
     check(queued.eventAtMs == null && queued.mediaRef == migratedFailure.mediaRef)
-    val recording = migrated.entries.single { it.scope == "recording" }
-    check(recording.status == "success" && recording.eventAtMs == null && recording.mediaKind == "audio")
-    check(recording.origin == null && recording.mediaFirstObservationsMs.isEmpty())
     val migratedTrace = migrated.entries.single { it.stage == "first_observations" }
     check(migratedTrace.mediaKind == "photo" && migratedTrace.origin == null)
     check(migratedFailure.mediaKind == null && migratedFailure.origin == null)
-    check(JSONObject(migrated.text.lines().single { "\"scope\":\"recording\"" in it }).isNull("event_at_ms"))
     output.putString("developer_log_retains_previous_versions", "PASS")
 
     val observed = MediaItem(mediaId, Uri.EMPTY, name, 1, 2, true, added = 12L, origin = PhotoOrigin.CAMERA)
@@ -102,17 +89,6 @@ internal fun checkDeveloperUploadLog(context: Context, output: Bundle) {
         db.execSQL("INSERT INTO pending_archive_members VALUES (?, ?, ?)", arrayOf(archive, "private-archive-1", name))
         db.execSQL("INSERT INTO pending_archive_members VALUES (?, ?, ?)", arrayOf(archive, "private-archive-2", name))
     }
-    RecordingJournal(local).use { journal ->
-        val file = RecordingFile(oldRecording, Uri.EMPTY, name, 1, 2)
-        journal.put(file, target, "fail", "[AUDIO-READ] private-exception")
-        check(journal.retryFailures() == 1)
-        journal.put(file, target, "pending")
-        journal.noteUnconfirmed(file.id, target, UploadIssue.of("SEND-SCHEDULED", 200))
-        journal.resolve(file.id, target, received = true)
-        journal.writableDatabase.insertUploadEvent("private-audio-retry", "recording", "retry", UploadLogStage.BODY,
-            UploadIssue.of("NET-IO"), at = 1840000000000)
-    }
-
     fun readAll(): List<DeveloperUploadLog.Entry> {
         val rows = mutableListOf<DeveloperUploadLog.Entry>()
         var before: DeveloperUploadLog.Cursor? = null
@@ -142,14 +118,10 @@ internal fun checkDeveloperUploadLog(context: Context, output: Bundle) {
     ))
     check(entries.count { it.stage == "archive_checkpoint" && it.status == "pending_receipt" } == 2)
     check(entries.any { it.mediaRef == trace.mediaRef && it.stage == "manual_retry" })
-    check(entries.any { it.mediaRef == recording.mediaRef && it.errorCode == "SEND-SCHEDULED" && it.httpStatus == 200 })
     check(entries.any { it.phaseIsTelegramThrottle() })
     val knownKinds = entries.filter { it.stage == "first_observations" && it.origin != null }
         .associate { it.origin to it.mediaKind }
     check(knownKinds == mapOf("camera" to "photo", "screenshot" to "video", "download" to "photo", "other" to "photo"))
-    check(entries.filter { it.scope == "recording" }.all { it.mediaKind == "audio" && it.origin == null })
-    check(entries.filter { it.mediaRef == recording.mediaRef }.map { it.status }.toSet() ==
-        setOf("success", "failed", "retry", "pending_receipt"))
     output.putString("developer_log_pagination_trace_and_redaction", "PASS")
 }
 

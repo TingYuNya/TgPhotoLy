@@ -126,8 +126,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sessionCounts: TextView
     private lateinit var btnRealtime: Button
     private lateinit var homeSyncContent: RealtimePhotoSourceControls
-    private lateinit var homeRecordingContent: HomeRecordingSourceControls
-    private lateinit var homeAudio: HomeAudioActions
     private var shownWarningReasons: List<Int>? = null
     private lateinit var overviewBackgroundStatus: TextView
     private lateinit var overviewBackgroundDetails: TextView
@@ -235,10 +233,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        homeAudio = HomeAudioActions(this, savedInstanceState, ::homePhotosRunning, ::startHomeSelection, ::openRealtimeTargetSettings) {
-            homeRecordingContent.reload()
-            refreshUi()
-        }
         setContentView(R.layout.activity_main)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindViews()
@@ -315,7 +309,6 @@ class MainActivity : AppCompatActivity() {
         sessionCounts = findViewById(R.id.tvHomeSessionCounts)
         val content = findViewById<View>(R.id.homeSyncContent)
         homeSyncContent = RealtimePhotoSourceControls(content, onChange = ::refreshUi)
-        homeRecordingContent = HomeRecordingSourceControls(content, onChange = ::refreshUi)
         homeTransferAlerts = HomeTransferAlerts(this, diagnosticsExecutor, ::openTransferLog)
         overviewBackgroundStatus = findViewById(R.id.tvOverviewBackgroundStatus)
         overviewBackgroundDetails = findViewById(R.id.tvOverviewBackgroundDetails)
@@ -349,10 +342,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindActions() {
-        findViewById<View>(R.id.recordsScreen).findViewById<View>(R.id.btnReviewLiveRecordingReceipt)
-            .setOnClickListener { homeAudio.reviewPending() }
-        findViewById<View>(R.id.recordsScreen).findViewById<View>(R.id.btnLiveRecordingFailureLog)
-            .setOnClickListener { showRecordingFailureLog(this, diagnosticsExecutor, live = true) }
         btnStart.setOnClickListener {
             GlassWindowHelper.tapFeedback(it)
             validateAndRequestPermissions()
@@ -385,11 +374,6 @@ class MainActivity : AppCompatActivity() {
         btnRealtime.setOnClickListener {
             GlassWindowHelper.tapFeedback(it)
             when {
-                HomeRecordingSync.isActive(this) -> {
-                    homeAudio.stop()
-                    if (homePhotosRunning()) toggleRealtimeSync()
-                    refreshUi()
-                }
                 homePhotosRunning() -> toggleRealtimeSync()
                 else -> requestHomeStart()
             }
@@ -505,11 +489,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, TelegramNetworkActivity::class.java))
         }
         findViewById<View>(R.id.btnAdvancedPermissions).setOnClickListener { showPage(Page.PERMISSIONS) }
-        findViewById<View>(R.id.navRecordings).setOnClickListener {
-            hideKeyboard()
-            drawer.closeDrawer(GravityCompat.START, false)
-            startActivity(Intent(this, RecordingActivity::class.java))
-        }
         findViewById<View>(R.id.btnUserGuide).setOnClickListener { openTokenGuide() }
         findViewById<View>(R.id.btnDeveloperGuide).setOnClickListener { showPage(Page.DEV_GUIDE) }
         for (id in listOf(R.id.btnOverviewPermissions, R.id.btnMediaPermissions)) {
@@ -666,20 +645,11 @@ class MainActivity : AppCompatActivity() {
         when (val scope = alert.source.galleryScope) {
             LogMediaScope.HISTORY -> {
                 openHistoryRecords(pending = pending)
-                if (!pending) historyRecordScreen.showTransferResult(alert.status)
+                historyRecordScreen.showTransferAlert(alert)
             }
             LogMediaScope.REALTIME, LogMediaScope.LEGACY -> {
                 showPage(Page.RECORDS, pending = pending, logScope = scope)
-                if (!pending) recordScreen.showTransferResult(alert.status, scope)
-            }
-            null -> {
-                val live = alert.source == TransferAlertSource.LIVE_AUDIO
-                val recording = alert.recording
-                when {
-                    recording == null -> showRecordingFailureLog(this, diagnosticsExecutor, live)
-                    live -> homeAudio.reviewPending(recording)
-                    else -> startActivity(RecordingActivity.pendingIntent(this, recording))
-                }
+                recordScreen.showTransferAlert(alert)
             }
         }
     }
@@ -827,17 +797,12 @@ class MainActivity : AppCompatActivity() {
         backNavigation.isEnabled = page != Page.HOME || drawer.isDrawerVisible(GravityCompat.START)
         if (page == Page.HOME) {
             homeSyncContent.reload()
-            homeRecordingContent.reload()
         }
         if (page == Page.HOME || page == Page.SETTINGS) {
             refreshConfig()
             homeTargets.values.forEach { it.reload() }
         }
         if (page == Page.RECORDS) {
-            findViewById<View>(R.id.recordsScreen).findViewById<View>(R.id.btnReviewLiveRecordingReceipt)
-                .isVisible = visit.logScope == LogMediaScope.REALTIME
-            findViewById<View>(R.id.recordsScreen).findViewById<View>(R.id.btnLiveRecordingFailureLog)
-                .isVisible = visit.logScope == LogMediaScope.REALTIME
             recordScreen.show(failures = visit.failures, pending = visit.pending, scope = visit.logScope)
         }
         if (page == Page.OVERVIEW && scanOverview && !SyncService.snapshot.running) scanMediaCounts()
@@ -846,7 +811,6 @@ class MainActivity : AppCompatActivity() {
 
 
     override fun onSaveInstanceState(outState: Bundle) {
-        homeAudio.saveState(outState)
         outState.putBundle("currentVisit", currentVisit.save())
         outState.putBundle("previousPages", Bundle().apply {
             previousPages.forEachIndexed { index, visit -> putBundle(index.toString(), visit.save()) }
@@ -1021,27 +985,17 @@ class MainActivity : AppCompatActivity() {
         LiveForwardRoutes.photoSources(this, it).isNotEmpty()
     }
 
-    // Without any usable destination keep the original setup guidance reachable.
-    private fun startWithPhotos() = hasSelectedPhotos() && (LiveForwardRoutes.photoRoutes(this).hasConfiguredRoute ||
-        LiveForwardRoutes.recordingRoutes(this).isEmpty())
-
     private fun requestHomeStart() {
         if (!checkRealtimeTargetDrafts()) return
         val photo = LiveForwardRoutes.photoRoutes(this)
-        val audio = LiveForwardRoutes.recordingSnapshot(this)
-        val missing = (photo.unverifiedSlots + audio.unverifiedSlots).sortedBy { it.ordinal }
-        fun proceed() {
-            if (audio.routes.isNotEmpty() || (!hasSelectedPhotos() && HomeRecordingSync.selected(this).isNotEmpty()))
-                homeAudio.prepareStart()
-            else startHomeSelection()
-        }
-        if (missing.isNotEmpty() && (photo.hasConfiguredRoute || audio.routes.isNotEmpty())) {
+        val missing = photo.unverifiedSlots.sortedBy { it.ordinal }
+        if (missing.isNotEmpty() && photo.hasConfiguredRoute) {
             val slots = missing.joinToString("、") { (it.ordinal + 1).toString() }
             AlertDialog.Builder(this).setTitle(R.string.home_partial_routes_title)
                 .setMessage(getString(R.string.home_partial_routes_message, slots))
                 .setNegativeButton(R.string.start_guard_go_settings) { _, _ -> openRealtimeTargetSettings() }
-                .setPositiveButton(R.string.home_partial_routes_start) { _, _ -> proceed() }.show()
-        } else proceed()
+                .setPositiveButton(R.string.home_partial_routes_start) { _, _ -> startHomeSelection() }.show()
+        } else startHomeSelection()
     }
 
     private fun checkRealtimeTargetDrafts(): Boolean {
@@ -1062,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startHomeSelection() {
         if (preparingHomeSession || !checkRealtimeTargetDrafts()) return
-        if (!hasSelectedPhotos() && HomeRecordingSync.selected(this).isEmpty()) {
+        if (!hasSelectedPhotos()) {
             toast(R.string.home_no_sources)
             return
         }
@@ -1075,8 +1029,7 @@ class MainActivity : AppCompatActivity() {
                 preparingHomeSession = false
                 if (!ready) toast(R.string.home_session_storage_error)
                 else if (checkRealtimeTargetDrafts()) {
-                    if (startWithPhotos()) toggleRealtimeSync()
-                    else if (HomeRecordingSync.selected(this).isNotEmpty()) homeAudio.start()
+                    if (hasSelectedPhotos()) toggleRealtimeSync() else toast(R.string.home_no_sources)
                 }
                 refreshUi()
             }
@@ -1419,8 +1372,6 @@ class MainActivity : AppCompatActivity() {
                 val service = Intent(this, SyncService::class.java)
                 if (realtimeOnly) service.action = SyncService.ACTION_START_REALTIME
                 ContextCompat.startForegroundService(this, service)
-                if (realtimeOnly && LiveForwardRoutes.recordingRoutes(this).isNotEmpty() && !HomeRecordingSync.isActive(this))
-                    homeAudio.start()
             } catch (_: IllegalStateException) {
                 toast(R.string.sync_start_unavailable)
             }
@@ -1431,6 +1382,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         val state = SyncService.snapshot
+        if (currentPage == Page.RECORDS) recordScreen.renderRealtimeQueue(state)
         val editable = !state.running && !waitingForPermission
         val realtimeSession = state.running && state.mode == SyncMode.REALTIME_ONLY
         val historySession = state.running && !realtimeSession
@@ -1533,14 +1485,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderRealtimeButton(state: SyncSnapshot) {
         val startedAt = state.realtimeStartedAtElapsedMs
-        val audio = HomeRecordingSync.isActive(this)
-        btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission && !homeAudio.awaitingPermission()
-        btnRealtime.isActivated = startedAt != null || audio
-        homeSyncIndicator.setRunning(startedAt != null || audio)
-        val running = startedAt != null || audio
-        val elapsed = if (running) homeRunningSeconds(startedAt, audio) else null
+        btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission
+        btnRealtime.isActivated = startedAt != null
+        homeSyncIndicator.setRunning(startedAt != null)
+        val running = startedAt != null
+        val elapsed = startedAt?.let { ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L) }
         if (elapsed == null) {
-            btnRealtime.updateText(getString(if (running) R.string.overview_realtime_pause else R.string.overview_realtime_start))
+            btnRealtime.updateText(getString(R.string.overview_realtime_start))
         } else {
             // 第二行用小一号字显示本次已开启时长（时:分:秒），每次刷新界面时更新。
             val label = getString(R.string.overview_realtime_pause)
@@ -1553,7 +1504,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         fun display(value: HomeSessionCounts.Totals) = sessionCounts.updateText(getString(R.string.home_session_counts,
-                numberFormat.format(value.photos), numberFormat.format(value.videos), numberFormat.format(value.recordings)))
+                numberFormat.format(value.photos), numberFormat.format(value.videos)))
         display(homeTotals.totals)
         if (running && nextCountRead == Long.MAX_VALUE) nextCountRead = 0
         if (!countingHomeSession && SystemClock.elapsedRealtime() >= nextCountRead) {
@@ -1567,14 +1518,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    /** 相册按开机时钟记录开启时刻，录音按开启时的系统时间记录；两者都开着时取较早的一个。 */
-    private fun homeRunningSeconds(photoStartedAt: Long?, audio: Boolean): Long? {
-        val photo = photoStartedAt?.let { (SystemClock.elapsedRealtime() - it) / 1_000L }
-        val recording = if (!audio) null else HomeRecordingSync.progress(this)?.startedAtMs?.takeIf { it > 0 }
-            ?.let { (System.currentTimeMillis() - it) / 1_000L }
-        return listOfNotNull(photo, recording).maxOrNull()?.coerceAtLeast(0L)
     }
 
     private fun showNotificationRequired() {
@@ -1642,7 +1585,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.homeBackgroundWarning).isVisible = warning
         findViewById<View>(R.id.homeBackgroundAccessCard).isVisible = !warning
         if (warning) {
-            val limited = access.backgroundRestricted == true || R.string.home_warning_media in reasons || R.string.home_audio_access_needed in reasons
+            val limited = access.backgroundRestricted == true || R.string.home_warning_media in reasons
             val heading = if (limited) R.string.home_warning_title else R.string.home_warning_notifications_title
             findViewById<TextView>(R.id.tvHomeWarningTitle).updateText(getString(heading))
             val visibleReasons = if (access.manufacturerAutostartNeedsCheck) reasons + R.string.home_warning_oem else reasons
@@ -1671,9 +1614,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun backgroundWarningReasons(access: BackgroundAccessState): List<Int> = buildList {
         if (access.backgroundRestricted == true) add(R.string.home_warning_restricted)
-        val audioSelected = HomeRecordingSync.selected(this@MainActivity).isNotEmpty()
         if (!access.fullMedia && hasSelectedPhotos()) add(R.string.home_warning_media)
-        if (audioSelected && !RecordingLibrary.granted(this@MainActivity)) add(R.string.home_audio_access_needed)
         if (access.notificationStatus != SyncContinuity.NotificationStatus.READY)
             add(R.string.home_warning_notifications)
         if (access.reminderChannelDisabled) add(R.string.home_warning_reminders)
@@ -1854,8 +1795,6 @@ class MainActivity : AppCompatActivity() {
         homeAlertsResumed = true
         nextCountRead = 0
         homeSyncContent.reload()
-        homeRecordingContent.reload()
-        HomeRecordingSync.ensureResumed(this)
         SyncContinuity.retryDeferredBootFromForeground(this)
         syncBootSwitch()
         refreshConfig()

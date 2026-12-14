@@ -12,9 +12,6 @@ internal fun bindLiveRouteSettings(
     hasUnsavedTokenDraft: () -> Boolean = { false },
     onSaved: () -> Unit
 ): Map<LiveRouteSlot, HomeRealtimeTargetControl> {
-    root.findViewById<View>(R.id.btnLiveRecordingCaptionSettings).setOnClickListener {
-        RecordingCaptionSettings.show(activity)
-    }
     return mapOf(
         LiveRouteSlot.FIRST to HomeRealtimeTargetControl(activity, root.findViewById(R.id.realtimeTargetCard),
             LiveRouteSlot.FIRST, hasUnsavedTokenDraft, onSaved),

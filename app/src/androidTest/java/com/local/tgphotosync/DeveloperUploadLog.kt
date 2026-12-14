@@ -61,7 +61,7 @@ internal object DeveloperUploadLog {
     }
 
     private enum class Source {
-        ALBUM_RESULT, ALBUM_OBSERVATIONS, ALBUM_PENDING, ALBUM_EVENT, RECORDING_EVENT, RECORDING_PENDING
+        ALBUM_RESULT, ALBUM_OBSERVATIONS, ALBUM_PENDING, ALBUM_EVENT
     }
 
     private data class Query(val sql: String, val args: List<String>)
@@ -84,14 +84,6 @@ internal object DeveloperUploadLog {
                             CASE WHEN p.divider=1 THEN 'date_divider' WHEN m.rowid IS NOT NULL THEN 'archive_checkpoint'
                                 ELSE 'delivery_checkpoint' END, substr(p.diagnostic, 1, 384), NULL, NULL, NULL"""),
                     eventQuery(before, Source.ALBUM_EVENT)
-                ))
-            }
-            RecordingJournal(context).use { helper ->
-                addAll(readSources(helper.readableDatabase, mac,
-                    eventQuery(before, Source.RECORDING_EVENT),
-                    sourceQuery(before, Source.RECORDING_PENDING, "receipts", "COALESCE(pending_at, 0)", "rowid",
-                        fields = """id, 'recording', 'pending', 'delivery_checkpoint', NULL,
-                            pending_code, pending_http, pending_network""", where = "state='pending'")
                 ))
             }
         }.sortedWith(compareBy(positions.reversed()) { it.first })
@@ -139,13 +131,12 @@ internal object DeveloperUploadLog {
                     val scope = when (cursor.getString(5)) {
                         "history" -> "history"
                         "realtime" -> "realtime"
-                        "recording" -> "recording"
                         else -> "legacy"
                     }
                     val rawDetail = cursor.getString(8)
                     val details = if (rawDetail != null) UploadIssue.fromLegacyDetail(rawDetail)
                         else UploadIssue.of(cursor.getString(9), cursor.number(10)?.toInt(), cursor.getString(11))
-                    val kind = if (scope == "recording") "audio" else when (cursor.number(17)) {
+                    val kind = when (cursor.number(17)) {
                         1L -> "photo"
                         0L -> "video"
                         else -> null
@@ -167,7 +158,7 @@ internal object DeveloperUploadLog {
                     val stageValue = cursor.getString(7)
                     val stage = if (stageValue == "result" && status == "failed") details.failureStage(rawDetail)
                         else UploadLogStage.entries.firstOrNull { it.value == stageValue } ?: UploadLogStage.RESULT
-                    val itemKey = (if (scope == "recording") "audio:" else "album:") + cursor.getString(4)
+                    val itemKey = "album:" + cursor.getString(4)
                     val ref = Base64.encodeToString(mac.doFinal(itemKey.toByteArray()).copyOf(16),
                         Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
                     add(position to Entry(scope, ref, status, stage.value, position.time.takeIf { it > 0 },

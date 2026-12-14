@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import org.json.JSONObject
 
 internal fun checkGalleryRecovery(context: Context) {
+    checkGalleryBackfill()
     val primary = "external_primary"
     val card = "card-0001"
     val now = System.currentTimeMillis() / 1000
@@ -29,6 +30,12 @@ internal fun checkGalleryRecovery(context: Context) {
         db.execSQL("INSERT INTO photos VALUES(6,1)")
         db.rawQuery("SELECT COUNT(*) FROM photos WHERE ${window.sql}", window.args).use { rows ->
             check(rows.moveToFirst() && rows.getInt(0) == 1)
+        }
+        // 新登记的旧图和同秒连拍都应先通过查询窗口，随后按原件时间和代次判断。
+        db.execSQL("""WITH RECURSIVE burst(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM burst WHERE n<381)
+            INSERT INTO photos SELECT 6+n,? FROM burst""", arrayOf(now - 30))
+        db.rawQuery("SELECT COUNT(*) FROM photos WHERE ${window.sql}", window.args).use { rows ->
+            check(rows.moveToFirst() && rows.getInt(0) == 382)
         }
         check(initial.selection(primary, "rebuilt") == null)
     }
@@ -68,6 +75,10 @@ internal fun checkGalleryRecovery(context: Context) {
     check(recovery.classify(sent) == RealtimeMediaScope.UNVERIFIED)
     check(recovery.classify(reused.copy(modified = now + 1, generationAdded = 101)) == RealtimeMediaScope.LIVE)
     check(recovery.classify(reused.copy(generationAdded = 101)) == RealtimeMediaScope.UNVERIFIED)
+    val reindexedDownload = reused.copy(generationAdded = 101, added = now + 1,
+        origin = PhotoOrigin.DOWNLOAD, trustedFreshSource = true)
+    check(!recovery.confirmedNewDownload(reindexedDownload))
+    check(recovery.classify(reindexedDownload) == RealtimeMediaScope.UNVERIFIED)
     check(recovery.classify(photo(8, card, "card-version", "old.jpg")) == RealtimeMediaScope.HISTORY)
 
     // 模拟设备索引变化：只改隔离偏好中的旧版号，使用系统当前版号完成真实捕获与持久化。
@@ -79,6 +90,15 @@ internal fun checkGalleryRecovery(context: Context) {
             check(prefs.edit().putString("boundary_v1", saved.toString()).commit())
         }
         val previous = JSONObject().put("version", "fixture-$version").put("generation", 1)
+        installOldVolume(JSONObject().put(primary, JSONObject().put("version", version).put("generation", 1)))
+        repeat(2) {
+            val restored = RealtimeMediaBoundary.loadOrCapture(context).snapshot(context)
+            val saved = JSONObject(prefs.getString("boundary_v1", null)!!)
+            check(saved.getLong("since_seconds") == now - 86400)
+            val newRow = photo(9, primary, version, "pause.jpg", 2)
+            check(restored.classify(newRow) == RealtimeMediaScope.LIVE)
+            check(restored.isBackfill(newRow.copy(modified = now - 86401, added = now)))
+        }
         for (anchoredVolume in listOf(primary, "absent-card")) {
             installOldVolume(JSONObject().put(anchoredVolume, previous))
             RealtimeMediaBoundary.loadOrCapture(context).snapshot(context)
@@ -89,4 +109,52 @@ internal fun checkGalleryRecovery(context: Context) {
             check(RealtimeMediaBoundary.loadOrCapture(context).snapshot(context).classify(after) == RealtimeMediaScope.LIVE)
         }
     }
+}
+
+private fun checkGalleryBackfill() {
+    val since = 1_700_000_000L
+    val volume = "external_primary"
+    val suffix = "@$volume!" + mediaIndexEpoch("same")
+    val point = RealtimeMediaBoundary.VolumeCheckpoint("same", 5, pending = mapOf("img_2" to 4L))
+    val scope = RealtimeMediaBoundary.Snapshot(since, mapOf(volume to point), setOf(volume), true)
+    fun row(i: Int) = MediaItem("img_$i$suffix", Uri.parse("content://media/$volume/images/media/$i"),
+        "sample.jpg", 1024, since - 60, true, added = since + 15, generationAdded = i + 5L)
+    // 同一卷、同一版索引下的批量回填。在首次接收和改换接收方之前即隔离，与频道进度无关。
+    val batch = (10..290).map(::row)
+    val fresh = row(291).copy(modified = since + 10)
+    val partial = row(292).copy(modified = 0, size = 0)
+    val published = row(2).copy(generationAdded = 4, added = since - 60)
+    val download = row(293).copy(origin = PhotoOrigin.DOWNLOAD, trustedFreshSource = true)
+    val live = listOf(fresh, partial, published, download)
+    check(batch.all { scope.classify(it) == RealtimeMediaScope.UNVERIFIED && scope.isBackfill(it) })
+    val frame = scope.realtimeCandidates(batch + live, emptySet(), setOf(fresh.id, batch.first().id)) {}
+    check(frame.live == live && frame.uncertain == 281 && frame.backfillCount == 281)
+    // 入库时间完全相同，媒体行号跨越三位和四位，按字符串排序会错序。
+    val burst = (950..1049).map { row(it).copy(modified = since + 15) }
+    val mixed = (batch + burst).shuffled(kotlin.random.Random(381)).sortedWith(galleryOrder)
+    val candidates = scope.realtimeCandidates(mixed, emptySet(), emptySet()) {}
+    check(candidates.backfillCount == 281 && candidates.uncertain == 281) { "混合扫描未隔离全部 281 条回填" }
+    check(candidates.live == burst) { "100 条同秒新增存在漏项、重复或行号错序" }
+    check(scope.classify(partial.copy(modified = since + 20)) == RealtimeMediaScope.LIVE)
+    check(scope.isBackfill(partial.copy(modified = since - 1)))
+    check(scope.classify(fresh.copy(modified = since, added = since)) == RealtimeMediaScope.LIVE)
+    check(scope.classify(fresh.copy(modified = 0, added = null)) == RealtimeMediaScope.LIVE)
+    check(scope.classify(fresh.copy(generationAdded = 5)) == RealtimeMediaScope.HISTORY)
+    check(scope.confirmedNewDownload(download) && !scope.isBackfill(download))
+    check(!scope.confirmedNewDownload(download.copy(modified = since)))
+    check(!scope.confirmedNewDownload(download.copy(generationAdded = 5)))
+    check(scope.isBackfill(download.copy(trustedFreshSource = false)))
+    check(scope.isBackfill(download.copy(added = since - 1)))
+    check(scope.isBackfill(download.copy(added = null)))
+    check(scope.isBackfill(download.copy(origin = PhotoOrigin.CAMERA)))
+    val restored = fresh.copy(added = fresh.modified + 86_400L)
+    check(scope.isBackfill(restored))
+    check(scope.isBackfill(restored.copy(origin = PhotoOrigin.CAMERA, trustedFreshSource = true)))
+    check(scope.confirmedNewDownload(restored.copy(origin = PhotoOrigin.DOWNLOAD, trustedFreshSource = true)))
+    check(scope.isBackfill(batch.first().copy(generationAdded = null)))
+    val legacy = RealtimeMediaBoundary.Snapshot(since, mapOf(volume to point.copy(generation = -1,
+        existingInSecond = emptySet(), measuredSecond = since)), setOf(volume), false)
+    check(legacy.isBackfill(batch.first()))
+    check(legacy.isBackfill(batch.first().copy(added = since)))
+    check(legacy.classify(fresh.copy(added = since, modified = since)) == RealtimeMediaScope.LIVE)
 }
