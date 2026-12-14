@@ -45,7 +45,7 @@ jobs:
         run: python3 -B -m unittest discover -s qa -p 'test_*.py' -v
 
   emulator:
-    name: Offline preview / API ${{ matrix.api }}
+    name: Offline preview / API ${{ matrix.api }} / ${{ matrix.group }}
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 50
@@ -53,6 +53,11 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35]
+        group: [settings, navigation, media, permissions, queue, network, records]
+    env:
+      AVD_OPTIONS: >-
+        -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio
+        -no-boot-anim -no-metrics -camera-back none -camera-front none
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -62,17 +67,42 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Reserve disk space and enable KVM for the AVD
         run: bash qa/prepare_hosted_avd.sh
-      - name: Synthetic media, receipts, permissions and migrations
+      - name: Run independent offline checks
+        id: primary
         uses: reactivecircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
-          disk-size: 2048M
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: ${{ env.AVD_OPTIONS }}
           emulator-port: 5554
           disable-animations: true
-          script: python3 -B qa/offline_avd.py --serial emulator-5554 --suite
+          script: python3 -B qa/ci_avd.py --serial emulator-5554 --api ${{ matrix.api }} --group ${{ matrix.group }}
+      - name: Resume once on a fresh emulator after device loss
+        if: ${{ !cancelled() && steps.primary.outputs.resume != '' }}
+        id: spare
+        uses: reactivecircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
+        env:
+          RESUME_CASE: ${{ steps.primary.outputs.resume }}
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: ${{ env.AVD_OPTIONS }}
+          avd-name: spare
+          emulator-port: 5556
+          disable-animations: true
+          script: python3 -B qa/ci_avd.py --serial emulator-5556 --api ${{ matrix.api }} --group ${{ matrix.group }} --resume "$RESUME_CASE"
+      - name: Require a complete result for this group
+        if: ${{ !cancelled() }}
+        env:
+          COMPLETE: ${{ steps.primary.outputs.complete || steps.spare.outputs.complete }}
+        run: test "$COMPLETE" = true
 

@@ -66,7 +66,9 @@ def device(serial):
         result = subprocess.run(["adb", "-s", serial, *map(str, args)], text=True,
                                 capture_output=True, timeout=timeout)
         if result.returncode:
-            raise RuntimeError((result.stdout + result.stderr).strip())
+            operation = args[1:3] if args[0] == "shell" else args[:1]
+            detail = (result.stdout + result.stderr).strip() or "无输出"
+            raise RuntimeError(f"ADB {' '.join(operation)} exit={result.returncode}，{detail}")
         if args[:3] == ("shell", "am", "start"):
             return (result.stdout + "\n" + result.stderr).strip()
         return result.stdout.strip()
@@ -161,7 +163,7 @@ def foreground(adb):
         raise ValueError("重复启动后进程已更换，或测试主页仍未恢复到前台")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
     select = parser.add_mutually_exclusive_group(required=True)
@@ -170,7 +172,7 @@ def main():
     parser.add_argument("--reuse-preview", action="store_true", help="允许清空该临时 AVD 上已有的预览包数据")
     parser.add_argument("--apk", type=Path, default=ROOT / "app/build/outputs/apk/debug/app-debug.apk")
     parser.add_argument("--test-apk", type=Path, default=ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     adb = device(args.serial)
     if not args.reuse_preview and adb("shell", "pm", "list", "packages", APP):
         raise ValueError("已有预览版。请换全新 AVD，或明确用 --reuse-preview 同意清空测试预览数据")
