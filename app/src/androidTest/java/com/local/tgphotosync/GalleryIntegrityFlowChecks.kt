@@ -39,7 +39,7 @@ internal fun checkGalleryIntegrityFlow(test: Instrumentation, output: Bundle) {
     }
 
     try {
-        GalleryRoutingFixture(context) { header ->
+        GalleryRoutingFixture(test) { header ->
             headers.add(header.substringAfter("filename=\"").substringBefore('"'))
         }.use { fixture -> with(fixture) {
             start(realtime = true)

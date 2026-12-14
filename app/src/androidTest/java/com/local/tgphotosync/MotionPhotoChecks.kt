@@ -1,8 +1,6 @@
 package com.local.tgphotosync
 
 import android.app.Instrumentation
-import android.app.RecoverableSecurityException
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -13,10 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.os.Process
 import android.os.SystemClock
-import android.os.UserHandle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.system.Os
@@ -363,7 +358,7 @@ internal fun checkRealtimeMotionPhoto(test: Instrumentation, output: Bundle) {
             SyncService.pause(context)
             check(SyncService.awaitStoppedForRules(30_000L)) { "无法结束测试同步服务" }
         }
-        rows.forEach { (row, name) -> cleanup { deleteMotionFixture(test, images, row, name, cameraPath) } }
+        rows.forEach { (row, name) -> cleanup { SyntheticPhotoRow(row, name, cameraPath).remove(test) } }
         cleanup {
             if (itemIds.isNotEmpty()) SyncDbHelper(context).use { db ->
                 for (id in itemIds) {
@@ -383,34 +378,6 @@ internal fun checkRealtimeMotionPhoto(test: Instrumentation, output: Bundle) {
         cleanup { MotionPhotoDelivery.setNative(context, previousNative) }
         if (bodyFailure == null) cleanupFailure?.let { throw it }
     }
-}
-
-private fun deleteMotionFixture(test: Instrumentation, collection: Uri, row: Uri, name: String, path: String) {
-    val resolver = test.targetContext.contentResolver
-    val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
-    val options = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }
-    fun exists(): Boolean = checkNotNull(resolver.query(row, columns, options, null)).use {
-        if (!it.moveToFirst()) return@use false
-        check(it.getString(0) == name && it.getString(1) == path) { "合成相册条目的名称或目录已变化" }
-        true
-    }
-    if (!exists()) return
-    try {
-        resolver.delete(row, null, null)
-    } catch (failure: RecoverableSecurityException) {
-        // Android may drop ownership when it reindexes this fixture. Only the isolated emulator test uses shell.
-        check(Build.HARDWARE == "ranchu" && name.matches(Regex("tg-motion-qa-[0-9a-f-]{36}-[12]\\.jpg")))
-        check(row == ContentUris.withAppendedId(collection, ContentUris.parseId(row)) && path == "DCIM/Camera/")
-        fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
-            test.uiAutomation.executeShellCommand(command)
-        ).bufferedReader().use { it.readText().trim() }
-        val user = shell("am get-current-user").toInt()
-        check(UserHandle.getUserHandleForUid(user * 100_000) == Process.myUserHandle())
-        val where = "(_display_name='$name')AND(relative_path='$path')"
-        val result = shell("content delete --user $user --uri $row --where $where")
-        if (exists()) throw IllegalStateException("无法清理合成相册条目 $name：$result", failure)
-    }
-    check(!exists()) { "合成相册条目 $name 未清除" }
 }
 
 private fun checkPhotoResend(context: Context) {

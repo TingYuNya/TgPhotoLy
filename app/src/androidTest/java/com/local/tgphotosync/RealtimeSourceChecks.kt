@@ -127,7 +127,7 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     val origins = listOf(PhotoOrigin.CAMERA, PhotoOrigin.SCREENSHOT, PhotoOrigin.DOWNLOAD)
     val folders = listOf("DCIM/Camera/", "Pictures/Screenshots/", "Download/")
     val mimeTypes = listOf("image/jpeg", "image/png", "image/jpeg")
-    val prefix = "tg-sources-all-${UUID.randomUUID().toString().take(8)}-"
+    val prefix = "tg-sources-all-${UUID.randomUUID()}-"
     val names = origins.mapIndexed { i, origin -> prefix + origin.key + if (i == 1) ".png" else ".jpg" }
     val freshCamera = prefix + "camera-after-recheck.jpg"
     val bytes = origins.indices.map { i ->
@@ -147,7 +147,7 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
     val requestStarts = CopyOnWriteArrayList<Long>()
     val publishedElapsed = mutableListOf<Long>()
     val publishedWall = mutableListOf<Long>()
-    val rows = mutableListOf<Uri>()
+    val rows = mutableListOf<SyntheticPhotoRow>()
     val releaseFirst = CountDownLatch(1)
     val revoked = CountDownLatch(1)
     val revokeOnDocumentOutput = AtomicBoolean(false)
@@ -218,7 +218,7 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
         ctx.stopService(intent)
         await("结束测试服务") { !SyncService.snapshot.running }
         try {
-            rows.forEach { resolver.delete(it, null, null) }
+            rows.forEach { it.remove(test) }
         } finally {
             RealtimePhotoSources.save(ctx, previousSources)
         }
@@ -246,7 +246,7 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
                 put(MediaStore.MediaColumns.RELATIVE_PATH, folders[i])
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }))
-            rows.add(row)
+            rows.add(SyntheticPhotoRow(row, name, folders[i]))
             checkNotNull(resolver.openOutputStream(row)).use { it.write(bytes[i]) }
             publishedElapsed.add(SystemClock.elapsedRealtime())
             publishedWall.add(System.currentTimeMillis())

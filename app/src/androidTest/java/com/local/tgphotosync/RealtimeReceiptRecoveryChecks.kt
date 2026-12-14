@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -45,7 +44,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
     val botId = 100_000_000L + (runId.mostSignificantBits and 0x0fffffffL)
     val token = "$botId:OnlyForOfflineFixture${runId.toString().replace("-", "")}"
     val firstTarget = -1_000_000_000_000L - (runId.leastSignificantBits and 0xffffffffL) * 2
-    val prefix = "tg-timeout-${runId.toString().take(8)}"
+    val prefix = "tg-timeout-$runId"
     val fixtures = listOf(
         ReceiptRecoveryFixture(firstTarget.toString(), "$prefix-received", restart = !changeWhileRunning),
         ReceiptRecoveryFixture((firstTarget - 1).toString(), "$prefix-retry", restart = false)
@@ -79,7 +78,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
 
     val previousSources = RealtimePhotoSources.load(context)
     val previousEnabled = RealtimeSyncSettings.load(context).enabled
-    val rows = mutableListOf<Uri>()
+    val rows = mutableListOf<SyntheticPhotoRow>()
     val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     val start = Intent(context, SyncService::class.java).setAction(SyncService.ACTION_START_REALTIME)
     val serviceClass = SyncService::class.java
@@ -120,7 +119,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
             put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/Camera/")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }))
-        rows.add(row)
+        rows.add(SyntheticPhotoRow(row, name, "DCIM/Camera/"))
         val bitmap = Bitmap.createBitmap(16 + rows.size, 16, Bitmap.Config.ARGB_8888)
         try {
             checkNotNull(resolver.openOutputStream(row)).use {
@@ -155,7 +154,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
         recordsActivity?.let { main -> test.runOnMainSync { main.finish() } }
         pause()
         try {
-            rows.forEach { resolver.delete(it, null, null) }
+            rows.forEach { it.remove(test) }
         } finally {
             RealtimePhotoSources.save(context, previousSources)
             RealtimeSyncSettings.setEnabled(context, previousEnabled)
@@ -196,7 +195,7 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
                 if (changedOriginal) {
                     val replacement = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
                     try {
-                        checkNotNull(resolver.openOutputStream(rows.first(), "rwt")).use {
+                        checkNotNull(resolver.openOutputStream(rows.first().uri, "rwt")).use {
                             check(replacement.compress(Bitmap.CompressFormat.JPEG, 90, it))
                         }
                     } finally { replacement.recycle() }

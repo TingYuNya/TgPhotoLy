@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -34,14 +33,14 @@ private const val CHAT_B = "-1000000000412"
 private const val CHAT_C = "-1000000000413"
 
 internal fun checkDualGalleryHistory(test: Instrumentation, output: Bundle, resumeHistory: Boolean) {
-    GalleryRoutingFixture(test.targetContext).use { gallery ->
+    GalleryRoutingFixture(test).use { gallery ->
         if (resumeHistory) checkHistoryFirst(gallery, output)
         else checkRealtimeFirst(gallery, output)
     }
 }
 
 internal fun checkHistoryWaitNotice(test: Instrumentation, output: Bundle) {
-    GalleryRoutingFixture(test.targetContext).use { gallery ->
+    GalleryRoutingFixture(test).use { gallery ->
         checkHistoryWaitNoticeFlow(gallery, output)
     }
 }
@@ -194,7 +193,7 @@ internal fun checkGalleryItemRetry(test: Instrumentation, output: Bundle) {
     val attempts = CopyOnWriteArrayList<Pair<String, String>>()
     val cappedStarted = CountDownLatch(1)
     val nextIndexed = CountDownLatch(1)
-    GalleryRoutingFixture(test.targetContext) { header ->
+    GalleryRoutingFixture(test) { header ->
         val target = header.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n")
         val name = header.substringAfter("filename=\"").substringBefore('"')
         val key = target to name
@@ -268,7 +267,8 @@ internal fun checkGalleryItemRetry(test: Instrumentation, output: Bundle) {
     } }
 }
 
-internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader: ((String) -> Unit)? = null) : AutoCloseable {
+internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDocumentHeader: ((String) -> Unit)? = null) : AutoCloseable {
+    val context: Context = test.targetContext
     data class Photo(val name: String, val origin: PhotoOrigin, val bytes: ByteArray)
     data class Request(val name: String, val chat: String, val bot: String)
     private data class ReplyGate(val release: CountDownLatch, val timeout: Boolean)
@@ -280,7 +280,7 @@ internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader:
     private val replyGates = ConcurrentHashMap<Request, ReplyGate>()
     private val nextConnect = AtomicReference<(() -> Unit)?>()
     private val failure = AtomicReference<Exception?>()
-    private val rows = mutableListOf<Uri>()
+    private val rows = mutableListOf<SyntheticPhotoRow>()
     val requests = CopyOnWriteArrayList<Request>()
 
     init {
@@ -385,7 +385,7 @@ internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader:
             PhotoOrigin.DOWNLOAD -> "Download/"
             else -> error("未配置的合成相册目录")
         }
-        val name = "tg-gallery-${id.take(8)}-$label.jpg"
+        val name = "tg-gallery-$id-$label.jpg"
         val width = 16 + photos.size
         val bitmap = Bitmap.createBitmap(width, 16, Bitmap.Config.ARGB_8888)
         val bytes = try {
@@ -409,7 +409,7 @@ internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader:
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }))
-        rows.add(row)
+        rows.add(SyntheticPhotoRow(row, name, folder))
         checkNotNull(resolver.openOutputStream(row)).use { it.write(bytes, 0, if (incomplete) bytes.size - 2 else bytes.size) }
         if (historical || savedAtSeconds != null) {
             @Suppress("DEPRECATION")
@@ -565,7 +565,7 @@ internal class GalleryRoutingFixture(val context: Context, beforeDocumentHeader:
         try {
             stop()
         } finally {
-            rows.forEach { context.contentResolver.delete(it, null, null) }
+            rows.forEach { it.remove(test) }
         }
     }
 }
