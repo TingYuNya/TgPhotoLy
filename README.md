@@ -100,9 +100,11 @@ TgPhotoLy 帮助 Android 用户把照片、视频和录音备份到自己选择�
 
 ## 许可证
 
-代码采用 [GNU GPL v3.0](LICENSE)（自内置 mihomo 代理核心起，由 Apache License 2.0 改为 GPL-3.0）。内置字体和离线城市数据的许可见 `app/src/main/assets/` 下的说明文件。
+TgPhotoLy 当前版本采用 [GNU 通用公共许可证第 3 版（GPL-3.0）](LICENSE)。应用内可在「免责声明」查看许可说明。构建时将根目录的 `LICENSE` 原文随 APK 分发，文件位置为 `assets/licenses/LICENSE`。
 
-第三方组件：
+项目从内置 mihomo 的版本起改用 GPL-3.0。历史版本的许可请查阅对应版本的 `LICENSE`。
+
+第三方组件、图标、字体和离线城市数据保留各自的许可条款。详见下表、[字体许可](app/src/main/assets/font-licenses/)和[离线城市数据说明](app/src/main/assets/offline_cities_notice.txt)。
 
 | 组件 | 用途 | 许可证 | 来源 |
 |---|---|---|---|

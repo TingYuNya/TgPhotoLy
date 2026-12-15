@@ -52,7 +52,13 @@ val fetchMihomo by tasks.registering {
         GZIPInputStream(archive.inputStream()).use { input -> output.outputStream().use { input.copyTo(it) } }
     }
 }
-tasks.named("preBuild") { dependsOn(fetchMihomo) }
+// 预览版和正式版都使用仓库根目录的许可证原文，避免维护多份副本。
+val licenseAssets = layout.buildDirectory.dir("generated/projectLicense/assets")
+val copyProjectLicense by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.file("LICENSE")) { into("licenses") }
+    into(licenseAssets)
+}
+tasks.named("preBuild") { dependsOn(fetchMihomo, copyProjectLicense) }
 
 val signingDir = providers.environmentVariable("TGPHOTOLY_SIGNING_DIR")
     .orNull?.let { rootProject.file(it) }
@@ -114,6 +120,7 @@ android {
 
     // 内置代理核心以原生库形式解压到安装目录，系统只允许从这里执行程序。
     sourceSets["main"].jniLibs.srcDir(mihomoJniDir)
+    sourceSets["main"].assets.srcDir(licenseAssets)
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -131,7 +138,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.startup:startup-runtime:1.1.1")
-    // 超限视频压缩。1.4.1 是支持 compileSdk 34 的最新版本，与本项目同为 Apache-2.0。
+    // 超限视频压缩。AndroidX Media3 采用 Apache-2.0。
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-effect:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
