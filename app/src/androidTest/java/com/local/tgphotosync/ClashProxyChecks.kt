@@ -34,6 +34,17 @@ internal fun checkClashProxy(test: Instrumentation, output: Bundle) {
     checkClashImportRules()
     output.putString("clash_import_rules", "PASS: 订阅链接、一键导入链接、节点链接、Base64 订阅、Clash 配置均能识别，MTProxy 链接给出说明")
 
+    // 内置的 mihomo 只有 64 位 ARM 版。x86 模拟器（例如 GitHub 托管的模拟器）虽能转译 App 里的 ARM 库，
+    // 但核心作为独立程序运行时无法转译、启动即崩溃。此时只做上面的链接识别检查，核心相关检查明确记为跳过，
+    // 在 ARM 设备（含 Apple 芯片电脑上的模拟器）上仍完整执行。
+    val nativeAbi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+    if (nativeAbi != "arm64-v8a") {
+        val skipped = "PASS: 跳过（本机处理器为 $nativeAbi，ARM 版代理核心无法在此运行，核心相关检查只在 ARM 设备上执行）"
+        for (key in listOf("clash_core_nodes", "clash_forwarding", "clash_route_transport", "clash_links_and_restart")) {
+            output.putString(key, skipped)
+        }
+        return
+    }
     check(ClashCore.available(ctx)) { "预览包里没有可执行的内置代理核心" }
     val yaml = """
         |proxies:
