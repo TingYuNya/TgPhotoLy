@@ -111,12 +111,27 @@ internal object RealtimeSyncSettings {
     }
 
     @Synchronized
-    fun photoRoutes(context: Context, restoring: Boolean): LivePhotoRoutes {
+    fun photoRoutes(context: Context, restoring: Boolean): LivePhotoRoutes =
+        routes(context, restoring, photoSources(context, LiveRouteSlot.FIRST), photoSources(context, LiveRouteSlot.SECOND))
+
+    /**
+     * 勾选了录音的接收窗口所对应的已核验接收方，规则与照片相同（窗口 A 未单独设置时沿用历史目标）。
+     * year 为录音的年份：窗口 A 沿用按年份分的历史目标时，补传的旧录音进对应年份的接收方。
+     */
+    fun recordingTargets(context: Context, year: Int = java.time.Year.now().value): List<String> {
+        val marker = setOf(PhotoOrigin.OTHER)
+        fun of(slot: LiveRouteSlot) = if (RecordingAccess.enabled(context, slot)) marker else emptySet()
+        val first = of(LiveRouteSlot.FIRST)
+        val second = of(LiveRouteSlot.SECOND)
+        if (first.isEmpty() && second.isEmpty()) return emptyList()
+        return routes(context, restoring = false, first, second).targetsFor(PhotoOrigin.OTHER, year)
+    }
+
+    private fun routes(context: Context, restoring: Boolean, firstSources: Set<PhotoOrigin>,
+                       secondSources: Set<PhotoOrigin>): LivePhotoRoutes {
         val credentialRevision = ForwardingRoutes.credentialRevision(context, history = false)
         val first = load(context)
         val second = load(context, LiveRouteSlot.SECOND)
-        val firstSources = photoSources(context, LiveRouteSlot.FIRST)
-        val secondSources = photoSources(context, LiveRouteSlot.SECOND)
         val token = runCatching { ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context)) }.getOrNull()
         val primary = token?.let {
             try { primaryConfig(context, it, first, restoring) } catch (_: IllegalArgumentException) { null }

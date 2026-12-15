@@ -27,6 +27,35 @@ internal fun createLiveGalleryQueue(db: SQLiteDatabase) {
     createLiveRevisionIndex(db)
 }
 
+/** 数据库 22：只增列。记录哪些实时视频因压缩让路，供「发现过晚」判定豁免。 */
+internal fun addLiveCompressDeferral(db: SQLiteDatabase) {
+    val existing = db.rawQuery("PRAGMA table_info(live_send_queue)", null).use { columns ->
+        val name = columns.getColumnIndexOrThrow("name")
+        generateSequence { if (columns.moveToNext()) columns.getString(name) else null }.toSet()
+    }
+    if ("compress_deferred" !in existing) {
+        db.execSQL("ALTER TABLE live_send_queue ADD COLUMN compress_deferred INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** 仅在尚未发出任何请求时登记让路，已开始发送的项目保持原规则。 */
+internal fun SyncDbHelper.markCompressDeferred(id: String, key: String): Boolean =
+    writableDatabase.compileStatement("""UPDATE live_send_queue SET compress_deferred=1
+        WHERE media_id=? AND channel_key=? AND attempts=0 AND skipped=0 AND compress_deferred=0""").use {
+        it.bindString(1, id)
+        it.bindString(2, key)
+        it.executeUpdateDelete()
+    } > 0
+
+internal fun SyncDbHelper.isCompressDeferred(id: String, key: String): Boolean =
+    readableDatabase.rawQuery("SELECT compress_deferred FROM live_send_queue WHERE media_id=? AND channel_key=?",
+        arrayOf(id, key)).use { it.moveToFirst() && it.getInt(0) != 0 }
+
+/** 同一视频是否仍有其他接收方未确认、未结束（可能还需要压缩版补发）。 */
+internal fun SyncDbHelper.hasOtherLiveRecipients(id: String, key: String): Boolean =
+    readableDatabase.rawQuery("""SELECT 1 FROM live_send_queue WHERE media_id=? AND channel_key<>?
+        AND skipped=0 AND attempts<2 AND $LIVE_UNCONFIRMED LIMIT 1""", arrayOf(id, key)).use { it.moveToFirst() }
+
 internal fun createLiveRevisionIndex(db: SQLiteDatabase) {
     db.execSQL("""CREATE INDEX IF NOT EXISTS live_revision_lookup ON live_send_queue(channel_key,content_digest)
         WHERE content_digest IS NOT NULL""")
@@ -174,8 +203,9 @@ private const val LAST_LIVE_REQUEST = """LEFT JOIN (
     FROM live_send_queue WHERE channel_key=? AND attempts>0 AND modified IS NOT NULL
     ORDER BY modified DESC,row_id DESC,media_id DESC LIMIT 1
 ) ON 1"""
-private const val LIVE_LATE = """(last_time>modified OR
-    (last_time=modified AND (last_row>row_id OR (last_row=row_id AND last_id>media_id))))"""
+// 因压缩让路的超限视频不按「发现过晚」跳过：压好后作为补发件送出，其余文件的顺序规则不变。
+private const val LIVE_LATE = """(compress_deferred=0 AND (last_time>modified OR
+    (last_time=modified AND (last_row>row_id OR (last_row=row_id AND last_id>media_id)))))"""
 
 // A receipt for one recipient must not hide a second recipient's missing receipt.
 // Legacy rows without a per-recipient plan only have the global success marker.

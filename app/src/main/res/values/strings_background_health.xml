@@ -10,7 +10,13 @@
     <string name="background_health_exit_memory">内存不足</string>
     <string name="background_health_exit_anr">应用未响应</string>
     <string name="background_health_exit_crash">应用发生异常</string>
-    <string name="background_health_exit_other">系统原因代码 %1$d</string>
+    <string name="background_health_exit_self">软件自己正常退出</string>
+    <string name="background_health_exit_stopped">在系统设置里被强行停止</string>
+    <string name="background_health_exit_permission">权限有变化，系统重启了软件</string>
+    <string name="background_health_exit_resource">后台占用资源过多被系统结束</string>
+    <string name="background_health_exit_freezer">被系统冻结后结束</string>
+    <string name="background_health_exit_updated">软件更新后重新启动</string>
+    <string name="background_health_exit_other">其他系统原因（代码 %1$d）</string>
     <string name="background_health_exit_format">上次进程退出：%1$s · %2$s</string>
 
     <string name="background_health_media_title">相册访问</string>

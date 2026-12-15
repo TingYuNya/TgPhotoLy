@@ -9,6 +9,7 @@
     <string name="live_route_second_target">窗口 2 接收目标</string>
     <string name="live_route_first_verify">核验窗口 1 接收目标</string>
     <string name="live_route_second_verify">核验窗口 2 接收目标</string>
+    <string name="live_route_target_label">接收目标</string>
     <string name="live_route_second_empty">窗口 2 可留空</string>
     <string name="live_route_sources_open">选择来源（已选 %1$d 项）</string>
     <string name="live_route_sources_close">收起来源（已选 %1$d 项）</string>

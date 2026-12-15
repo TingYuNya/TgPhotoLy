@@ -166,14 +166,20 @@ internal object GlassWindowHelper {
         val initialTop = scrollContent.paddingTop
         val initialRight = scrollContent.paddingRight
         val initialBottom = scrollContent.paddingBottom
+        // 状态栏高度留在外层滚动框上并裁掉越界部分：内容往上滑时停在状态栏下方，不会和时间、信号图标叠在一起。
+        val scroller = (scrollContent.parent as? View)?.takeIf {
+            it is android.widget.ScrollView || it is androidx.core.widget.NestedScrollView
+        } as? ViewGroup
+        scroller?.clipToPadding = true
         ViewCompat.setOnApplyWindowInsetsListener(scrollContent) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            scroller?.updatePadding(top = bars.top)
             view.updatePadding(
                 left = initialLeft + bars.left,
-                top = initialTop + bars.top,
+                top = initialTop + if (scroller == null) bars.top else 0,
                 right = initialRight + bars.right,
                 bottom = initialBottom + maxOf(bars.bottom + floatingClearance, ime.bottom)
             )
@@ -204,6 +210,11 @@ internal object GlassWindowHelper {
         val fabEndMargin = fabParams?.marginEnd ?: 0
         val menuClearance = (fabParams?.height ?: 0).coerceAtLeast(0) + fabBottomMargin +
             insetHost.resources.getDimensionPixelSize(R.dimen.ui_space_8)
+        // 底部留白放进每个页面自己的滚动区，并允许内容画进留白：页面一直延伸到屏幕底部，
+        // 滑到最后也能完整露出，不会在悬浮按钮上方被一刀切断。
+        val pages = (pageContainer as? ViewGroup)?.let { group -> (0 until group.childCount).map(group::getChildAt) }.orEmpty()
+        val pageBottoms = pages.associateWith { it.paddingBottom }
+        pages.forEach { (it as? ViewGroup)?.clipToPadding = false }
 
         ViewCompat.setOnApplyWindowInsetsListener(insetHost) { _, insets ->
             val bars = insets.getInsets(
@@ -214,9 +225,8 @@ internal object GlassWindowHelper {
             headerContainer.updatePadding(
                 left = headerLeft + bars.left, top = headerTop + bars.top, right = headerRight + bars.right
             )
-            pageContainer.updatePadding(
-                left = pageLeft + bars.left, right = pageRight + bars.right, bottom = pageBottom + extraBottom
-            )
+            pageContainer.updatePadding(left = pageLeft + bars.left, right = pageRight + bars.right, bottom = pageBottom)
+            pageBottoms.forEach { (page, bottom) -> page.updatePadding(bottom = bottom + extraBottom) }
             drawerContent.updatePadding(
                 left = drawerLeft + bars.left,
                 top = drawerTop + bars.top,

@@ -1,6 +1,6 @@
 <resources>
     <string name="background_title">后台与开机续传</string>
-    <string name="background_description">开始同步后，离开应用时可在通知栏查看同步状态或暂停；锁屏上不显示同步通知。开启开机续传后，设备重启并解锁时会尝试恢复上次正在运行的同步。</string>
+    <string name="background_description">同步时通知栏会显示进度，可随时暂停（锁屏上不显示）。打开下面的开关后，手机重启并解锁会自动接着同步。</string>
     <string name="background_resume_switch">重启解锁后恢复同步</string>
     <string name="background_resume_off">开机续传已关闭。</string>
     <string name="background_resume_needs_config">保存机器人令牌和转发方向后，手动开始同步。</string>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 内置代理（mihomo，Clash Verge 同款核心）。只代理本软件连接 Telegram 的流量。 -->
+    <string name="network_node_kind_http">手动填写 HTTP 代理</string>
+    <string name="network_node_kind_builtin">内置代理（订阅链接、节点链接、扫码导入）</string>
+    <string name="network_builtin_manage">管理内置代理</string>
+    <string name="network_builtin_none">还没有导入节点。点「管理内置代理」，粘贴订阅链接或扫描二维码即可。</string>
+    <string name="network_builtin_ready">已导入节点（%1$s，更新于 %2$s）。</string>
+    <string name="network_builtin_unsupported">这台手机的处理器不支持内置代理（只支持 64 位 ARM 手机），请改用手动填写 HTTP 代理。</string>
+    <string name="clash_source_url">订阅链接</string>
+    <string name="clash_source_inline">手动导入</string>
+    <string name="clash_need_profile">请先在「管理内置代理」里导入订阅或节点，再保存。</string>
+
+    <string name="clash_title">内置代理</string>
+    <string name="clash_intro">内置 mihomo 代理核心（与 Clash Verge 相同），支持 SS、VMess、VLESS、Trojan、Hysteria2、TUIC。只给本软件连接 Telegram 用，不影响其他软件，也不用开 VPN。</string>
+    <string name="clash_import_title">导入节点</string>
+    <string name="clash_import_hint">粘贴订阅链接、节点链接（每行一个）或 Clash 配置</string>
+    <string name="clash_import_action">导入</string>
+    <string name="clash_scan_action">扫描二维码</string>
+    <string name="clash_image_action">从相册识别二维码</string>
+    <string name="clash_profile_title">当前节点来源</string>
+    <string name="clash_profile_none">还没有导入。</string>
+    <string name="clash_profile_summary">来源：%1$s，更新于 %2$s</string>
+    <string name="clash_update_action">更新订阅</string>
+    <string name="clash_clear_action">清除节点</string>
+    <string name="clash_nodes_title">选择节点</string>
+    <string name="clash_nodes_count">共 %1$d 个节点，当前：%2$s</string>
+    <string name="clash_test_action">全部测速</string>
+    <string name="clash_delay_ms">%1$s　%2$d 毫秒</string>
+    <string name="clash_delay_failed">%1$s　不通</string>
+    <string name="clash_use_hint">导入后回到「Telegram 网络」页，选「内置代理」并保存即可生效。</string>
+    <string name="clash_mtproxy_note">MTProxy 链接请到「增强通道」里导入，这里会自动跳过。</string>
+    <string name="clash_downloading">正在下载订阅……</string>
+    <string name="clash_starting">正在启动内置代理……</string>
+    <string name="clash_testing">正在测速……</string>
+    <string name="clash_imported">导入成功，识别到 %1$d 个节点。</string>
+    <string name="clash_selected">已切换到「%1$s」。</string>
+    <string name="clash_cleared">已清除节点。</string>
+    <string name="clash_no_nodes">核心没有从这些内容里识别出可用节点，请检查链接是否完整。</string>
+    <string name="clash_qr_empty">图片里没有找到二维码，请换一张清晰的截图。</string>
+    <string name="clash_qr_failed">无法读取这张图片。</string>
+    <string name="clash_scan_prompt">把二维码放进框内，自动识别</string>
+    <string name="clash_camera_missing">这台手机没有可用的相机。</string>
+</resources>

@@ -26,6 +26,9 @@ internal enum class TelegramRouteMode(val routes: List<TelegramRoute>) {
 
 internal data class TelegramRouteConfig(val mode: TelegramRouteMode, val host: String, val port: Int)
 
+/** 节点类型：手动填写的 HTTP 代理，或内置代理（mihomo，订阅 / 节点链接 / 二维码导入）。 */
+internal enum class TelegramNodeKind { HTTP, BUILTIN }
+
 internal fun parseTelegramRouteConfig(mode: TelegramRouteMode, host: String, port: String): TelegramRouteConfig {
     val address = host.trim()
     val number = port.trim()
@@ -73,7 +76,22 @@ internal class TelegramRouteSettings(context: Context) {
 
     fun save(config: TelegramRouteConfig) {
         val valid = parseTelegramRouteConfig(config.mode, config.host, config.port.takeIf { it != 0 }?.toString().orEmpty())
-        prefs.edit().putString("mode", valid.mode.name).putString("host", valid.host).putInt("port", valid.port).apply()
+        prefs.edit().putString("mode", valid.mode.name).putString("host", valid.host).putInt("port", valid.port)
+            .putString(KEY_NODE_KIND, NODE_HTTP).apply()
+    }
+
+    fun nodeKind(): TelegramNodeKind =
+        if (prefs.getString(KEY_NODE_KIND, null) == NODE_BUILTIN) TelegramNodeKind.BUILTIN else TelegramNodeKind.HTTP
+
+    /** 使用内置代理作为节点。保留已填写的 HTTP 代理地址，切回时不用重填。 */
+    fun saveBuiltin(mode: TelegramRouteMode) {
+        prefs.edit().putString("mode", mode.name).putString(KEY_NODE_KIND, NODE_BUILTIN).apply()
+    }
+
+    private companion object {
+        const val KEY_NODE_KIND = "node_kind"
+        const val NODE_HTTP = "http"
+        const val NODE_BUILTIN = "builtin"
     }
 
     fun lastConnectedRoute(): TelegramRoute? = recordedRoute("connected")
@@ -97,6 +115,7 @@ internal class TelegramRouteFailure(val attempts: List<TelegramRoute>, val under
 
 internal class TelegramRouteTransport(context: Context) {
     private val settings = TelegramRouteSettings(context)
+    private val appContext = context.applicationContext
 
     // Fallback ends at connect(). Callers open the request body only on the returned connection.
     fun connect(
@@ -112,12 +131,15 @@ internal class TelegramRouteTransport(context: Context) {
         }
         val endpoint = URL("https://api.telegram.org$path")
         val config = settings.read()
+        val kind = settings.nodeKind()
         for ((index, route) in config.mode.routes.withIndex()) {
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException("已取消网络连接。")
-            if (index > 0 && settings.read() != config) throw IOException("网络设置已变更，请按新设置重新连接。")
+            if (index > 0 && (settings.read() != config || settings.nodeKind() != kind))
+                throw IOException("网络设置已变更，请按新设置重新连接。")
             val proxy = when (route) {
                 TelegramRoute.DIRECT -> Proxy.NO_PROXY
-                TelegramRoute.NODE -> {
+                // 内置代理在下方连接时启动，启动失败按普通网络故障处理，可回退到另一条线路。
+                TelegramRoute.NODE -> if (kind == TelegramNodeKind.BUILTIN) null else {
                     val valid = try {
                         parseTelegramRouteConfig(config.mode, config.host, config.port.toString())
                     } catch (error: IllegalArgumentException) {
@@ -129,7 +151,9 @@ internal class TelegramRouteTransport(context: Context) {
             var connection: HttpsURLConnection? = null
             var ready = false
             try {
-                connection = endpoint.openConnection(proxy) as HttpsURLConnection
+                val selected = proxy ?: Proxy(Proxy.Type.HTTP,
+                    InetSocketAddress(ClashCore.LOOPBACK, ClashCore.ensureRunning(appContext)))
+                connection = endpoint.openConnection(selected) as HttpsURLConnection
                 connection.connectTimeout = 7_000
                 connection.readTimeout = 8_000
                 configure(connection)

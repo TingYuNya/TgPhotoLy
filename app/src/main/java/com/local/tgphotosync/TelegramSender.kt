@@ -61,10 +61,13 @@ private class DividerFormatRejected(val failure: MediaFailure) : Exception()
 private val captionTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT)
 
 internal fun formatMediaCaption(
-    time: LocalDateTime, city: String? = null, source: String? = null, resend: Boolean = false
+    time: LocalDateTime, city: String? = null, source: String? = null, resend: Boolean = false,
+    compressed: Boolean = false
 ): String = buildString {
     append(time.format(captionTimestamp))
     if (resend) append("（补）")
+    // 超限视频发送的是 720p 压缩版，注明以免误当原件。
+    if (compressed) append("（压缩版）")
     if (!city.isNullOrBlank()) {
         append(' ')
         append(escapeCaptionText(city))

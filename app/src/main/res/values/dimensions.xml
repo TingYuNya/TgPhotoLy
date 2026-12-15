@@ -10,9 +10,9 @@
     <dimen name="ui_control_radius">12dp</dimen>
     <dimen name="ui_tag_radius">8dp</dimen>
     <dimen name="ui_stroke">1dp</dimen>
-    <dimen name="ui_page_title">28sp</dimen>
+    <dimen name="ui_page_title">26sp</dimen>
     <dimen name="ui_section_title">18sp</dimen>
     <dimen name="ui_control_text">16sp</dimen>
-    <dimen name="ui_body_text">14sp</dimen>
-    <dimen name="ui_caption_text">12sp</dimen>
+    <dimen name="ui_body_text">15sp</dimen>
+    <dimen name="ui_caption_text">13sp</dimen>
 </resources>

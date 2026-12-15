@@ -7,7 +7,8 @@
     <style name="Widget.TgPhotoLy.BackgroundHealth.Title" parent="">
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_section_title</item>
-        <item name="android:textStyle">bold</item>
+        <!-- 卡片标题统一用中等字重，与设置页一致，不用粗体。 -->
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="Widget.TgPhotoLy.BackgroundHealth.Detail" parent="">

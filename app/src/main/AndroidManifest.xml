@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
+        <!-- 检测是否安装 Shizuku，用于读取录音机锁定录音的引导。 -->
+        <package android:name="moe.shizuku.privileged.api" />
         <package android:name="org.telegram.messenger" />
         <package android:name="org.telegram.messenger.web" />
         <package android:name="com.xingin.xhs" />
@@ -96,6 +98,21 @@
             android:name=".BackgroundHealthActivity"
             android:exported="false" />
 
+        <!-- 增强通道（TDLib）：应用编号与密钥、MTProxy、测试连接。 -->
+        <activity
+            android:name=".TdlibActivity"
+            android:exported="false" />
+
+        <!-- 内置代理管理（mihomo）：导入订阅、节点链接或二维码。 -->
+        <activity
+            android:name=".ClashProxyActivity"
+            android:exported="false" />
+
+        <!-- 录音授权引导：只通过系统文件夹选择器取得只读授权，不申请录音或音频权限。 -->
+        <activity
+            android:name=".RecordingAccessActivity"
+            android:exported="false" />
+
         <activity android:name=".TelegramNetworkActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LargeFileActivity" android:exported="false" />
@@ -115,5 +132,28 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- 从录音机等 App 分享录音到本软件发送，不需要 Shizuku。 -->
+        <activity
+            android:name=".RecordingShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/recording_share_label"
+            android:theme="@style/Theme.TgPhotoLy.Share">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Shizuku 官方接入：启动后把授权通道交给本软件；仅系统级身份可访问。 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 </manifest>

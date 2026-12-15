@@ -15,14 +15,11 @@
         android:paddingBottom="@dimen/ui_space_16">
 
         <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12"
-            android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/nav_advanced_settings"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title" />
+            android:text="@string/nav_advanced_settings" />
 
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
@@ -34,24 +31,29 @@
             <Button
                 android:id="@+id/btnAdvancedTelegramNetwork"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_contact_telegram"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_network"
                 android:text="@string/network_title" />
 
             <Button
                 android:id="@+id/btnAdvancedPermissions"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_settings"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_permissions"
                 android:text="@string/nav_permissions" />
 
             <Button
                 android:id="@+id/btnAdvancedLargeFile"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_large_file"
                 android:text="@string/dev_gate_large" />
+
             <Button
                 android:id="@+id/btnLockAdvanced"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:layout_marginBottom="0dp"
+                android:drawableStart="@drawable/ic_row_lock"
                 android:text="@string/dev_gate_lock" />
         </com.local.tgphotosync.FrostedGlassLayout>
     </LinearLayout>

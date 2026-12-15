@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/recordingAccessScrollContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <Button
+            android:id="@+id/btnRecordingAccessBack"
+            style="@style/Widget.TgPhotoLy.BackButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_16"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:text="@string/recording_access_title" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_intro" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:accessibilityHeading="true"
+                android:text="@string/recording_access_steps_title" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_step1" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_step2" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_step3" />
+
+            <TextView
+                android:id="@+id/recordingAccessStatus"
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnRecordingAccessGo"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/recording_access_go" />
+
+            <Button
+                android:id="@+id/btnRecordingAccessDone"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/recording_access_done"
+                android:visibility="gone" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_not_found_title" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_not_found" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/locked_title" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_locked_note" />
+
+            <TextView
+                android:id="@+id/lockedSteps"
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8" />
+
+            <TextView
+                android:id="@+id/lockedStatus"
+                style="@style/Widget.TgPhotoLy.NetworkResult"
+                android:accessibilityLiveRegion="polite" />
+
+            <Button
+                android:id="@+id/btnLockedAction"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8" />
+
+            <Button
+                android:id="@+id/btnLockedOff"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/locked_turn_off"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/locked_share_alternative" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/tdlibContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <Button
+            android:id="@+id/btnTdlibBack"
+            style="@style/Widget.TgPhotoLy.BackButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_16"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:text="@string/tdlib_title" />
+
+        <TextView
+            android:id="@+id/tdlibIntro"
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/tdlib_intro" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tdlib_api_title" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tdlib_api_steps" />
+
+            <Button
+                android:id="@+id/btnTdlibOpenSite"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/tdlib_api_open" />
+
+            <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/tdlibApiId" android:text="@string/tdlib_api_id" />
+            <EditText
+                android:id="@+id/tdlibApiId"
+                style="@style/Widget.TgPhotoLy.FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:maxLines="1" />
+            <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/tdlibApiHash" android:text="@string/tdlib_api_hash" />
+            <EditText
+                android:id="@+id/tdlibApiHash"
+                style="@style/Widget.TgPhotoLy.FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="no"
+                android:inputType="textPassword|textNoSuggestions"
+                android:maxLines="1" />
+
+            <Button
+                android:id="@+id/btnTdlibSaveApi"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/tdlib_api_save" />
+
+            <TextView android:id="@+id/tdlibApiStatus" style="@style/Widget.TgPhotoLy.NetworkResult" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tdlib_route_title" />
+
+            <RadioGroup
+                android:id="@+id/tdlibRouteModes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <RadioButton android:id="@+id/tdlibRouteFollow" style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/tdlib_route_follow" />
+                <RadioButton android:id="@+id/tdlibRouteMtproxy" style="@style/Widget.TgPhotoLy.NetworkRadio"
+                    android:text="@string/tdlib_route_mtproxy" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:id="@+id/tdlibMtFields"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/tdlibMtLink"
+                    style="@style/Widget.TgPhotoLy.FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/tdlib_mt_link_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri|textNoSuggestions"
+                    android:maxLines="3" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_8"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnTdlibMtImport"
+                        style="@style/Widget.TgPhotoLy.Secondary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/ui_space_8"
+                        android:layout_weight="1"
+                        android:text="@string/tdlib_mt_import" />
+
+                    <Button
+                        android:id="@+id/btnTdlibMtScan"
+                        style="@style/Widget.TgPhotoLy.Secondary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/tdlib_mt_scan" />
+                </LinearLayout>
+
+                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/tdlibMtServer" android:text="@string/tdlib_mt_server" />
+                <EditText
+                    android:id="@+id/tdlibMtServer"
+                    style="@style/Widget.TgPhotoLy.FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri|textNoSuggestions"
+                    android:maxLines="1" />
+                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/tdlibMtPort" android:text="@string/tdlib_mt_port" />
+                <EditText
+                    android:id="@+id/tdlibMtPort"
+                    style="@style/Widget.TgPhotoLy.FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLines="1" />
+                <TextView style="@style/Widget.TgPhotoLy.NetworkText" android:labelFor="@id/tdlibMtSecret" android:text="@string/tdlib_mt_secret" />
+                <EditText
+                    android:id="@+id/tdlibMtSecret"
+                    style="@style/Widget.TgPhotoLy.FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword|textNoSuggestions"
+                    android:maxLines="1" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnTdlibSaveRoute"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/tdlib_route_save" />
+
+            <TextView android:id="@+id/tdlibRouteStatus" style="@style/Widget.TgPhotoLy.NetworkResult" android:visibility="gone" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tdlib_test_title" />
+
+            <Button
+                android:id="@+id/btnTdlibTest"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tdlib_test_action" />
+
+            <TextView
+                android:id="@+id/tdlibTestResult"
+                style="@style/Widget.TgPhotoLy.NetworkResult"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:text="@string/tdlib_send_note" />
+    </LinearLayout>
+</ScrollView>

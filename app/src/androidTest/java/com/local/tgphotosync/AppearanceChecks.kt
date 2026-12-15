@@ -173,8 +173,11 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
         val targetDraft = "-10000000000001"
         var savedAddress = ""
         onMain {
+            // 界面优化后「实时转发方向」是卡片上方的分组标题，卡片自身标题为「实时窗口 1」。
+            val settingsRoot = resumed.get().findViewById<View>(R.id.settingsScreen)
+            check(settingsRoot.containsText("实时转发方向")) { "设置页应显示「实时转发方向」分组标题" }
             val targetCard = resumed.get().findViewById<View>(R.id.realtimeTargetCard)
-            check(targetCard.isShown && targetCard.containsText("实时转发方向"))
+            check(targetCard.isShown && targetCard.containsText("实时窗口 1")) { "第一张转发卡片应显示「实时窗口 1」" }
             val input = targetCard.findViewById<EditText>(R.id.etHomeRealtimeTarget)
             check(input.isShown && targetCard.findViewById<View>(R.id.btnHomeRealtimeTarget).isShown)
             savedAddress = input.text.toString()

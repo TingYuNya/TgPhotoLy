@@ -106,7 +106,7 @@
             <Button
                 android:id="@+id/navDisclaimer"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableStart="@drawable/ic_drawer_help"
+                android:drawableStart="@drawable/ic_drawer_disclaimer"
                 android:text="@string/disclaimer_page_title" />
 
             <Button

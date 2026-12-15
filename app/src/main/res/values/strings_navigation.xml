@@ -2,7 +2,7 @@
     <string name="drawer_open_menu">打开侧栏</string>
     <string name="drawer_close_menu">收起侧栏</string>
     <string name="nav_return_home">返回主页</string>
-    <string name="nav_return_up">返回上一页</string>
+    <string name="nav_return_up">返回</string>
     <string name="drawer_records">实时同步日志</string>
     <string name="nav_settings">设置</string>
     <string name="nav_advanced_settings">高级功能</string>

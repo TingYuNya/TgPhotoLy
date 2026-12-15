@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 录音同步与授权引导。只读取用户授权的录音文件夹，不申请录音或音频权限。 -->
+    <string name="recording_source">录音</string>
+    <string name="recording_source_detail">录音（通话、微信、QQ）</string>
+    <string name="recording_access_title">让软件读取录音</string>
+    <string name="recording_access_intro">手机的录音机把通话录音和微信、QQ 录音放在一个专门的文件夹里，系统要求你亲自点一次「允许」，软件才能读取。只读取，不会修改或删除录音。</string>
+    <string name="recording_access_steps_title">只需 3 步</string>
+    <string name="recording_access_step1">① 点下面的蓝色按钮，会打开系统的文件夹页面，已经帮你定位到录音文件夹 sound_recorder。</string>
+    <string name="recording_access_step2">② 确认页面顶部显示的是「sound_recorder」，然后点底部的「使用此文件夹」。</string>
+    <string name="recording_access_step3">③ 系统会再问一次，点「允许」就完成了。</string>
+    <string name="recording_access_go">去授权</string>
+    <string name="recording_access_retry">重新选择文件夹</string>
+    <string name="recording_access_done">完成</string>
+    <string name="recording_access_not_found_title">没看到 sound_recorder？</string>
+    <string name="recording_access_not_found">如果打开后不在录音文件夹：点左上角菜单 → 选择手机型号（内部存储）→ 依次点进 MIUI → sound_recorder，再点「使用此文件夹」。其他品牌的手机请找录音机保存录音的文件夹，常见名字有 Recordings、Recorder、录音。</string>
+    <string name="recording_access_locked_note">在录音机里直接按录音键录下的录音，新版系统放在受保护的位置，普通软件读不到。借助免费的 Shizuku 工具可以自动读取（只读，不修改、不删除）。</string>
+    <string name="recording_access_cancelled">还没有完成授权。点「去授权」再试一次，最后一步记得点「允许」。</string>
+    <string name="recording_access_picker_missing">这台手机缺少系统文件夹页面，无法授权读取录音。</string>
+    <string name="recording_access_success">授权成功！以前的通话录音和微信、QQ 录音会从最早的开始自动补传，以后的新录音录完就发，新录音优先。</string>
+    <string name="recording_access_success_no_target">授权成功！还需要给这个接收窗口设置并确认接收方，录音才会发出。</string>
+    <string name="recording_access_already">已经授权：%1$s</string>
+    <string name="recording_access_partial_title">只选了一部分</string>
+    <string name="recording_access_partial">你选的是录音文件夹里的一个子文件夹，%1$s会漏掉。建议返回上一级，选择 sound_recorder 整个文件夹。</string>
+    <string name="recording_access_unusual_title">这里是录音文件夹吗？</string>
+    <string name="recording_access_unusual">你选的「%1$s」不是小米、红米录音机的默认位置。如果你的录音确实保存在这里，可以继续使用。</string>
+    <string name="recording_access_use_anyway">就用这个</string>
+    <string name="recording_access_lost_title">录音授权已失效</string>
+    <string name="recording_access_lost">系统收回了读取录音文件夹的授权（常见于清理数据或重装软件），新录音暂停发送。点「重新授权」按提示操作即可恢复。</string>
+    <string name="recording_access_reauthorize">重新授权</string>
+    <string name="recording_access_later">稍后</string>
+    <string name="recording_status_lost">录音：授权已失效，点这里重新授权</string>
+    <string name="recording_status_ready">录音：已授权，已发送 %1$d 条</string>
+    <string name="recording_status_backfill">录音：已发送 %1$d 条，以前的录音正在补传，还剩 %2$d 条</string>
+    <string name="recording_status_problem">录音：%1$s</string>
+
+    <!-- 录音机锁定录音（Shizuku）与手动分享 -->
+    <string name="locked_title">录音机里直接录的录音（可选）</string>
+    <string name="locked_step_install">第 1 步：安装 Shizuku（免费，开源）。点下面的按钮去下载，装好后回到这里。</string>
+    <string name="locked_step_start">第 2 步：启动 Shizuku。\n① 手机连上 WiFi；\n② 打开 Shizuku，点「通过无线调试启动」，第一次需要按提示「配对」；\n③ 看到「Shizuku 正在运行」后回到这里。\n注意：手机每次重启后都要重新做这一步。</string>
+    <string name="locked_step_permission">第 3 步：点下面的按钮，在弹出的窗口里点「允许」。</string>
+    <string name="locked_step_enable">已就绪。点下面的按钮开启，录音机里的录音就会和其他录音一起自动发送（以前的也会补传）。</string>
+    <string name="locked_step_ready">已开启。录音机里的录音会自动发送。手机重启后如果主页提示「Shizuku 没有运行」，打开 Shizuku 重新启动即可。</string>
+    <string name="locked_step_too_old">Shizuku 版本太旧，请更新到最新版后回到这里。</string>
+    <string name="locked_action_install">下载 Shizuku</string>
+    <string name="locked_action_open">打开 Shizuku</string>
+    <string name="locked_action_permission">允许本软件使用 Shizuku</string>
+    <string name="locked_action_enable">开启录音机录音同步</string>
+    <string name="locked_turn_off">关闭录音机录音同步</string>
+    <string name="locked_permission_denied">没有允许。需要时再点一次按钮即可。</string>
+    <string name="locked_enabled">已开启，录音机里的录音会自动发送。</string>
+    <string name="locked_disabled">已关闭录音机录音同步。</string>
+    <string name="locked_need_folder">请先完成上面的录音文件夹授权，再开启这一项。</string>
+    <string name="locked_open_failed">没有找到可以打开的应用商店或浏览器。</string>
+    <string name="locked_share_alternative">不想装 Shizuku？也可以在录音机里选中录音 → 分享 → 选「发到 Telegram（TgPhotoLy）」，一次可选多条。</string>
+
+    <string name="recording_share_label">发到 Telegram（TgPhotoLy）</string>
+    <string name="recording_share_title">发送录音</string>
+    <string name="recording_share_copying">正在接收录音……</string>
+    <string name="recording_share_sending">已收到 %1$d 条录音，正在发送到 Telegram。</string>
+    <string name="recording_share_not_running">已收到 %1$d 条录音，打开实时同步后会自动发送。</string>
+    <string name="recording_share_no_target">已收到 %1$d 条录音。还没有接收窗口勾选「录音」，请在主页的实时同步里勾选「录音」后自动发送。</string>
+    <string name="recording_share_ok">知道了</string>
+</resources>

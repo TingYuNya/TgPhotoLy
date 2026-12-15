@@ -9,7 +9,7 @@
     <string name="network_direct_first_detail">先用手机网络连接。遇到连接超时等问题时，再尝试节点。证书异常时停止。</string>
     <string name="network_node_first_detail">先通过节点连接。遇到连接超时等问题时，允许改用手机网络直连。证书异常时停止。</string>
     <string name="network_node_only_detail">所有 Telegram 请求都经过指定节点。节点不可用时，已排队的文件等待恢复。</string>
-    <string name="network_node_help">支持免认证 HTTP CONNECT 代理。主机填写域名、IPv4 或 IPv6，端口单独填写。节点可看到连接时间和 Telegram 域名，文件与令牌通过 HTTPS 加密。请使用自己信任的节点。</string>
+    <string name="network_node_help">填写不需要账号密码的 HTTP 代理（主机 + 端口）。照片和令牌全程 HTTPS 加密，但代理能看到你在连 Telegram，请只用自己信任的代理。</string>
     <string name="network_node_host">节点主机</string>
     <string name="network_node_port">端口（1–65535）</string>
     <string name="network_save">保存连接方式</string>

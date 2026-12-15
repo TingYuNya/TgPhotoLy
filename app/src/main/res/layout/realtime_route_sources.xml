@@ -50,6 +50,14 @@
         android:layout_height="wrap_content"
         android:text="@string/origin_other" />
 
+    <!-- 录音来源：首次勾选时进入授权引导页。 -->
+    <CheckBox
+        android:id="@+id/cbRealtimeSourceRecording"
+        style="@style/Widget.TgPhotoLy.SourceOption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/recording_source_detail" />
+
     <TextView
         android:id="@+id/tvRealtimeSourcesStatus"
         android:layout_width="match_parent"

@@ -62,10 +62,11 @@ internal class HomeRealtimeTargetControl(
             confirm.id = R.id.btnSecondRealtimeTarget
             status.id = R.id.tvSecondRealtimeTargetStatus
         }
-        root.findViewById<TextView>(R.id.liveRouteWindowName).text =
-            if (first) activity.getString(R.string.live_routes_title) else windowName
+        // 两张卡片标题统一为「实时窗口 1 / 2」，上方由设置页的「实时转发方向」分组标题统领。
+        root.findViewById<TextView>(R.id.liveRouteWindowName).text = windowName
         val label = root.findViewById<TextView>(R.id.liveRouteTargetLabel)
-        label.setText(if (first) R.string.live_route_first_target else R.string.live_route_second_target)
+        label.setText(R.string.live_route_target_label)
+        label.contentDescription = activity.getString(if (first) R.string.live_route_first_target else R.string.live_route_second_target)
         label.labelFor = input.id
         confirm.contentDescription = activity.getString(
             if (first) R.string.live_route_first_verify else R.string.live_route_second_verify

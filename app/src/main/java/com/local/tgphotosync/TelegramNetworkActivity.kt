@@ -22,6 +22,7 @@ import java.util.concurrent.CancellationException
 internal class TelegramNetworkActivity : AppCompatActivity() {
     private lateinit var settings: TelegramRouteSettings
     private lateinit var modes: RadioGroup
+    private lateinit var nodeKinds: RadioGroup
     private lateinit var host: EditText
     private lateinit var port: EditText
     private lateinit var feedback: TextView
@@ -58,6 +59,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         bindPageNavigation(R.id.btnNetworkBack, R.id.networkContent)
         settings = TelegramRouteSettings(this)
         modes = findViewById(R.id.networkModes)
+        nodeKinds = findViewById(R.id.networkNodeKind)
         host = findViewById(R.id.networkNodeHost)
         port = findViewById(R.id.networkNodePort)
         feedback = findViewById(R.id.networkSaveFeedback)
@@ -79,9 +81,17 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         })
         host.setText(saved.host)
         port.setText(saved.port.takeIf { it > 0 }?.toString().orEmpty())
+        nodeKinds.check(if (settings.nodeKind() == TelegramNodeKind.BUILTIN) R.id.networkNodeBuiltin else R.id.networkNodeHttp)
         renderMode()
         resetResults()
         modes.setOnCheckedChangeListener { _, _ -> renderMode(); onEdit() }
+        nodeKinds.setOnCheckedChangeListener { _, _ -> renderMode(); onEdit() }
+        findViewById<Button>(R.id.btnNetworkTdlib).setOnClickListener {
+            startActivity(android.content.Intent(this, TdlibActivity::class.java))
+        }
+        findViewById<Button>(R.id.btnNetworkBuiltinManage).setOnClickListener {
+            startActivity(android.content.Intent(this, ClashProxyActivity::class.java))
+        }
         host.doAfterTextChanged { onEdit() }
         port.doAfterTextChanged { onEdit() }
         save.setOnClickListener { saveRoute() }
@@ -103,9 +113,25 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         else -> TelegramRouteMode.DIRECT_ONLY
     }
 
+    private fun builtin() = nodeKinds.checkedRadioButtonId == R.id.networkNodeBuiltin
+
+    private fun renderBuiltinStatus() {
+        val status = findViewById<TextView>(R.id.networkBuiltinStatus)
+        status.text = when {
+            !ClashCore.available(this) -> getString(R.string.network_builtin_unsupported)
+            !ClashProfile.exists(this) -> getString(R.string.network_builtin_none)
+            else -> getString(R.string.network_builtin_ready,
+                getString(if (ClashProfile.fromSubscription(this)) R.string.clash_source_url else R.string.clash_source_inline),
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(ClashProfile.updatedAt(this))))
+        }
+    }
+
     private fun renderMode() {
         val mode = mode()
         findViewById<View>(R.id.networkNodeFields).isVisible = mode != TelegramRouteMode.DIRECT_ONLY
+        findViewById<View>(R.id.networkHttpFields).isVisible = !builtin()
+        findViewById<View>(R.id.networkBuiltinFields).isVisible = builtin()
         findViewById<TextView>(R.id.networkModeDetail).setText(when (mode) {
             TelegramRouteMode.DIRECT_ONLY -> R.string.network_direct_only_detail
             TelegramRouteMode.DIRECT_FIRST -> R.string.network_direct_first_detail
@@ -115,7 +141,9 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     }
 
     private fun draft(): TelegramRouteConfig? = try {
-        if (mode() == TelegramRouteMode.DIRECT_ONLY) {
+        // 内置代理不需要填写地址，保留已存的 HTTP 代理地址以便切回。
+        if (builtin() && mode() != TelegramRouteMode.DIRECT_ONLY) settings.read().copy(mode = mode())
+        else if (mode() == TelegramRouteMode.DIRECT_ONLY) {
             // Retain a usable optional node, but allow direct even after an incomplete node edit.
             try { parseTelegramRouteConfig(mode(), host.text.toString(), port.text.toString()) }
             catch (_: IllegalArgumentException) { parseTelegramRouteConfig(mode(), "", "") }
@@ -139,6 +167,13 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
 
     private fun saveRoute() {
         val config = draft() ?: return
+        if (builtin() && config.mode != TelegramRouteMode.DIRECT_ONLY) {
+            if (!ClashCore.available(this)) return showValidationError(getString(R.string.network_builtin_unsupported))
+            if (!ClashProfile.exists(this)) return showValidationError(getString(R.string.clash_need_profile))
+            settings.saveBuiltin(config.mode)
+            feedback.renderFieldFeedback(getString(R.string.network_saved), FieldFeedback.SUCCESS)
+            return
+        }
         try {
             settings.save(config)
         } catch (_: Exception) {
@@ -161,6 +196,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
 
     private fun setChecking(running: Boolean) {
         for (i in 0 until modes.childCount) modes.getChildAt(i).isEnabled = !running
+        for (i in 0 until nodeKinds.childCount) nodeKinds.getChildAt(i).isEnabled = !running
         host.isEnabled = !running
         port.isEnabled = !running
         save.isEnabled = !running
@@ -172,7 +208,9 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     private fun startCheck() {
         if (probe != null) return
         val config = draft() ?: return
-        if (config != settings.read()) {
+        val kindChanged = config.mode != TelegramRouteMode.DIRECT_ONLY &&
+            builtin() != (settings.nodeKind() == TelegramNodeKind.BUILTIN)
+        if (config != settings.read() || kindChanged) {
             showValidationError(getString(R.string.network_unsaved))
             return
         }
@@ -236,6 +274,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         super.onResume()
         if (!::settings.isInitialized) return
         renderLastUpload()
+        renderBuiltinStatus()
         val choices = diagnosticChoices(this)
         val selection = choices.indexOf(selectedTarget).coerceAtLeast(0)
         targets.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, choices).apply {

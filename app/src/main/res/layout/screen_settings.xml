@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 设置页：按使用顺序排列。先填机器人令牌，再设转发窗口，然后是照片选项、外观和高级功能。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/settingsScreen"
@@ -15,14 +16,43 @@
         android:paddingBottom="@dimen/ui_space_16">
 
         <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12"
-            android:accessibilityHeading="true"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/nav_settings"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title" />
+            android:text="@string/nav_settings" />
+
+        <!-- 第一步：机器人令牌，直接显示是否已填写。 -->
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:orientation="vertical"
+            android:padding="@dimen/ui_space_8"
+            app:glassVariant="card">
+
+            <Button
+                android:id="@+id/btnSettingsBotToken"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:layout_marginBottom="0dp"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_contact_telegram"
+                android:text="@string/nav_bot_token" />
+
+            <TextView
+                android:id="@+id/settingsBotTokenStatus"
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="50dp"
+                android:paddingBottom="@dimen/ui_space_8" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/live_routes_title" />
 
         <include
             android:id="@+id/realtimeRouteCards"
@@ -31,9 +61,16 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12" />
 
+        <TextView
+            style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_group_photos" />
+
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
             android:orientation="vertical"
             android:padding="@dimen/ui_space_8"
             app:glassVariant="card">
@@ -45,16 +82,17 @@
                 android:minHeight="@dimen/ui_touch_target"
                 android:paddingHorizontal="@dimen/ui_space_8"
                 android:text="@string/attachment_require_original"
-                android:textColor="@color/app_ink" />
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_control_text" />
 
             <TextView
                 android:id="@+id/attachmentPrivacyHelp"
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="@dimen/ui_space_8"
-                android:text="@string/attachment_privacy_help"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:paddingBottom="@dimen/ui_space_12"
+                android:text="@string/attachment_privacy_help" />
 
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/swNativeMotionPhotos"
@@ -63,41 +101,50 @@
                 android:minHeight="@dimen/ui_touch_target"
                 android:paddingHorizontal="@dimen/ui_space_8"
                 android:text="@string/native_motion_photos"
-                android:textColor="@color/app_ink" />
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_control_text" />
 
             <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="@dimen/ui_space_8"
-                android:text="@string/native_motion_photos_help"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:paddingBottom="@dimen/ui_space_8"
+                android:text="@string/native_motion_photos_help" />
+        </com.local.tgphotosync.FrostedGlassLayout>
 
-            <Button
-                android:id="@+id/btnSettingsBotToken"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_contact_telegram"
-                android:text="@string/nav_bot_token" />
+        <TextView
+            style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_group_more" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/ui_space_8"
+            app:glassVariant="card">
 
             <Button
                 android:id="@+id/btnSettingsCustomize"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_brand"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_palette"
                 android:text="@string/nav_customize" />
 
             <Button
                 android:id="@+id/btnSettingsAppIcon"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_brand"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_app_icon"
                 android:text="@string/nav_app_icon" />
 
             <Button
                 android:id="@+id/btnSettingsAdvanced"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_home_warning_chevron"
+                android:layout_marginBottom="0dp"
+                android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_settings"
                 android:text="@string/nav_advanced_settings" />
         </com.local.tgphotosync.FrostedGlassLayout>

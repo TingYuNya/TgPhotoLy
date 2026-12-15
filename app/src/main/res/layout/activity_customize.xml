@@ -18,19 +18,17 @@
 
         <Button
             android:id="@+id/customizeHome"
-            style="@style/Widget.TgPhotoLy.TextButton"
+            style="@style/Widget.TgPhotoLy.BackButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/nav_return_up" />
 
         <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
-            android:fontFamily="@font/title_rounded_zh"
-            android:text="@string/customize_title"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title" />
+            android:text="@string/customize_title" />
 
         <TextView
             style="@style/Widget.TgPhotoLy.FieldHelp"

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="TgPhotoLySystemBars" parent="Theme.AppCompat.DayNight.NoActionBar" />
     <style name="Theme.TgPhotoLy" parent="TgPhotoLySystemBars">
         <item name="android:soundEffectsEnabled">false</item>
@@ -16,6 +16,13 @@
         <item name="android:windowLightStatusBar">@bool/app_light_bars</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.TgPhotoLy.GlassDialog</item>
+    </style>
+
+    <!-- 接收分享的录音：只显示对话框，背后透明。 -->
+    <style name="Theme.TgPhotoLy.Share" parent="Theme.TgPhotoLy">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
     </style>
 
     <style name="ThemeOverlay.TgPhotoLy.GlassDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
@@ -58,6 +65,54 @@
         <item name="android:background">@drawable/glass_press_darken_rounded</item>
         <item name="android:paddingStart">@dimen/ui_space_12</item>
         <item name="android:paddingEnd">@dimen/ui_space_12</item>
+    </style>
+
+    <!-- 所有页面左上角的「‹ 返回」，与页面内容左对齐。 -->
+    <style name="Widget.TgPhotoLy.BackButton" parent="Widget.TgPhotoLy.TextButton">
+        <item name="android:drawableStart">@drawable/ic_nav_back</item>
+        <item name="android:drawablePadding">@dimen/ui_space_4</item>
+        <item name="android:paddingStart">@dimen/ui_space_4</item>
+        <item name="android:paddingEnd">@dimen/ui_space_12</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_control_text</item>
+        <item name="android:layout_marginStart">-4dp</item>
+    </style>
+
+    <!-- 所有页面的大标题：同一字号、同一字重。 -->
+    <style name="Widget.TgPhotoLy.PageTitle" parent="">
+        <item name="android:accessibilityHeading" tools:targetApi="p">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_page_title</item>
+        <item name="android:textStyle">normal</item>
+        <!-- 与原有页面标题一致的柔光，让文字在蓝粉白背景上更清楚。 -->
+        <item name="android:shadowColor">@color/title_shadow_color</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">8</item>
+    </style>
+
+    <!-- 设置项下方的一两句说明。 -->
+    <style name="Widget.TgPhotoLy.SettingsHint" parent="">
+        <item name="android:textColor">@color/app_muted</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <!-- 卡片上方的分组小标题，例如「照片和视频」。 -->
+    <style name="Widget.TgPhotoLy.SettingsGroupTitle" parent="">
+        <item name="android:accessibilityHeading" tools:targetApi="p">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+        <!-- 与原有页面标题一致的柔光，让文字在蓝粉白背景上更清楚。 -->
+        <item name="android:shadowColor">@color/title_shadow_color</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">8</item>
+        <item name="android:paddingStart">@dimen/ui_space_8</item>
+        <item name="android:paddingTop">@dimen/ui_space_4</item>
+        <item name="android:paddingBottom">@dimen/ui_space_8</item>
     </style>
 
     <style name="Widget.TgPhotoLy.DrawerItem" parent="Widget.AppCompat.Button.Borderless">

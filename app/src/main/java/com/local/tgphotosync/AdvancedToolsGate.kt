@@ -16,7 +16,7 @@ internal object AdvancedToolsGate {
         AlertDialog.Builder(activity)
             .setTitle(R.string.dev_gate_title)
             .setMessage(R.string.dev_gate_body)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel_action, null)
             .setPositiveButton(R.string.dev_gate_confirm) { _, _ ->
                 enabled = true
                 action()

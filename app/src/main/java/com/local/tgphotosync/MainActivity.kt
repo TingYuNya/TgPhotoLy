@@ -126,6 +126,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sessionCounts: TextView
     private lateinit var btnRealtime: Button
     private lateinit var homeSyncContent: RealtimePhotoSourceControls
+    private var recordingAccessReminded = false
     private var shownWarningReasons: List<Int>? = null
     private lateinit var overviewBackgroundStatus: TextView
     private lateinit var overviewBackgroundDetails: TextView
@@ -452,7 +453,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnTargetQueue).setOnClickListener {
             val details = SyncService.snapshot.targetQueueDetails(this) ?: getString(R.string.transfer_target_queue_empty)
             AlertDialog.Builder(this).setTitle(R.string.transfer_target_queue)
-                .setMessage(details).setPositiveButton(android.R.string.ok, null).show()
+                .setMessage(details).setPositiveButton(R.string.start_guard_understood, null).show()
         }
         findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swNativeMotionPhotos).apply {
             isChecked = MotionPhotoDelivery.nativeEnabled(this@MainActivity)
@@ -739,6 +740,15 @@ class MainActivity : AppCompatActivity() {
         renderPage(PageVisit(page, failures, pending, logScope, guideOrigin), scanOverview)
     }
 
+    /** 设置页第一行直接显示机器人令牌是否已填写，没填时用醒目的颜色提示。 */
+    private fun renderSettingsTokenStatus() {
+        val ready = ForwardingRoutes.botToken(this).isNotEmpty()
+        findViewById<TextView>(R.id.settingsBotTokenStatus).apply {
+            setText(if (ready) R.string.settings_token_ready else R.string.settings_token_missing)
+            setTextColor(getColor(if (ready) R.color.app_muted else R.color.app_danger))
+        }
+    }
+
     private fun renderPage(visit: PageVisit, scanOverview: Boolean) {
         val page = visit.page
         if ((page == Page.ADVANCED || page == Page.PERMISSIONS) && !AdvancedToolsGate.enabled) {
@@ -784,6 +794,7 @@ class MainActivity : AppCompatActivity() {
         }
         currentVisit = visit
         if (page == Page.BOT_TOKEN) renderTokenFeedback()
+        if (page == Page.SETTINGS) renderSettingsTokenStatus()
         if (page == Page.OVERVIEW) renderTokenFeedback(realtimeOnly = false)
         findViewById<View>(R.id.tvHomeHeading).isVisible = page == Page.HOME
         findViewById<View>(R.id.subpageHeader).isVisible = page != Page.HOME
@@ -1803,6 +1814,22 @@ class MainActivity : AppCompatActivity() {
         if (mediaPermissionDialogShowing && hasFullMediaAccess(this)) guardDialog?.dismiss()
         uiHandler.post(refreshTask)
         if (currentPage == Page.OVERVIEW && !SyncService.snapshot.running) scanMediaCounts()
+        remindLostRecordingAccess()
+    }
+
+    /** 已开启录音但系统收回了文件夹授权时，每次启动应用主动提醒一次并引导重新授权。 */
+    private fun remindLostRecordingAccess() {
+        if (recordingAccessReminded || isFinishing) return
+        val slot = LiveRouteSlot.entries.firstOrNull { RecordingAccess.enabled(this, it) } ?: return
+        if (RecordingAccess.state(this) != RecordingAccessState.LOST) return
+        recordingAccessReminded = true
+        AlertDialog.Builder(this).setTitle(R.string.recording_access_lost_title)
+            .setMessage(R.string.recording_access_lost)
+            .setPositiveButton(R.string.recording_access_reauthorize) { _, _ ->
+                startActivity(RecordingAccessActivity.intent(this, slot))
+            }
+            .setNegativeButton(R.string.recording_access_later, null)
+            .show()
     }
 
     override fun onPause() {

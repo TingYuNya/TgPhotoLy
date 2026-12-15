@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 增强通道（TDLib）：可走 MTProxy，机器人一次可发最大 2 GB 的文件。 -->
+    <string name="tdlib_entry">增强通道（MTProxy、大文件）</string>
+    <string name="tdlib_title">增强通道</string>
+    <string name="tdlib_intro">和 Telegram App 走同一种协议：可以使用 MTProxy，单个文件最大 2 GB。需要先免费申请一对「应用编号和密钥」。</string>
+    <string name="tdlib_api_title">第 1 步：填写应用编号和密钥</string>
+    <string name="tdlib_api_steps">① 点下方按钮打开 my.telegram.org，用 Telegram 手机号登录（验证码在 Telegram App 里）\n② 点「API development tools」，App title 填 TgPhotoLy，Short name 填 tgphotoly，点「Create application」\n③ 把 api_id（一串数字）和 api_hash（32 位字母数字）填到下面\n只加密保存在这台手机上，不会发给任何人。</string>
+    <string name="tdlib_api_open">打开 my.telegram.org</string>
+    <string name="tdlib_api_id">应用编号（api_id）</string>
+    <string name="tdlib_api_hash">应用密钥（api_hash）</string>
+    <string name="tdlib_api_save">保存</string>
+    <string name="tdlib_api_saved">已保存，应用编号 %1$d，密钥已加密保存。</string>
+    <string name="tdlib_api_missing">还没有填写。</string>
+    <string name="tdlib_route_title">第 2 步：选择连接方式</string>
+    <string name="tdlib_route_follow">跟随「Telegram 网络」页的设置（直连、HTTP 代理或内置代理）</string>
+    <string name="tdlib_route_mtproxy">使用 MTProxy</string>
+    <string name="tdlib_mt_link_hint">粘贴 MTProxy 链接（tg://proxy 或 t.me/proxy）</string>
+    <string name="tdlib_mt_import">识别链接</string>
+    <string name="tdlib_mt_scan">扫描二维码</string>
+    <string name="tdlib_mt_server">服务器</string>
+    <string name="tdlib_mt_port">端口</string>
+    <string name="tdlib_mt_secret">密钥（secret）</string>
+    <string name="tdlib_route_save">保存连接方式</string>
+    <string name="tdlib_route_saved">已保存连接方式。</string>
+    <string name="tdlib_mt_not_link">这不是 MTProxy 链接。链接应以 tg://proxy 或 https://t.me/proxy 开头。</string>
+    <string name="tdlib_mt_filled">已识别出服务器、端口和密钥，点「保存连接方式」或直接「测试连接」即可生效。</string>
+    <string name="tdlib_test_title">第 3 步：测试连接</string>
+    <string name="tdlib_test_action">测试连接</string>
+    <string name="tdlib_testing">正在连接 Telegram，最多需要 30 秒……</string>
+    <string name="tdlib_test_ok">连接成功：机器人 %1$s，线路：%2$s。</string>
+    <string name="tdlib_test_ok_ping">连接成功：机器人 %1$s，线路：%2$s，延迟 %3$d 毫秒。</string>
+    <string name="tdlib_unsupported">这台手机的处理器不支持增强通道（只支持 64 位 ARM 手机）。</string>
+    <string name="tdlib_send_note">目前这里只用来设置和测试增强通道，用它发送照片、视频和录音的功能将在后续版本加入。</string>
+</resources>

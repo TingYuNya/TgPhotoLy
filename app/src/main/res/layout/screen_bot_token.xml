@@ -24,26 +24,15 @@
         android:paddingBottom="@dimen/ui_space_16">
 
         <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12"
-            android:fontFamily="sans-serif-medium"
             android:shadowColor="@color/title_shadow_color"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="8"
-            android:text="@string/nav_bot_token"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnRealtimeSettings"
-            style="@style/Widget.TgPhotoLy.Secondary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/ui_space_12"
-            android:text="@string/realtime_title" />
+            android:text="@string/nav_bot_token" />
 
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
@@ -58,7 +47,7 @@
                 android:text="@string/settings_realtime_token_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -76,7 +65,7 @@
                 android:text="@string/bot_token_label"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_control_text"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -134,6 +123,15 @@
                 android:text="@string/forwarding_save_token" />
 
         </com.local.tgphotosync.FrostedGlassLayout>
+
+        <!-- 填好令牌后的下一步：设置转发方向。放在令牌卡片下方，按操作顺序排列。 -->
+        <Button
+            android:id="@+id/btnRealtimeSettings"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:text="@string/token_next_routes" />
 
     </LinearLayout>
 </ScrollView>

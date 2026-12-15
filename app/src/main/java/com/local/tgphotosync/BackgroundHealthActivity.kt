@@ -232,6 +232,10 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
         }
     }
 
+    private companion object {
+        const val REASON_PACKAGE_UPDATED = 16
+    }
+
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     private fun describeLastExit(): String {
         val info = try {
@@ -246,6 +250,14 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
             ApplicationExitInfo.REASON_ANR -> R.string.background_health_exit_anr
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE ->
                 R.string.background_health_exit_crash
+            // 以下几种常见原因也翻译成大白话，避免只显示看不懂的数字代码。
+            ApplicationExitInfo.REASON_EXIT_SELF -> R.string.background_health_exit_self
+            ApplicationExitInfo.REASON_USER_STOPPED -> R.string.background_health_exit_stopped
+            ApplicationExitInfo.REASON_PERMISSION_CHANGE -> R.string.background_health_exit_permission
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> R.string.background_health_exit_resource
+            ApplicationExitInfo.REASON_FREEZER -> R.string.background_health_exit_freezer
+            // REASON_PACKAGE_UPDATED（16）是 Android 14 新增的常量，这里直接用数值以兼容旧版系统。
+            REASON_PACKAGE_UPDATED -> R.string.background_health_exit_updated
             else -> null
         }
         val reasonText = reason?.let(::getString) ?: getString(R.string.background_health_exit_other, info.reason)

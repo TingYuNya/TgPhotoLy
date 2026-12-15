@@ -23,7 +23,7 @@
 
         <Button
             android:id="@+id/btnRealtimeBack"
-            style="@style/Widget.TgPhotoLy.TextButton"
+            style="@style/Widget.TgPhotoLy.BackButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/nav_return_up" />

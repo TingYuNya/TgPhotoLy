@@ -20,18 +20,14 @@
         android:paddingBottom="@dimen/ui_space_16">
 
         <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
             android:shadowColor="@color/title_shadow_color"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="8"
-            android:accessibilityHeading="true"
-            android:text="@string/guide_user_name"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_page_title"
-            android:textStyle="bold" />
+            android:text="@string/guide_user_name" />
 
         <TextView
             android:layout_width="match_parent"

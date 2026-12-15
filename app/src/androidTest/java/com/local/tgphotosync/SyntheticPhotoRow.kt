@@ -23,9 +23,11 @@ internal class SyntheticPhotoRow(val uri: Uri, private val name: String, private
         check(app.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
         check(name.matches(fixtureName))
         val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val collection = when (path) {
-            "DCIM/Camera/", "Pictures/Screenshots/" -> MediaStore.Images.Media.getContentUri(volume)
-            "Download/" -> MediaStore.Downloads.getContentUri(volume)
+        val collection = when {
+            // 视频压缩用例的合成视频位于视频集合。
+            path == "DCIM/Camera/" && name.endsWith(".mp4") -> MediaStore.Video.Media.getContentUri(volume)
+            path == "DCIM/Camera/" || path == "Pictures/Screenshots/" -> MediaStore.Images.Media.getContentUri(volume)
+            path == "Download/" -> MediaStore.Downloads.getContentUri(volume)
             else -> error("合成照片目录不匹配")
         }
         check(uri == ContentUris.withAppendedId(collection, ContentUris.parseId(uri)))
@@ -60,8 +62,8 @@ internal class SyntheticPhotoRow(val uri: Uri, private val name: String, private
 
     private companion object {
         val fixtureName = Regex(
-            "tg-(?:motion-qa|gallery|timeout|sources-all)-" +
-                "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}-[a-z0-9-]+\\.(?:jpg|png)"
+            "tg-(?:motion-qa|gallery|timeout|sources-all|video-compress)-" +
+                "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}-[a-z0-9-]+\\.(?:jpg|png|mp4)"
         )
     }
 }

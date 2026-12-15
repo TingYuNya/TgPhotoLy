@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_realtime_token_title">实时同步机器人</string>
-    <string name="settings_realtime_token_help">此令牌用于实时同步。保存后返回「设置」确认实时转发方向。</string>
+    <string name="settings_realtime_token_help">实时同步会用这个机器人把照片、视频和录音发到你的 Telegram。</string>
     <string name="settings_history_token_title">历史补传机器人</string>
     <string name="settings_history_token_help">在这里填写并保存历史补传用的机器人令牌，再在本页核验转发方向。</string>
     <string name="settings_save_history_token">保存历史机器人令牌</string>
@@ -15,4 +15,9 @@
     <string name="app_icon_classic">经典</string>
     <string name="app_icon_shield">盾牌</string>
     <string name="app_icon_switched">已切换为「%1$s」图标。桌面图标可能会先消失一下再出现，属系统正常现象。</string>
+    <string name="settings_group_photos">照片和视频</string>
+    <string name="settings_group_more">外观与更多</string>
+    <string name="settings_token_ready">已保存，可以开始同步</string>
+    <string name="settings_token_missing">还没有填写，开始同步前请先填写</string>
+    <string name="token_next_routes">下一步：设置实时转发方向</string>
 </resources>

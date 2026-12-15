@@ -30,7 +30,7 @@ internal enum class LogMediaScope(val storedValue: String) {
     }
 }
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 21) {
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 23) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -100,6 +100,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         addGalleryDeliveryPlans(db)
         addGalleryAlertTarget(db)
         createLiveGalleryQueue(db)
+        addLiveCompressDeferral(db)
+        createRecordingLedger(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -185,6 +187,9 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             db.execSQL("ALTER TABLE live_send_queue ADD COLUMN content_digest TEXT")
             createLiveRevisionIndex(db)
         }
+        if (oldVersion < 22) addLiveCompressDeferral(db)
+        // 23：恢复录音同步，只新增录音发送记录表。
+        if (oldVersion < 23) createRecordingLedger(db)
     }
 
     private fun addGalleryAlertTarget(db: SQLiteDatabase) {

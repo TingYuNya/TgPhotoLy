@@ -19,12 +19,10 @@
 
         <TextView
             android:id="@+id/recordScopeTitle"
+            style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="@color/app_ink"
-            android:textSize="20sp"
-            android:textStyle="bold"
             android:ellipsize="end"
             android:maxLines="2" />
 

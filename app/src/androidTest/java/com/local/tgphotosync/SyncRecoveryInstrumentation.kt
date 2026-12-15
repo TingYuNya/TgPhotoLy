@@ -18,10 +18,12 @@ import java.util.UUID
 class SyncRecoveryInstrumentation : Instrumentation() {
     private var scenario: String? = null
     private var fixturePrefix: String? = null
+    private var screen: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         scenario = arguments?.getString("case")
         fixturePrefix = arguments?.getString("fixture")
+        screen = arguments?.getString("screen")
         start()
     }
 
@@ -63,7 +65,12 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 21)
+                    check(db.version == 23)
+                    check(db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recording_deliveries'", null)
+                        .use { it.moveToFirst() }) { "升级后缺少录音发送记录表" }
+                    check(db.rawQuery("PRAGMA table_info(live_send_queue)", null).use { columns ->
+                        generateSequence { if (columns.moveToNext()) columns.getString(1) else null }.any { it == "compress_deferred" }
+                    }) { "升级后缺少压缩让路标记列" }
                     check(db.rawQuery("SELECT status FROM media_records WHERE media_id='upgrade-audit-old'", null)
                         .use { it.moveToFirst() && it.getString(0) == "ok" })
                     check(db.rawQuery("SELECT numeric_target FROM pending_delivery WHERE media_id='upgrade-audit-pending'", null)
@@ -140,6 +147,47 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             }
             if (scenario in setOf("realtime-sources-all", "source-revocation", "gallery-locked")) {
                 checkRealtimeSourcesAll(this, output, revokeCamera = scenario == "source-revocation", locked = scenario == "gallery-locked")
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "open-screen") {
+                // 手动查看页面用：打开指定页面停留一段时间以便截图，不在离线全套里。
+                val screen = screen.orEmpty()
+                check(screen in setOf("TdlibActivity", "RecordingAccessActivity", "ClashProxyActivity", "TelegramNetworkActivity"))
+                startActivitySync(android.content.Intent(targetContext, Class.forName("com.local.tgphotosync.$screen"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                Thread.sleep(20_000)
+                output.putString("open_screen", "PASS: 已打开 $screen")
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "tdlib-engine") {
+                checkTdlibEngine(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "clash-proxy") {
+                checkClashProxy(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "recording-shizuku-live") {
+                checkRecordingShizukuLive(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "recording-locked") {
+                checkRecordingLocked(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "recording-sync") {
+                checkRecordingSync(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "video-compress") {
+                checkVideoCompress(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }
