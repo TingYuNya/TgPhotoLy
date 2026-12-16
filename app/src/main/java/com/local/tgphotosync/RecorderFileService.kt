@@ -1,5 +1,6 @@
 package com.local.tgphotosync
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -113,11 +114,9 @@ internal class RecorderFileService : IRecorderFiles.Stub() {
 
     private fun openRegularNoFollow(file: File): ParcelFileDescriptor? {
         try {
-            val fd = Os.open(
-                file.path,
-                OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_CLOEXEC,
-                0
-            )
+            val openFlags = OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) OsConstants.O_CLOEXEC else 0
+            val fd = Os.open(file.path, openFlags, 0)
             return try {
                 val stat = Os.fstat(fd)
                 if (!OsConstants.S_ISREG(stat.st_mode)) null
