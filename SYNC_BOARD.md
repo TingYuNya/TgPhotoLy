@@ -1,5 +1,23 @@
 # TgPhotoLy 协作白板
 
+## 2026-12-16 Bento UI 迁移、26.12.15 适配、安全加固与轻量化（已验证）
+
+分支 `refactor/v26.12.15-bento-hardening`（基于上游 `26.12.15` GPL-3.0 `395c620`）。
+
+改动范围与要点：
+1. **UI / 关于页 / 多端与小组件**：落地 4 栏 Bento 布局（实时 / 历史 / 记录 / 设置），手机 `<600dp` 底部导航、折叠屏展开 `w600dp` 与平板 `w840dp` 左侧导航轨与双列工作台；深色模式统一为芋泥软绒暗夜（`#1F1B2B` / `#2B253A` / `#29354F` / `#422B43`，0 纯黑底）；主题切换收敛至「设置」页；保留经典鸣门卷与盾牌双桌面图标切换；「关于作者」页仅保留 `ill520` 与 `TingYuNya` GitHub 仓库入口及 GPL-3.0 声明（0 私人联系方式）；新增 2x2 / 4x2 可缩放桌面小组件（带 128-bit 一次性随机校验码与非导出暂停广播接收器）及 8 大品牌后台保活指引与 Android 16+ 实况更新胶囊适配。
+2. **安全与逻辑加固**：`ClashProfile` 增加 DNS 解析、私网/回环/IPv6 映射地址拦截、抗 DNS 重绑定 SSL 校验与单遍 YAML 安全扫描，`ClashCore` 修复启动中断导致子进程残留；`TdlibEngine` 修复加密库初始化竞态，`TdlibActivity` / `ClashProxyActivity` 启用 `FLAG_SECURE` 并消除 Activity 泄漏；`LockedRecordings` 拆分锁消除主线程死锁并将不可用异常与网络 I/O 分离；`RecordingShareActivity` / `SharedRecordings` 增加导入确认弹窗、逐条 URI 读授权校验、MIME 参数归一与收件箱配额限制；`RecorderFileService` 修复 UTF-16 Binder 上限估算并加固 `O_NOFOLLOW` 与根目录符号链接检查；`BotTokenVault` 收紧按用途 AAD 域隔离；`SyncService` 销毁时清空内存明文令牌缓存并保护开机续传状态，通知与提醒通道统一 `VISIBILITY_SECRET` 锁屏脱敏；`data_extraction_rules.xml` 排除 `sharedpref`、`database`、`file` 与 `root`；`NetworkCancelExecutor` 改为有界队列避免并发断连丢弃。
+3. **运行轻量化与 R8 精简**：移除 `AuroraGlowView` 与 `GlassBackdropEngine`；次级页面改用懒加载 `ViewStub`；收口主界面后台线程至单有界守护线程池；`SyncStateObserver` 与 `SyncDbHelper` 告警监听改全事件驱动（0 空闲轮询），合并热路径渲染与 SQLite 共享连接池（`SyncDbHelper.withDb`），`OfflineCityLookup` 补充 `@Volatile`；清理无效视图与死资源；正式版开启 R8 代码缩减与资源收缩，按 `zh / zh-rCN / en` 裁剪语言资源并在 `app/proguard-rules.pro` 精确保留 TDLib JNI、Shizuku AIDL、桌面小组件与前台服务超时回调。
+4. **文档与资产**：恢复矢量图标 `docs/assets/logo-narutomaki.svg` 并归档 6 张空白态模拟器截图至 `docs/assets/`；按 `26.12.15` 实际能力重写 `README.md`（保留 GPL-3.0 声明与完整第三方组件许可表）。
+
+验证证据（隔离 `.preview` 预览包、合成媒体与进程内模拟回执）：
+- **构建与 R8**：干净构建 `assembleDebug assembleDebugAndroidTest` 与 `:app:minifyReleaseWithR8 :app:shrinkReleaseRes` 均成功，0 Kotlin 警告，0 R8 错误与缺失类；`app-debug.apk` 40.75 MiB（SHA-256 `d8db97ab...1ba`），Release R8 `classes.dex` 缩减至 2.93 MiB（较 Debug 减少 82.2%），二进制抽检 `BackupForegroundService`、`TgPhotoLyWidgetProvider` 及 TDLib 必需 JNI 类型完整保留。
+- **Python 与许可校验**：`python -B -m unittest discover -s qa -p "test_*.py" -v` 共 23/23 通过（0 跳过），`assets/licenses/LICENSE` 与根目录 GPL-3.0 `LICENSE` 逐字节一致。
+- **离线 Android 模拟器回归**：`Medium_Phone_API_37.0`（API 37）15 组场景共 68/68 项通过（`appearance`、`security-boundaries`、`launcher-icon`、`live-route-ui`、`home-sync-counts`、`home-transfer-alerts`、`telegram-routes`、`photo-attachment-privacy`、`clash-proxy`、`tdlib-engine`、`recording-sync`、`recording-locked`、`video-compress`、`gallery-integrity`、`default`；x86_64 宿主模拟器下 mihomo 原生 ARM 核心 4 项按预期跳过，导入规则全通过），`AndroidRuntime:E` 0 崩溃。
+- **模拟器视觉核对**：手机 `1080x2400` 蓝粉白与深色主题、折叠屏 `w600dp` 展开态双列布局均 0 裁切重叠、0 纯黑泄漏，`ClashProxyActivity` 与 `TdlibActivity` 确认触发 `FLAG_SECURE` 黑屏防截屏保护。
+
+未测边界：真机实测（各 OEM 实机保活与真实录音目录）、真实网络下的 Telegram / mihomo / MTProxy 收件，以及正式签名包签发。
+
 ## 2026-12-16 许可证声明统一（已验证）
 
 Codex 在 fix/license-notices 基于公开提交 7b736f1 修复项目许可与组件许可混用的问题。旧版免责声明未通过新增的 GPL-3.0 检查。已统一 README、免责声明，纠正 Media3 注释，构建时将根目录 LICENSE 原文放入 APK。保留第三方许可和现有版本，不修改业务逻辑。仅交付审查分支。
