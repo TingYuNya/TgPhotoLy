@@ -147,9 +147,7 @@ internal object ForwardingRoutes {
         SyncService.withPausedSync {
             val normalized = token.trim()
             if (normalized.isNotEmpty()) {
-                try {
-                    SyncConfig.validateToken(normalized)
-                } catch (_: IllegalArgumentException) {
+                if (normalized.length > 256 || normalized.any { it.isISOControl() || it.isWhitespace() }) {
                     return@withPausedSync false
                 }
                 if (credentialRejection(context, normalized) != null) return@withPausedSync false
