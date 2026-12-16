@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -21,7 +22,8 @@ internal class HomeRealtimeTargetControl(
     root: View,
     private val slot: LiveRouteSlot,
     private val hasUnsavedTokenDraft: () -> Boolean = { false },
-    private val onSaved: () -> Unit = {}
+    private val onSaved: () -> Unit = {},
+    sharedExecutor: ExecutorService? = null
 ) {
     data class FieldDraft(
         var text: String? = null,
@@ -46,9 +48,12 @@ internal class HomeRealtimeTargetControl(
     private val discard = root.findViewById<Button>(R.id.btnLiveRouteDiscardDraft)
     private val sources = root.findViewById<View>(R.id.liveRouteSources)
     private val toggleSources = root.findViewById<Button>(R.id.btnLiveRouteSources)
-    private val photoSources = RealtimePhotoSourceControls(sources, slot, ::onSourcesSaved)
+    private val ownsExecutor = sharedExecutor == null
+    private val executor: ExecutorService = sharedExecutor ?: Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "TgPhotoLy-live-route-${slot.ordinal + 1}").apply { isDaemon = true }
+    }
+    private val photoSources = RealtimePhotoSourceControls(sources, slot, ::onSourcesSaved, executor)
     private val draft = ViewModelProvider(activity)[Draft::class.java].fields.getValue(slot)
-    private val executor = Executors.newSingleThreadExecutor()
     private var request: Future<*>? = null
     private var dialog: AlertDialog? = null
     private var generation = 0
@@ -216,7 +221,7 @@ internal class HomeRealtimeTargetControl(
 
     fun close() {
         cancel()
-        executor.shutdownNow()
+        if (ownsExecutor) executor.shutdownNow()
     }
 
     private fun revision() = Revision(

@@ -33,13 +33,14 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     private var probe: DeviceTelegramProbe? = null
     private var worker: Thread? = null
     private var selectedTarget: DiagnosticChoice? = null
+    private var networkCallbackRegistered = false
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val networkUpdates = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            runOnUiThread { renderCurrentNetwork() }
+            runOnUiThread { if (!isFinishing && !isDestroyed) renderCurrentNetwork() }
         }
         override fun onLost(network: Network) {
-            runOnUiThread { renderCurrentNetwork() }
+            runOnUiThread { if (!isFinishing && !isDestroyed) renderCurrentNetwork() }
         }
     }
 
@@ -49,6 +50,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
             finish()
             return
         }
+        Appearance.applyThemeOverlay(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         setContentView(R.layout.activity_telegram_network)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -223,7 +225,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         worker = Thread({
             try {
                 TelegramNetworkDiagnostics(applicationContext, session).check(token, choice.chatId) { stage, message, tone ->
-                    runOnUiThread { if (probe === session) render(stage, message, tone) }
+                    runOnUiThread { if (!isFinishing && !isDestroyed && probe === session) render(stage, message, tone) }
                 }
             } catch (_: CancellationException) {
                 // Leaving this screen cancels the snapshot and invalidates all callbacks.
@@ -232,8 +234,10 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
                     if (probe === session) {
                         probe = null
                         worker = null
-                        setChecking(false)
-                        renderLastUpload()
+                        if (!isFinishing && !isDestroyed) {
+                            setChecking(false)
+                            renderLastUpload()
+                        }
                     }
                 }
             }
@@ -267,7 +271,12 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         super.onStart()
         if (!::settings.isInitialized) return
         renderCurrentNetwork()
-        connectivity.registerDefaultNetworkCallback(networkUpdates)
+        if (!networkCallbackRegistered) {
+            networkCallbackRegistered = runCatching {
+                connectivity.registerDefaultNetworkCallback(networkUpdates)
+                true
+            }.getOrDefault(false)
+        }
     }
 
     override fun onResume() {
@@ -284,7 +293,10 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        if (::settings.isInitialized) connectivity.unregisterNetworkCallback(networkUpdates)
+        if (::settings.isInitialized && networkCallbackRegistered) {
+            runCatching { connectivity.unregisterNetworkCallback(networkUpdates) }
+            networkCallbackRegistered = false
+        }
         if (probe != null) {
             val session = probe
             probe = null

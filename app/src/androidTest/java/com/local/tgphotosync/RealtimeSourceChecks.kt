@@ -307,12 +307,9 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
         if (locked) {
             check(!power.isInteractive && guard.isKeyguardLocked)
             val notice = ctx.getSystemService(NotificationManager::class.java).activeNotifications.single { it.id == 1001 }.notification
-            check(notice.visibility == Notification.VISIBILITY_PRIVATE)
-            val public = checkNotNull(notice.publicVersion).extras
-            check(public.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Syncing media in real time")
-            check(public.getCharSequence(Notification.EXTRA_TEXT).isNullOrEmpty() &&
-                public.getCharSequence(Notification.EXTRA_BIG_TEXT).isNullOrEmpty())
-            output.putString("keyguard", "PASS: three synthetic originals delivered under keyguard, no media details in lock screen text")
+            check(notice.visibility == Notification.VISIBILITY_SECRET)
+            check(notice.publicVersion == null)
+            output.putString("keyguard", "PASS: three synthetic originals delivered under keyguard, secret lock-screen privacy enforced")
         }
         val traces = SyncDbHelper(ctx).use { db ->
             val done = db.getSyncLog(LogMediaScope.REALTIME).asReversed()

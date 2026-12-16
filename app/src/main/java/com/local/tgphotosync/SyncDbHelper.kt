@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArraySet
 
 // The matching developer event has its own structured stage. This row is for the user-facing log.
 internal const val GALLERY_TRANSFER_BLOCKED = "blocked"
@@ -31,6 +32,12 @@ internal enum class LogMediaScope(val storedValue: String) {
 }
 
 internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 23) {
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.rawQuery("PRAGMA busy_timeout = 10000", null).use { it.moveToFirst() }
+    }
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -308,6 +315,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             writeMediaRecord(db, mediaId, fileName, "fail", detail, scope)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        notifyAlertDataChanged()
     }
 
     private fun addDeveloperLog(db: SQLiteDatabase) {
@@ -614,7 +622,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             "media_records", values,
             if (mediaId == null) failed else "$failed AND media_id = ?",
             if (mediaId == null) arrayOf(scope.storedValue) else arrayOf(scope.storedValue, mediaId)
-        )
+        ).also { if (it > 0) notifyAlertDataChanged() }
     }
 
     fun getSyncLog(scope: LogMediaScope, status: String? = null, offset: Int = 0, limit: Int = 100): List<SyncLogRecord> {
@@ -658,9 +666,10 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         watchFile: MediaItem? = null
     ): Boolean {
         val db = writableDatabase
+        val appendLog: Boolean
         db.beginTransaction()
         try {
-            val appendLog = watchFile == null || !db.rawQuery(
+            appendLog = watchFile == null || !db.rawQuery(
                 "SELECT 1 FROM media_records WHERE media_id = ? AND watch_modified IS NOT NULL", arrayOf(mediaId)
             ).use { it.moveToFirst() }
             writeMediaRecord(db, mediaId, fileName, status, detail, scope, appendLog)
@@ -677,10 +686,11 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                 db.update("media_records", revision, "media_id = ?", arrayOf(mediaId))
             }
             db.setTransactionSuccessful()
-            return appendLog
         } finally {
             db.endTransaction()
         }
+        notifyAlertDataChanged()
+        return appendLog
     }
 
     fun beginPendingDelivery(
@@ -689,6 +699,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         replaceAttempt: Long? = null
     ): Long {
         val db = writableDatabase
+        val id: Long
         db.beginTransaction()
         try {
             // 新请求即将发出时才原子替换旧检查点，进程退出不会丢失重试资格。
@@ -714,7 +725,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                 db.delete("pending_gallery_revision", "delivery_id=?", arrayOf(args[0]))
                 db.delete("pending_delivery", "id=?", arrayOf(args[0]))
             }
-            val id = try {
+            id = try {
                 insertPending(db, mediaId, fileName, channelKey, date, divider, scope, numericTarget, targetScoped)
             } catch (conflict: SQLiteConstraintException) {
                 // 调度快照与落盘之间可能另有回执。只有确实存在的同项检查点可跳过。
@@ -729,8 +740,9 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                 db.execSQL("INSERT INTO pending_gallery_revision(delivery_id, revision) VALUES(?,?)", arrayOf(id, mediaRevision))
             }
             db.setTransactionSuccessful()
-            return id
         } finally { db.endTransaction() }
+        notifyAlertDataChanged()
+        return id
     }
 
     private fun insertPending(
@@ -778,8 +790,20 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
                 }
             }
         }
-        for (key in proven) {
-            writableDatabase.execSQL("UPDATE pending_delivery SET numeric_target = 1 WHERE channel_key = ?", arrayOf(key))
+        if (proven.isNotEmpty()) {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.compileStatement("UPDATE pending_delivery SET numeric_target = 1 WHERE channel_key = ?").use { stmt ->
+                    for (key in proven) {
+                        stmt.bindString(1, key)
+                        stmt.executeUpdateDelete()
+                    }
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
         }
         return holds
     }
@@ -796,6 +820,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     fun savePendingDiagnostic(id: Long, diagnostic: String) {
         val values = ContentValues().apply { put("diagnostic", diagnostic) }
         check(writableDatabase.update("pending_delivery", values, "id = ?", arrayOf(id.toString())) == 1)
+        notifyAlertDataChanged()
     }
 
     /** 仅在新服务会话启动、尚未创建任何发送线程时调用。上次进程退出前可能来不及保存原因。 */
@@ -805,6 +830,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
         writableDatabase.update("pending_delivery", values, "diagnostic IS NULL", null)
         migrateChangedLiveCheckpoints(writableDatabase)
+        notifyAlertDataChanged()
     }
 
     fun noteUploadEvent(
@@ -891,10 +917,11 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             db.delete("pending_delivery", "id = ?", args)
             db.delete("pending_gallery_revision", "delivery_id=?", args)
             db.setTransactionSuccessful()
-            return true
         } finally {
             db.endTransaction()
         }
+        notifyAlertDataChanged()
+        return true
     }
 
     private fun android.database.Cursor.pendingDelivery() = PendingDelivery(
@@ -941,13 +968,47 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
     }
 
-    private companion object {
-        const val LOCAL_READ_ERRORS = """detail LIKE '[MEDIA-READ] %' OR detail LIKE '[MEDIA-EMPTY] %'
+    companion object {
+        private const val LOCAL_READ_ERRORS = """detail LIKE '[MEDIA-READ] %' OR detail LIKE '[MEDIA-EMPTY] %'
             OR detail LIKE '[MEDIA-CHANGED] %' OR detail IN ('无法打开媒体', '无法打开媒体，原文件可能已移动或移除', '无法读取媒体', '空文件')"""
-        val openLock = Any()
-        const val LEGACY_ARCHIVE_SIZE_SKIP = "打包后超过 49.5 MiB，可切换为逐个发送原文件"
-        const val MISSING_TARGET_REASON = "COALESCE(detail, '') LIKE '未配置%' OR COALESCE(detail, '') LIKE '[TARGET-MISSING] %'"
-        const val pendingColumns = "id, media_id, file_name, channel_key, send_date, divider, updated_at, log_scope, diagnostic, target_scoped, numeric_target"
+        private val openLock = Any()
+        private const val LEGACY_ARCHIVE_SIZE_SKIP = "打包后超过 49.5 MiB，可切换为逐个发送原文件"
+        private const val MISSING_TARGET_REASON = "COALESCE(detail, '') LIKE '未配置%' OR COALESCE(detail, '') LIKE '[TARGET-MISSING] %'"
+        private const val pendingColumns = "id, media_id, file_name, channel_key, send_date, divider, updated_at, log_scope, diagnostic, target_scoped, numeric_target"
+        private val alertChangeListeners = CopyOnWriteArraySet<() -> Unit>()
+        @Volatile private var sharedInstance: SyncDbHelper? = null
+
+        internal fun addAlertChangeListener(listener: () -> Unit) {
+            alertChangeListeners.add(listener)
+        }
+
+        internal fun removeAlertChangeListener(listener: () -> Unit) {
+            alertChangeListeners.remove(listener)
+        }
+
+        internal fun notifyAlertDataChanged() {
+            for (listener in alertChangeListeners) {
+                runCatching { listener() }
+            }
+        }
+
+        fun shared(context: Context): SyncDbHelper {
+            val app = context.applicationContext
+            // 隔离测试上下文保持独立数据库，避免跨用例污染。
+            if (app !is android.app.Application) return SyncDbHelper(context)
+            sharedInstance?.let { return it }
+            return synchronized(openLock) {
+                sharedInstance ?: SyncDbHelper(app).also { sharedInstance = it }
+            }
+        }
+
+        inline fun <T> withDb(context: Context, block: (SyncDbHelper) -> T): T {
+            val app = context.applicationContext
+            if (app !is android.app.Application) {
+                return SyncDbHelper(context).use(block)
+            }
+            return block(shared(app))
+        }
     }
 }
 

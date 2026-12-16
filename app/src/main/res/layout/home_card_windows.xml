@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verified Dual-Channel Windows Bento Card -->
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/homeWindowsCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="15dp"
+    android:paddingTop="13dp"
+    android:paddingEnd="15dp"
+    android:paddingBottom="13dp"
+    app:glassVariant="card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/home_windows_heading"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text" />
+
+        <TextView
+            android:id="@+id/tvHomeEnabledSourcesCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_caption_text" />
+    </LinearLayout>
+
+    <!-- Window 1 Sky-Blue Tinted Pill Row -->
+    <LinearLayout
+        android:id="@+id/homeWindow1Row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bento_subtile_sky"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="54dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="13dp"
+        android:paddingVertical="10dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvHomeWindow1Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_subhead_text" />
+
+            <TextView
+                android:id="@+id/tvHomeWindow1Sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHomeWindow1Badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/mini_count_sky"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp"
+            android:textColor="?attr/tgSkyInk"
+            android:textSize="@dimen/ui_caption_text" />
+    </LinearLayout>
+
+    <!-- Window 2 Soft-Pink Tinted Pill Row -->
+    <LinearLayout
+        android:id="@+id/homeWindow2Row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bento_subtile_pink"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="54dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="13dp"
+        android:paddingVertical="10dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvHomeWindow2Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_subhead_text" />
+
+            <TextView
+                android:id="@+id/tvHomeWindow2Sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHomeWindow2Badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/mini_count_pink"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp"
+            android:textColor="?attr/tgPinkInk"
+            android:textSize="@dimen/ui_caption_text" />
+    </LinearLayout>
+</com.local.tgphotosync.FrostedGlassLayout>

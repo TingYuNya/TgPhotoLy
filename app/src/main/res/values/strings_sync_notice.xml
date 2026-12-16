@@ -6,7 +6,6 @@
     <string name="sync_notice_waiting_history_title">实时照片正在等历史备份</string>
     <string name="sync_notice_waiting_history">新拍的照片会在历史备份完成后发送。</string>
     <string name="sync_notice_end_history_action">先发实时照片</string>
-    <string name="sync_notice_active">备份正在运行，可随时暂停。</string>
     <string name="sync_notice_realtime_active" translatable="false">Syncing media in real time</string>
     <string name="sync_upload_permission_changed">备份已暂停。请检查相册读取权限和同步通知，再打开应用继续。</string>
     <string name="sync_system_timeout">系统已用完本时段的后台备份时间。进度已保留，请打开应用继续。</string>

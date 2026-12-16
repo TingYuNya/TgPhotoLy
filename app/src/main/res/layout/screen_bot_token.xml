@@ -18,59 +18,48 @@
         android:descendantFocusability="beforeDescendants"
         android:focusableInTouchMode="true"
         android:orientation="vertical"
-        android:paddingStart="@dimen/ui_space_16"
-        android:paddingTop="@dimen/ui_space_4"
-        android:paddingEnd="@dimen/ui_space_16"
-        android:paddingBottom="@dimen/ui_space_16">
-
-        <TextView
-            style="@style/Widget.TgPhotoLy.PageTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/ui_space_12"
-            android:shadowColor="@color/title_shadow_color"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="8"
-            android:text="@string/nav_bot_token" />
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
+        android:paddingBottom="@dimen/ui_dock_clearance">
 
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="@dimen/ui_space_16"
-            app:glassVariant="card">
+            app:glassVariant="hero">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/settings_realtime_token_title"
                 android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
+                android:textSize="@dimen/ui_section_title" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
+                android:layout_marginTop="6dp"
                 android:text="@string/settings_realtime_token_help"
                 android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:textSize="@dimen/ui_subhead_text" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
+                android:layout_marginTop="14dp"
+                android:fontFamily="sans-serif-medium"
                 android:labelFor="@id/etToken"
                 android:text="@string/bot_token_label"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_control_text"
-                android:fontFamily="sans-serif-medium" />
+                android:textColor="@color/app_secondary_ink"
+                android:textSize="@dimen/ui_subhead_text" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
+                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -79,13 +68,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="end"
                     android:background="@drawable/settings_input_background"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
                     android:hint="@string/bot_token_hint"
                     android:imeOptions="actionDone|flagNoPersonalizedLearning"
                     android:importantForAutofill="no"
                     android:inputType="textPassword"
-                    android:minHeight="52dp"
+                    android:minHeight="@dimen/ui_touch_target"
                     android:paddingHorizontal="@dimen/ui_space_12"
                     android:paddingVertical="@dimen/ui_space_8"
                     android:saveEnabled="false"
@@ -97,17 +87,16 @@
                 <ImageButton
                     android:id="@+id/btnToggleToken"
                     style="@style/TokenEyeButton" />
-
             </LinearLayout>
 
             <TextView
                 android:id="@+id/settingsMessage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
+                android:layout_marginTop="8dp"
                 android:accessibilityLiveRegion="polite"
                 android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text"
+                android:textSize="@dimen/ui_subhead_text"
                 android:visibility="gone" />
 
             <Button
@@ -121,17 +110,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
                 android:text="@string/forwarding_save_token" />
-
         </com.local.tgphotosync.FrostedGlassLayout>
 
-        <!-- 填好令牌后的下一步：设置转发方向。放在令牌卡片下方，按操作顺序排列。 -->
         <Button
             android:id="@+id/btnRealtimeSettings"
             style="@style/Widget.TgPhotoLy.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
+            android:layout_marginTop="@dimen/ui_section_gap"
             android:text="@string/token_next_routes" />
-
     </LinearLayout>
 </ScrollView>

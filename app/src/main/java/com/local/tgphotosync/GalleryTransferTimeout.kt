@@ -3,6 +3,7 @@ package com.local.tgphotosync
 import android.os.SystemClock
 import java.io.Closeable
 import java.net.SocketTimeoutException
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
@@ -16,7 +17,13 @@ internal class GalleryTransferTimeout(
     @Volatile var expirationReason: String? = null
         private set
     private var closed = false
-    private var timer = schedule(minOf(inactivityMs, totalMs))
+    private var timer: ScheduledFuture<*>
+
+    init {
+        synchronized(this) {
+            timer = schedule(minOf(inactivityMs, totalMs))
+        }
+    }
 
     @Synchronized fun checkDeadline() {
         expireIfDue(SystemClock.elapsedRealtime())?.let { throw SocketTimeoutException(it) }
@@ -28,7 +35,7 @@ internal class GalleryTransferTimeout(
         lastProgress = now
     }
 
-    private fun schedule(delayMs: Long) =
+    private fun schedule(delayMs: Long): ScheduledFuture<*> =
         scheduler.schedule(::checkProgress, delayMs, TimeUnit.MILLISECONDS)
 
     @Synchronized private fun checkProgress() {
@@ -47,10 +54,10 @@ internal class GalleryTransferTimeout(
             else -> return null
         }
         expirationReason = reason
-        // disconnect 的实际实现由系统提供，不能让某一厂商的连接阻塞其他任务的定时器。
-        Thread({
+        // disconnect 的实际实现由系统提供，通过统一有界断连池执行，不阻塞定时器也不无限建线程。
+        NetworkCancelExecutor.executeDisconnect(Runnable {
             try { connection.disconnect() } catch (_: RuntimeException) { /* 连接可能同时被暂停或关闭。 */ }
-        }, "gallery-request-disconnect").apply { isDaemon = true; start() }
+        })
         return reason
     }
 

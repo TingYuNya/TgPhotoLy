@@ -41,13 +41,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TgPhotoLy">
 
-        <!-- 使用系统内置表情字体，不自动请求可下载字体。 -->
+        <!-- 使用系统内置表情字体，不自动请求可下载字体；移除未使用的 ProcessLifecycleInitializer 以加快冷启动。 -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
             tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+            <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" tools:node="remove" />
         </provider>
 
         <activity
@@ -132,6 +133,23 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- 桌面小组件（2x2 精致版 / 4x2 双通道宽版）与非导出暂停广播接收器 -->
+        <receiver
+            android:name=".widget.TgPhotoLyWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tgphotoly_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TgPhotoLyWidgetPauseReceiver"
+            android:exported="false" />
         <!-- 从录音机等 App 分享录音到本软件发送，不需要 Shizuku。 -->
         <activity
             android:name=".RecordingShareActivity"

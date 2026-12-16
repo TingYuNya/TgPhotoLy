@@ -14,12 +14,22 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
-internal class GalleryReviewDialog(private val activity: MainActivity, private val changed: () -> Unit) : AutoCloseable {
-    private val worker = Executors.newSingleThreadExecutor()
+internal class GalleryReviewDialog(
+    private val activity: MainActivity,
+    private val changed: () -> Unit,
+    sharedExecutor: ExecutorService? = null
+) : AutoCloseable {
+    private val ownsWorker = sharedExecutor == null
+    private val worker: ExecutorService = sharedExecutor ?: Executors.newSingleThreadExecutor { task ->
+        Thread(task, "TgPhotoLy-gallery-review").apply { isDaemon = true }
+    }
     private val context = activity.applicationContext
     private var signal: CancellationSignal? = null
+    private var activeFuture: Future<*>? = null
     private var prompt: AlertDialog? = null
     private var picker: DatePickerDialog? = null
     private var closed = false
@@ -29,10 +39,11 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     private fun <T> read(load: (CancellationSignal) -> T, show: (T) -> Unit) {
         if (closed) return
         signal?.cancel()
+        activeFuture?.cancel(false)
         val current = CancellationSignal()
         signal = current
-        worker.execute {
-            val result = try { load(current) } catch (_: OperationCanceledException) { return@execute }
+        activeFuture = worker.submit {
+            val result = try { load(current) } catch (_: OperationCanceledException) { return@submit }
             catch (e: Exception) {
                 val reason = when (e) {
                     is MediaFailure -> e.reason
@@ -41,7 +52,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
                     else -> null
                 } ?: "暂时无法核对原文件，请检查存储卷和相册权限。"
                 activity.runOnUiThread { if (!closed && !current.isCanceled) message(reason) }
-                return@execute
+                return@submit
             }
             activity.runOnUiThread { if (!closed && !current.isCanceled) show(result) }
         }
@@ -58,7 +69,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
             val boundary = RealtimeMediaBoundary.load(context) ?: return@read emptyList()
             val snapshot = boundary.snapshot(context)
             val scan = GalleryScanner(context).scanRealtime(cancel, cancel::throwIfCanceled, null)
-            SyncDbHelper(context).use { db ->
+            SyncDbHelper.withDb(context) { db ->
                 val ambiguous = db.reconcileGalleryKeys(scan, snapshot)
                 val done = db.getDoneRecords()
                 val queued = db.galleryRequests()
@@ -102,7 +113,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
                 "请先核验对应年份的接收目标，并确认同步规则允许此文件。"
             }
             val revision = readGalleryRevision(context, item, cancel)
-            if (sentAt != null) SyncDbHelper(context).use { db ->
+            if (sentAt != null) SyncDbHelper.withDb(context) { db ->
                 val original = requireNotNull(db.receiptRevision(id, scope, sentAt)) {
                     "这条成功记录没有可比对的原件修订，或已被更新。已保留原回执。"
                 }
@@ -141,7 +152,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
             }
             require(SyncService.withPausedSync {
                 if (galleryDestination(context, selected.item, scope) != selected.destination) false
-                else SyncDbHelper(context).use { db -> db.queueGalleryReview(GalleryReviewRequest(
+                else SyncDbHelper.withDb(context) { db -> db.queueGalleryReview(GalleryReviewRequest(
                     selected.item.id, selected.item.name, selected.revision, selected.destination.binding, scope), sentAt) }
             } == true) { "未加入队列。请检查任务已暂停、没有待核对回执，且此文件尚未加入队列，目标仍然有效。" }
         }) {
@@ -156,7 +167,9 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     override fun close() {
         closed = true
         signal?.cancel()
-        worker.shutdownNow()
+        activeFuture?.cancel(false)
+        activeFuture = null
+        if (ownsWorker) worker.shutdownNow()
         prompt?.dismiss()
         picker?.dismiss()
     }

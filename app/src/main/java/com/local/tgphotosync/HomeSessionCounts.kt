@@ -18,7 +18,7 @@ internal class HomeSessionCounts(context: Context) {
 
     // Calls to begin and read are serialized on the activity's background executor.
     fun begin() {
-        val album = SyncDbHelper(app).use { albumHead(it.readableDatabase) }
+        val album = SyncDbHelper.withDb(app) { albumHead(it.readableDatabase) }
         check(prefs.edit().putLong("album", album).commit())
         lastAlbum = album
         totals = Totals()
@@ -27,7 +27,7 @@ internal class HomeSessionCounts(context: Context) {
     fun read(): Totals? {
         if (!prefs.contains("album")) return null
         var updated = totals
-        SyncDbHelper(app).use { helper ->
+        SyncDbHelper.withDb(app) { helper ->
             val db = helper.readableDatabase
             val head = albumHead(db)
             if (head != lastAlbum) {

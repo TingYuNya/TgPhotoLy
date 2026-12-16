@@ -3,7 +3,9 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:id="@+id/recordingAccessScrollContent"
@@ -11,27 +13,70 @@
         android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:orientation="vertical"
-        android:padding="@dimen/ui_space_16">
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
+        android:paddingBottom="@dimen/ui_space_24">
 
-        <Button
-            android:id="@+id/btnRecordingAccessBack"
-            style="@style/Widget.TgPhotoLy.BackButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            style="@style/Widget.TgPhotoLy.PageTitle"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_16"
-            android:layout_marginBottom="@dimen/ui_space_12"
-            android:text="@string/recording_access_title" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnRecordingAccessBack"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:text="@string/nav_return_up"
+                android:textColor="@color/app_ink" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btnReturnHome"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_return_home" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="@dimen/ui_section_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="22dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/brand_ribbon_vertical"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/recording_access_title"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_page_title" />
+        </LinearLayout>
 
         <com.local.tgphotosync.FrostedGlassLayout
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:glassVariant="card">
+            app:glassVariant="hero">
 
             <TextView
                 style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
@@ -96,7 +141,7 @@
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
+            android:layout_marginTop="@dimen/ui_section_gap"
             app:glassVariant="card">
 
             <TextView
@@ -116,7 +161,7 @@
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
+            android:layout_marginTop="@dimen/ui_section_gap"
             app:glassVariant="card">
 
             <TextView

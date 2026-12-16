@@ -1,46 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 使用说明入口：两本说明放进同一张卡片，带图标和向右箭头，一看就知道可以点。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="@dimen/ui_space_16"
-        android:paddingTop="@dimen/ui_space_4"
-        android:paddingEnd="@dimen/ui_space_16"
-        android:paddingBottom="@dimen/ui_space_16">
-
-        <TextView
-            style="@style/Widget.TgPhotoLy.PageTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/ui_space_12"
-            android:text="@string/drawer_help" />
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
+        android:paddingBottom="@dimen/ui_dock_clearance">
 
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="@dimen/ui_space_8"
             app:glassVariant="card">
 
             <Button
                 android:id="@+id/btnUserGuide"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_row_chevron"
-                android:drawableStart="@drawable/ic_drawer_help"
+                android:drawableEnd="@drawable/ic_chevron_right"
                 android:text="@string/guide_user_name" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/ui_hairline"
+                android:layout_marginHorizontal="16dp"
+                android:background="@color/app_hairline"
+                android:importantForAccessibility="no" />
 
             <Button
                 android:id="@+id/btnDeveloperGuide"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:layout_marginBottom="0dp"
-                android:drawableEnd="@drawable/ic_row_chevron"
-                android:drawableStart="@drawable/ic_settings"
+                android:drawableEnd="@drawable/ic_chevron_right"
                 android:text="@string/guide_dev_name" />
         </com.local.tgphotosync.FrostedGlassLayout>
     </LinearLayout>

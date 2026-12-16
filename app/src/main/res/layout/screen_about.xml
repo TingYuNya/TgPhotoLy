@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/ui_page_padding_h"
+        android:paddingTop="@dimen/ui_space_8"
+        android:paddingEnd="@dimen/ui_page_padding_h"
+        android:paddingBottom="@dimen/ui_dock_clearance">
+
+        <!-- App Identity Bento Hero Card -->
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="22dp"
+            app:glassVariant="hero">
+
+            <ImageView
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/ic_brand" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.015"
+                    android:text="@string/app_name"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_page_title" />
+
+                <TextView
+                    android:id="@+id/tvAboutVersion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/mini_count_sky"
+                    android:fontFamily="monospace"
+                    android:paddingHorizontal="9dp"
+                    android:paddingVertical="2dp"
+                    android:textColor="?attr/tgSkyInk"
+                    android:textSize="@dimen/ui_caption_text" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/about_app_tagline"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_subhead_text" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <!-- Contributors Section (GitHub repo links ONLY; ZERO contact info) -->
+        <TextView
+            style="@style/Widget.TgPhotoLy.SectionLabel"
+            android:layout_marginBottom="8dp"
+            android:text="@string/about_contributors_heading" />
+
+        <!-- Contributor 1: ill520 (Upstream Creator) -->
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/aboutUpstreamCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="horizontal"
+            android:padding="15dp"
+            app:glassVariant="card">
+
+            <ImageView
+                android:id="@+id/btnAboutUpstreamAvatar"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="14dp"
+                android:clickable="true"
+                android:contentDescription="@string/about_upstream_avatar_cd"
+                android:focusable="true"
+                android:src="@drawable/ic_avatar_upstream" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/about_upstream_name"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_control_text" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/mini_count_sky"
+                        android:fontFamily="sans-serif-medium"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="2dp"
+                        android:text="@string/about_upstream_role"
+                        android:textColor="?attr/tgSkyInk"
+                        android:textSize="@dimen/ui_caption_text" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="@string/about_upstream_repo_hint"
+                    android:textColor="@color/app_secondary_ink"
+                    android:textSize="@dimen/ui_caption_text" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="@string/about_upstream_repo_path"
+                    android:textColor="?attr/tgSkyInk"
+                    android:textSize="@dimen/ui_caption_text" />
+            </LinearLayout>
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <!-- Contributor 2: TingYuNya (Bento UI, Security Hardening & Multi-Device) -->
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/aboutRefactorCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="horizontal"
+            android:padding="15dp"
+            app:glassVariant="card">
+
+            <ImageView
+                android:id="@+id/btnAboutRefactorAvatar"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="14dp"
+                android:clickable="true"
+                android:contentDescription="@string/about_refactor_avatar_cd"
+                android:focusable="true"
+                android:src="@drawable/ic_avatar_tingyunya" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/about_refactor_name"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_control_text" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/mini_count_pink"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/about_refactor_role"
+                    android:textColor="?attr/tgPinkInk"
+                    android:textSize="@dimen/ui_caption_text" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="@string/about_refactor_repo_hint"
+                    android:textColor="@color/app_secondary_ink"
+                    android:textSize="@dimen/ui_caption_text" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="@string/about_refactor_repo_path"
+                    android:textColor="?attr/tgPinkInk"
+                    android:textSize="@dimen/ui_caption_text" />
+            </LinearLayout>
+        </com.local.tgphotosync.FrostedGlassLayout>
+
+        <!-- GPL-3.0 Open-Source License Card -->
+        <TextView
+            style="@style/Widget.TgPhotoLy.SectionLabel"
+            android:layout_marginBottom="8dp"
+            android:text="@string/about_license_heading" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            app:glassVariant="card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/disclaimer_page_title"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_section_title" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/mini_count_sky"
+                    android:fontFamily="monospace"
+                    android:paddingHorizontal="9dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/about_license_badge"
+                    android:textColor="?attr/tgSkyInk"
+                    android:textSize="@dimen/ui_caption_text" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/about_license_summary"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_subhead_text" />
+
+            <Button
+                android:id="@+id/btnAboutDisclaimer"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/about_open_disclaimer" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+    </LinearLayout>
+</ScrollView>

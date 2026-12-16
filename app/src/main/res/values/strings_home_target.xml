@@ -29,7 +29,6 @@
     <string name="start_guard_realtime_cleared">实时转发方向已清空，此前保存的目标为 %1$s。请重新填写并确认，或清除旧目标。</string>
     <string name="start_guard_realtime_stale">已更换 Telegram 机器人，此前保存的实时转发方向（%1$s）待重新核验。完成重新核验并保存前，不会向旧目标发送。</string>
     <string name="start_guard_realtime_history_stale">已更换 Telegram 机器人。请先重新核验历史转发方向，或在「设置 → 实时转发方向」确认新的实时目标。</string>
-    <string name="start_guard_realtime_history_missing">要沿用历史转发方向，请先核验历史目标。也可在「设置 → 实时转发方向」确认独立目标。</string>
     <string name="start_guard_realtime_choose_or_history">请在「设置 → 实时转发方向」确认独立目标，或选定并保存「沿用历史转发方向」。</string>
     <string name="start_guard_realtime_missing">请到「设置 → 实时转发方向」填写 Telegram 用户名、t.me 链接或数字 ID，点「确认」核验并保存。</string>
     <string name="start_guard_fill_realtime">去填写方向</string>

@@ -132,7 +132,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             val log = activity.findViewById<View>(R.id.historyRecordsHost)
             log.isShown && log.containsTransferText("[MEDIA-SIZE]") && log.containsTransferText("oversized-fixture.mp4")
         }
-        click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("返回主页") { activity.findViewById<View>(alertId).isShown }
         click(closeId)
         await("历史提醒关闭") { !activity.findViewById<View>(alertId).isShown }
@@ -153,7 +153,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
                 log.containsTransferText("待自动补发") && !log.containsTransferText("允许重试")
         }
         SyncDbHelper(app).use { check(it.resolvePendingDelivery(pendingPhoto, false, LogMediaScope.HISTORY)) }
-        click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("已处理的相册待核对消失") { !activity.findViewById<View>(alertId).isShown }
 
         val keys = (1..4).map { "footer-gallery-$it" }
@@ -192,7 +192,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             val page = activity.findViewById<View>(R.id.recordsScreen)
             page.isShown && page.containsTransferText("footer-3.jpg")
         }
-        click(R.id.btnNavigateUp)
+        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("返回展开的提醒清单") { activity.findViewById<View>(alertId).isShown }
         click(closeId)
         await("只关闭当前照片，保留其他未完成项") {

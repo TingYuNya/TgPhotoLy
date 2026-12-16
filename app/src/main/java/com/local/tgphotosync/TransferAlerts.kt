@@ -40,7 +40,7 @@ internal class TransferAlertStore(private val context: Context) {
     fun categories(): List<TransferAlert> = collect(1).distinctBy { it.source to it.status }
 
     private fun collect(limit: Int): List<TransferAlert> = buildList {
-        SyncDbHelper(context).use { gallery ->
+        SyncDbHelper.withDb(context) { gallery ->
             for (source in TransferAlertSource.entries) {
                 val after = prefs.getLong(source.key, 0)
                 val dismissed = prefs.getStringSet(source.key + "_pending", emptySet()).orEmpty()
@@ -54,7 +54,7 @@ internal class TransferAlertStore(private val context: Context) {
     fun dismiss(alert: TransferAlert): Boolean {
         val key = alert.source.key
         alert.pendingKey?.let { pendingKey ->
-            val active = SyncDbHelper(context).use {
+            val active = SyncDbHelper.withDb(context) {
                 it.pendingTransferAlerts(alert.source)
             }
             val activeKeys = active.mapNotNullTo(mutableSetOf()) { it.pendingKey }
@@ -63,7 +63,7 @@ internal class TransferAlertStore(private val context: Context) {
             return prefs.edit().putStringSet(pendingPref, (dismissed + pendingKey).intersect(activeKeys)).commit()
         }
         val scope = alert.source.galleryScope
-        return SyncDbHelper(context).use { gallery ->
+        return SyncDbHelper.withDb(context) { gallery ->
             gallery.writableDatabase.update("sync_log", ContentValues().apply { put("alert_dismissed", 1) },
                 "log_id=? AND log_scope=?", arrayOf(alert.id.toString(), scope.storedValue)) == 1
         }
@@ -144,6 +144,7 @@ internal fun SyncDbHelper.noteGalleryTransferFailure(item: MediaItem, scope: Log
             put("updated_at", System.currentTimeMillis())
             put("log_scope", scope.storedValue)
         })
+        SyncDbHelper.notifyAlertDataChanged()
     } catch (_: SQLiteException) {
         // This display record is separate from the checkpoint that controls whether sending can continue.
     }
@@ -164,7 +165,15 @@ internal class HomeTransferAlerts(
     private val more = card.findViewById<View>(R.id.homeTransferAlertMore)
     private var current: List<TransferAlert> = emptyList()
     private var loading = false
+    private var dirtyWhileLoading = false
     private var nextRead = 0L
+    private val dbChangeListener: () -> Unit = {
+        activity.runOnUiThread {
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                forceRefresh()
+            }
+        }
+    }
 
     init {
         details.setOnClickListener { current.firstOrNull()?.let(openLog) }
@@ -181,17 +190,36 @@ internal class HomeTransferAlerts(
                             .setTitle(R.string.home_transfer_alert_log_choice)
                             .setItems(choices.map(::heading).toTypedArray()) { _, i -> openLog(choices[i]) }
                             .setNegativeButton(R.string.close_dialog, null).show()
-                        else { nextRead = 0; refresh() }
+                        else forceRefresh()
                     }.onFailure { Toast.makeText(activity, R.string.home_transfer_alert_load_error, Toast.LENGTH_SHORT).show() }
                 }
             }
         }
     }
 
+    fun startObserving() {
+        SyncDbHelper.addAlertChangeListener(dbChangeListener)
+        forceRefresh()
+    }
+
+    fun stopObserving() {
+        SyncDbHelper.removeAlertChangeListener(dbChangeListener)
+    }
+
+    fun forceRefresh() {
+        nextRead = 0L
+        if (loading) {
+            dirtyWhileLoading = true
+            return
+        }
+        refresh()
+    }
+
     fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (loading || now < nextRead) return
         loading = true
+        dirtyWhileLoading = false
         nextRead = now + 2_000
         executor.execute {
             val result = runCatching { store.recent() }
@@ -199,6 +227,11 @@ internal class HomeTransferAlerts(
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 loading = false
                 result.onSuccess(::render)
+                if (dirtyWhileLoading) {
+                    dirtyWhileLoading = false
+                    nextRead = 0L
+                    refresh()
+                }
             }
         }
     }
@@ -212,8 +245,7 @@ internal class HomeTransferAlerts(
                 dismissButton.isEnabled = true
                 if (saved) {
                     if (current.firstOrNull() == alert) render(emptyList())
-                    nextRead = 0L
-                    refresh()
+                    forceRefresh()
                 } else Toast.makeText(activity, R.string.home_transfer_alert_dismiss_error, Toast.LENGTH_SHORT).show()
             }
         }

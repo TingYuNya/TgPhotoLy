@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4-Lobe M3 Expressive Clover Badge -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="50dp"
+    android:height="50dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:rotation="45">
+        <path
+            android:fillColor="?attr/tgCloverBg"
+            android:pathData="M 96.20 50.00 L 95.33 54.76 L 92.86 59.11 L 89.21 62.74 L 84.94 65.56 L 80.66 67.70 L 76.84 69.50 L 73.75 71.38 L 71.38 73.75 L 69.50 76.84 L 67.70 80.66 L 65.56 84.94 L 62.74 89.21 L 59.11 92.86 L 54.76 95.33 L 50.00 96.20 L 45.24 95.33 L 40.89 92.86 L 37.26 89.21 L 34.44 84.94 L 32.30 80.66 L 30.50 76.84 L 28.62 73.75 L 26.25 71.38 L 23.16 69.50 L 19.34 67.70 L 15.06 65.56 L 10.79 62.74 L 7.14 59.11 L 4.67 54.76 L 3.80 50.00 L 4.67 45.24 L 7.14 40.89 L 10.79 37.26 L 15.06 34.44 L 19.34 32.30 L 23.16 30.50 L 26.25 28.62 L 28.62 26.25 L 30.50 23.16 L 32.30 19.34 L 34.44 15.06 L 37.26 10.79 L 40.89 7.14 L 45.24 4.67 L 50.00 3.80 L 54.76 4.67 L 59.11 7.14 L 62.74 10.79 L 65.56 15.06 L 67.70 19.34 L 69.50 23.16 L 71.38 26.25 L 73.75 28.62 L 76.84 30.50 L 80.66 32.30 L 84.94 34.44 L 89.21 37.26 L 92.86 40.89 L 95.33 45.24 Z" />
+    </group>
+</vector>

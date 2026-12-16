@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="@dimen/ui_space_8">
+    android:paddingHorizontal="14dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="10dp">
 
-    <com.local.tgphotosync.FrostedGlassLayout
+    <!-- Status Filter Strip (All / OK / Failed / Skipped) -->
+    <LinearLayout
         android:id="@+id/recordFilters"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/segment_track_bg"
         android:orientation="horizontal"
-        android:padding="@dimen/ui_space_4"
-        app:glassVariant="panel">
+        android:padding="3dp">
 
         <Button
             android:id="@+id/btnFilterAll"
@@ -27,7 +29,7 @@
             style="@style/Widget.TgPhotoLy.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/ui_space_4"
+            android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:text="@string/sync_log_succeeded" />
 
@@ -36,7 +38,7 @@
             style="@style/Widget.TgPhotoLy.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/ui_space_4"
+            android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:text="@string/sync_log_failed" />
 
@@ -45,36 +47,28 @@
             style="@style/Widget.TgPhotoLy.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/ui_space_4"
+            android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:text="@string/sync_log_skipped" />
-    </com.local.tgphotosync.FrostedGlassLayout>
+    </LinearLayout>
 
-    <com.local.tgphotosync.FrostedGlassLayout
+    <TextView
+        android:id="@+id/syncLogPageStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
-        android:orientation="vertical"
-        android:paddingHorizontal="@dimen/ui_space_12"
-        android:paddingVertical="@dimen/ui_space_8"
-        app:glassVariant="pill">
-
-        <TextView
-            android:id="@+id/syncLogPageStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:drawablePadding="@dimen/ui_space_8"
-            android:drawableTint="@color/app_accent"
-            android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_body_text" />
-    </com.local.tgphotosync.FrostedGlassLayout>
+        android:layout_marginTop="10dp"
+        android:accessibilityLiveRegion="polite"
+        android:drawablePadding="@dimen/ui_space_8"
+        android:drawableTint="?attr/tgAccent"
+        android:textColor="@color/app_muted"
+        android:textSize="@dimen/ui_subhead_text" />
 
     <Button
         android:id="@+id/btnUncertainGallery"
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
         android:text="@string/gallery_review_uncertain"
         android:visibility="gone" />
 
@@ -83,6 +77,7 @@
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
         android:text="@string/gallery_retry_reads"
         android:visibility="gone" />
 

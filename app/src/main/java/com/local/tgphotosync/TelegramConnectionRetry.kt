@@ -32,6 +32,13 @@ internal enum class TelegramNetworkIssue(val code: String, private val reason: S
         }
 
         fun describe(error: IOException): String {
+            val underlying = if (error is TelegramRouteFailure) error.underlying else error
+            if (underlying is BuiltinProxyUnavailableException) {
+                val base = "[NET-PROXY] ${underlying.message}"
+                if (error !is TelegramRouteFailure) return base
+                val routes = error.attempts.joinToString(" → ") { if (it == TelegramRoute.NODE) "配置节点" else "手机直连" }
+                return "$base（已尝试：$routes）"
+            }
             val issue = from(error)
             if (error !is TelegramRouteFailure) return issue.detail
             val routes = error.attempts.joinToString(" → ") { if (it == TelegramRoute.NODE) "配置节点" else "手机直连" }
@@ -51,9 +58,13 @@ internal class TelegramConnectionRetry(
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
+    private val notifyLock = Any()
     private var retryDelayMs = 0L
     private var retryAt = 0L
     private var probing = false
+    private var waitSeq = 0L
+    private var deliveredSeq = 0L
+    private var currentWaitMessage: String? = null
 
     fun networkAvailable(): Boolean = hasNetwork()
 
@@ -69,19 +80,26 @@ internal class TelegramConnectionRetry(
                 TelegramNetworkIssue.describe(error)
             }
             checkActive()
+            var notifyChange = false
             lock.withLock {
                 if (issue == null) {
                     if (retryDelayMs != 0L) {
                         retryDelayMs = 0L
-                        onWaitChanged(null)
+                        waitSeq++
+                        currentWaitMessage = null
+                        notifyChange = true
                         changed.signalAll()
                     }
                 } else if (probe || retryDelayMs == 0L) {
                     retryDelayMs = (retryDelayMs * 2).coerceIn(5_000L, 60_000L)
                     retryAt = now() + retryDelayMs
-                    onWaitChanged("$issue。${retryDelayMs / 1000} 秒后将自动重试。")
+                    waitSeq++
+                    currentWaitMessage = "$issue。${retryDelayMs / 1000} 秒后将自动重试。"
+                    notifyChange = true
                 }
             }
+            // 在释放内部锁后按顺序串行投递外层状态监听，避免锁顺序反转死锁和并发乱序覆盖。
+            if (notifyChange) deliverWaitState()
             if (issue != null) onFailure(issue)
             return issue == null
         } finally {
@@ -93,12 +111,31 @@ internal class TelegramConnectionRetry(
     }
 
     // 连接已建立但请求体中途断开时调用。指定退避时长，之后由一个通道先重试。
-    fun reportFailure(issue: String, delayMs: Long) = lock.withLock {
-        val delay = delayMs.coerceIn(1_000L, 60_000L)
-        if (retryDelayMs != 0L && retryAt - now() >= delay) return@withLock
-        retryDelayMs = delay
-        retryAt = now() + delay
-        onWaitChanged("$issue。${delay / 1000} 秒后将自动重试。")
+    fun reportFailure(issue: String, delayMs: Long) {
+        val notifyChange = lock.withLock {
+            val delay = delayMs.coerceIn(1_000L, 60_000L)
+            if (retryDelayMs != 0L && retryAt - now() >= delay) return@withLock false
+            retryDelayMs = delay
+            retryAt = now() + delay
+            waitSeq++
+            currentWaitMessage = "$issue。${delay / 1000} 秒后将自动重试。"
+            true
+        }
+        if (notifyChange) deliverWaitState()
+    }
+
+    private fun deliverWaitState() {
+        synchronized(notifyLock) {
+            while (true) {
+                val message: String?
+                lock.withLock {
+                    if (deliveredSeq == waitSeq) return
+                    deliveredSeq = waitSeq
+                    message = currentWaitMessage
+                }
+                onWaitChanged(message)
+            }
+        }
     }
 
     fun retryNow() = lock.withLock {

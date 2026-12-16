@@ -132,7 +132,7 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
                 card(second).findViewById<CheckBox>(R.id.cbRealtimeSourceScreenshot).let { it.isShown && it.isChecked }
         }
         onMain {
-            click(R.id.btnOpenDrawer)
+            click(R.id.navTabLive)
             click(R.id.btnOverviewRealtime)
         }
         val draftMessage = app.getString(R.string.live_route_edit_pending, app.getString(R.string.live_route_second))

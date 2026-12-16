@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="BentoSourceTileCheckBox">
+        <attr name="bentoTileTone" format="enum">
+            <enum name="sky" value="0" />
+            <enum name="pink" value="1" />
+        </attr>
+        <attr name="bentoTileIcon" format="reference" />
+        <attr name="bentoTileRadius" format="dimension" />
+    </declare-styleable>
+
+    <declare-styleable name="QNavIconView">
+        <attr name="qNavKind" format="enum">
+            <enum name="live" value="0" />
+            <enum name="history" value="1" />
+            <enum name="records" value="2" />
+            <enum name="settings" value="3" />
+        </attr>
+    </declare-styleable>
+
+    <declare-styleable name="BentoSparklineView">
+        <attr name="sparkTone" format="enum">
+            <enum name="sky" value="0" />
+            <enum name="pink" value="1" />
+        </attr>
+    </declare-styleable>
+</resources>

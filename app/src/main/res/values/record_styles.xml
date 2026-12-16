@@ -1,21 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Widget.TgPhotoLy.RecordMode" parent="Widget.AppCompat.Button.Borderless">
+    <style name="Widget.TgPhotoLy.RecordMode" parent="Widget.TgPhotoLy.SegmentItem" />
+
+    <style name="Widget.TgPhotoLy.RecordFilter" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/record_control_background</item>
+        <item name="android:backgroundTint">@null</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>
-        <item name="android:minHeight">@dimen/ui_touch_target</item>
+        <item name="android:minHeight">40dp</item>
         <item name="android:paddingStart">@dimen/ui_space_4</item>
         <item name="android:paddingEnd">@dimen/ui_space_4</item>
-        <item name="android:stateListAnimator">@animator/glass_button_press</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/record_control_text</item>
-        <item name="android:textSize">@dimen/ui_body_text</item>
+        <item name="android:textSize">@dimen/ui_subhead_text</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:maxLines">2</item>
-        <item name="android:textStyle">bold</item>
-    </style>
-
-    <style name="Widget.TgPhotoLy.RecordFilter" parent="Widget.TgPhotoLy.RecordMode">
-        <item name="android:textStyle">normal</item>
+        <item name="android:maxLines">1</item>
     </style>
 </resources>

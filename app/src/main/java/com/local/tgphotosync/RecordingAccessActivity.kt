@@ -64,6 +64,7 @@ internal class RecordingAccessActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.applyThemeOverlay(this)
         slot = intent.getStringExtra(EXTRA_SLOT)?.let { name -> LiveRouteSlot.entries.firstOrNull { it.name == name } }
             ?: LiveRouteSlot.FIRST
         setContentView(R.layout.activity_recording_access)

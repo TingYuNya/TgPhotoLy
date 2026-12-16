@@ -2,7 +2,6 @@
     <item type="id" name="etSecondRealtimeTarget" />
     <item type="id" name="btnSecondRealtimeTarget" />
     <item type="id" name="tvSecondRealtimeTargetStatus" />
-    <string name="live_routes_title">实时转发方向</string>
     <string name="live_route_first">实时窗口 1</string>
     <string name="live_route_second">实时窗口 2</string>
     <string name="live_route_first_target">窗口 1 接收目标</string>
@@ -23,6 +22,4 @@
     <string name="live_route_edit_while_running">请先在主页暂停实时同步，再修改这里的设置。</string>
     <string name="live_route_edit_pending">%1$s有未保存的接收目标。请先核验并保存，或撤销这次编辑。</string>
     <string name="live_route_discard_draft">撤销编辑</string>
-    <string name="home_first_route_sources">窗口 1 来源</string>
-    <string name="home_all_route_settings">两个窗口的转发设置</string>
 </resources>

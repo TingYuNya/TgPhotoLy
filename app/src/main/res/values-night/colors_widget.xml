@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Theme B: Plum-Taro Velvet Widgets -->
+    <color name="widget_bg_start">#2B253A</color>
+    <color name="widget_bg_end">#241E32</color>
+    <color name="widget_wide_bg">#2B253A</color>
+    <color name="widget_ink">#FAF5FC</color>
+    <color name="widget_muted">#B4A6C5</color>
+    <color name="widget_sky_chip">#29354F</color>
+    <color name="widget_sky_ink">#9DE2FF</color>
+    <color name="widget_pink_chip">#422B43</color>
+    <color name="widget_pink_ink">#FFD0DF</color>
+</resources>

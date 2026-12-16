@@ -10,14 +10,14 @@
         <item name="android:contentDescription">@string/token_reveal_action</item>
         <item name="android:src">@drawable/token_eye_state</item>
         <item name="android:scaleType">center</item>
-        <item name="android:stateListAnimator">@animator/glass_button_press</item>
     </style>
     <style name="TokenGuideLink" parent="Widget.TgPhotoLy.TextButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:text">@string/token_guide_link</item>
-        <item name="android:textColor">@color/app_danger</item>
+        <item name="android:textColor">?attr/tgAccentInk</item>
         <item name="android:drawableEnd">@drawable/ic_token_guide_arrow</item>
+        <item name="android:drawableTint">?attr/tgAccentInk</item>
         <item name="android:drawablePadding">@dimen/ui_space_4</item>
         <item name="android:paddingStart">0dp</item>
     </style>

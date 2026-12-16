@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 4-Tab Bottom Navigation / Left Rail -->
+    <string name="tab_live">实时</string>
+    <string name="tab_history">历史</string>
+    <string name="tab_records">记录</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Root Tab Titles -->
+    <string name="tab_title_live">仪表盘</string>
+    <string name="tab_title_history">历史补传</string>
+    <string name="tab_title_records">同步记录</string>
+    <string name="tab_title_settings">设置</string>
+
+    <!-- Top Route Status -->
+    <string name="route_chip_direct">直连</string>
+    <string name="route_chip_direct_first">直连优先</string>
+    <string name="route_chip_node_first">节点优先</string>
+    <string name="route_chip_node_only">节点代理</string>
+    <string name="route_chip_builtin">内置代理</string>
+
+    <!-- Tab 1: Expressive Bento Live Hero -->
+    <string name="hero_status_heading">状态</string>
+    <string name="hero_status_running_pill">✓ 运行中</string>
+    <string name="hero_status_paused_pill">已暂停</string>
+    <string name="hero_status_needs_config_pill">待配置</string>
+    <string name="hero_clover_live">TG</string>
+    <string name="hero_clover_history">相册</string>
+    <string name="hero_protected_total">已守护 %1$s 份</string>
+    <string name="hero_subpill_running">双通道 · %1$s</string>
+    <string name="hero_subpill_paused">断点已保存 · 点击恢复</string>
+    <string name="hero_subpill_needs_config">请先在设置核验接收窗口</string>
+    <string name="hero_footer_uptime">实时开关</string>
+    <string name="hero_footer_windows">活跃接收窗口</string>
+    <string name="narutomaki_toggle_cd">切换同步运行或暂停状态</string>
+
+    <string name="home_hero_records_link">零待核对 · 查看记录 →</string>
+    <string name="home_hero_alerts_summary">待核对 %1$d · 失败 %2$d →</string>
+    <string name="home_hero_pending_only">待核对 %1$d →</string>
+    <string name="home_hero_failed_only">失败 %1$d →</string>
+    <string name="home_archive_heading">实时归档</string>
+    <string name="home_archive_photos_title">照片与视频</string>
+    <string name="home_archive_audio_title">录音归档</string>
+    <string name="home_archive_photos_unit">张</string>
+    <string name="home_archive_audio_unit">条</string>
+    <string name="home_archive_sub_photos">含 %1$s 视频 · 窗口 1</string>
+    <string name="home_archive_audio_ok">实时 + 自动补传</string>
+    <string name="home_archive_audio_backfill">历史补传剩 %1$d 条</string>
+    <string name="home_archive_audio_unready">点击授权录音目录</string>
+
+    <!-- Tab 1: Verified Windows Summary -->
+    <string name="home_windows_heading">已核验转发窗口</string>
+    <string name="home_windows_adjust">管理窗口 →</string>
+    <string name="home_window_1_prefix">窗口 1 · %1$s</string>
+    <string name="home_window_2_prefix">窗口 2 · %1$s</string>
+    <string name="home_window_not_configured">尚未核验目标</string>
+    <string name="home_window_empty_hint">点击前往设置核验接收会话</string>
+    <string name="home_window_optional_hint">可选第二接收方向</string>
+    <string name="home_window_uses_history">沿用历史转发方向</string>
+    <string name="home_window_needs_reverify">已换令牌 · 待重新核验</string>
+    <string name="home_window_badge_photo_audio">相册 + 录音</string>
+    <string name="home_window_badge_photo">相册通道</string>
+    <string name="home_window_badge_audio">录音通道</string>
+    <string name="home_window_badge_idle">未选来源</string>
+    <string name="home_active_windows_multi">%1$s +1</string>
+
+    <!-- Tab 1: Realtime Sources (strictly avoids forbidden words on homeScreen) -->
+    <string name="home_sources_heading">自动同步范围</string>
+    <string name="home_sources_enabled_count">已启用 %1$d 项</string>
+    <string name="home_sources_photo_group">相册通道 · 窗口 1</string>
+    <string name="home_sources_audio_group">录音通道</string>
+    <string name="home_sources_audio_manage">授权与管理 →</string>
+    <string name="home_sources_audio_state_ready">已授权</string>
+    <string name="home_sources_audio_state_needed">待授权</string>
+    <string name="home_sources_count_ratio">%1$d/%2$d</string>
+    <string name="home_tile_other_short">其他</string>
+    <string name="home_latest_idle">暂无最近送达记录</string>
+    <string name="home_latest_view">记录 →</string>
+
+    <!-- Tab 2: History -->
+    <string name="history_hero_uploaded">已补传 %1$s 份</string>
+    <string name="history_hero_sub">共 %1$s · 断点续传</string>
+    <string name="history_progress_card_title">补传进度与配置</string>
+    <string name="history_remaining_label">剩余待补传</string>
+    <string name="history_remaining_unit">份</string>
+    <string name="history_failed_skipped_label">失败与跳过</string>
+    <string name="history_failed_skipped_tail">失败 · %1$s 跳过</string>
+    <string name="history_retry_link">去处理重试 →</string>
+    <string name="history_config_card_title">令牌与转发配置</string>
+    <string name="history_tile_token_ready">令牌已加密</string>
+    <string name="history_tile_token_unsaved">令牌有未保存修改</string>
+    <string name="history_tile_token_missing">待配置令牌</string>
+    <string name="history_tile_route_unified">统一目标 · 已核验</string>
+    <string name="history_tile_route_years">按年份分流 · %1$d 目标</string>
+    <string name="history_tile_route_missing">待配置方向</string>
+    <string name="history_order_hint">按年份分流</string>
+    <string name="history_percent_fmt">%1$s%%</string>
+    <string name="history_view_all_logs">完整日志 →</string>
+
+    <!-- Tab 3: Records -->
+    <string name="records_chip_realtime">实时</string>
+    <string name="records_chip_history">历史</string>
+    <string name="records_chip_legacy">旧版</string>
+    <string name="records_refresh_short">刷新</string>
+
+    <!-- Tab 4: Settings -->
+    <string name="settings_group_routes">实时转发方向</string>
+    <string name="settings_group_security">机器人令牌与隐私安全</string>
+    <string name="settings_group_preferences">照片和视频</string>
+    <string name="settings_group_tools">外观与更多</string>
+    <string name="settings_privacy_shield_title">最近任务防截屏与内容捕获保护</string>
+    <string name="settings_privacy_shield_desc">已默认开启，阻止令牌、频道名与日志进入系统缩略图</string>
+    <string name="settings_theme_section">外观主题（仅在此切换）</string>
+    <string name="settings_theme_light_full">浅色</string>
+    <string name="settings_theme_dark_full">深色</string>
+    <string name="settings_theme_flag_full">蓝粉白</string>
+    <string name="settings_unavailable_toast">当前设备未找到可用的系统设置入口。</string>
+    <string name="settings_about_authors">关于作者</string>
+    <string name="settings_background_health_row">后台诊断与保活指引</string>
+
+    <!-- About Authors Page -->
+    <string name="about_page_title">关于作者</string>
+    <string name="about_app_tagline">开源 Android 照片、视频与录音同步工具</string>
+    <string name="about_contributors_heading">开源作者与维护者</string>
+    <string name="about_upstream_name">ill520</string>
+    <string name="about_upstream_role">原作者 · TgPhotoLy</string>
+    <string name="about_upstream_repo_hint">点击头像访问 GitHub 仓库</string>
+    <string name="about_upstream_repo_path">github.com/ill520/TgPhotoLy</string>
+    <string name="about_upstream_avatar_cd">访问 ill520 的 GitHub 仓库</string>
+    <string name="about_refactor_name">TingYuNya</string>
+    <string name="about_refactor_role">UI 重构、安全加固与多端适配</string>
+    <string name="about_refactor_repo_hint">点击头像访问 GitHub 仓库</string>
+    <string name="about_refactor_repo_path">github.com/TingYuNya/TgPhotoLy</string>
+    <string name="about_refactor_avatar_cd">访问 TingYuNya 的 GitHub 仓库</string>
+    <string name="about_license_heading">开源许可证</string>
+    <string name="about_license_badge">GPL-3.0</string>
+    <string name="about_license_summary">本项目遵循 GNU 通用公共许可证第 3 版（GPL-3.0）开源发布，完整许可正文与第三方组件说明可在应用内查看。</string>
+    <string name="about_open_disclaimer">查看免责声明与开源许可 →</string>
+
+    <!-- Multi-OEM Background Health Guide -->
+    <string name="oem_guide_card_title">本机后台保活与实况胶囊指引</string>
+    <string name="oem_guide_autostart_btn">自启动管理</string>
+    <string name="oem_guide_bg_policy_btn">后台运行策略</string>
+    <string name="oem_guide_battery_btn">电池优化设置</string>
+    <string name="oem_guide_notify_btn">通知与实况设置</string>
+    <string name="oem_guide_capsule_title">实况胶囊与常驻通知说明</string>
+
+    <!-- Home Screen App Widgets -->
+    <string name="widget_name">TgPhotoLy 蓝粉鱼板中控</string>
+    <string name="widget_description">快速查看双通道同步计数并一键切换实时同步状态</string>
+    <string name="widget_status_running">运行中</string>
+    <string name="widget_status_paused">已暂停</string>
+    <string name="widget_protected_label">已守护原件</string>
+    <string name="widget_protected_wide">已守护 %1$s 份原件</string>
+    <string name="widget_dual_running">双通道实时保活中</string>
+    <string name="widget_paused_hint">轻点鱼板恢复实时同步</string>
+    <string name="widget_channel_photo">相册 · 窗口 1</string>
+    <string name="widget_channel_audio">录音通道</string>
+    <string name="widget_count_photos">%1$s 张</string>
+    <string name="widget_count_audio">%1$s 条</string>
+
+    <!-- Extra UI helpers -->
+    <string name="tdlib_api_id_requires_hash">修改应用编号后，请一并填写对应的应用密钥（api_hash）再保存或测试。</string>
+    <string name="tdlib_mt_secret_saved_hint">已加密保存（留空保持不变，或输入新密钥覆盖）</string>
+</resources>

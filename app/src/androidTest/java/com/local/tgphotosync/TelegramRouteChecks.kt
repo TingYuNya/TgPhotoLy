@@ -147,7 +147,7 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
                         failConnect(route)
                     }
                     override fun disconnect() {
-                        if (Thread.currentThread().name == "gallery-request-disconnect") requestedDisconnects++
+                        if (Thread.currentThread().name.startsWith("TgPhotoLy-net-cancel-")) requestedDisconnects++
                         release.countDown()
                     }
                     override fun usingProxy() = route == node

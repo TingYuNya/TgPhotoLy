@@ -14,5 +14,4 @@
     <include
         android:id="@+id/secondRealtimeTargetCard"
         layout="@layout/realtime_route_card" />
-
 </LinearLayout>

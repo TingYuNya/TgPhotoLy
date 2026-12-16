@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <!-- Exclusive Appearance Theme Switcher (蓝粉白 / 浅色 / 深色) — NO top-right pill anywhere! -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_theme_section" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/segment_track_bg"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <Button
+            android:id="@+id/btnSettingsThemeFlag"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_flag_full" />
+
+        <Button
+            android:id="@+id/btnSettingsThemeLight"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_light_full" />
+
+        <Button
+            android:id="@+id/btnSettingsThemeDark"
+            style="@style/Widget.TgPhotoLy.SegmentItem"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/settings_theme_dark_full" />
+    </LinearLayout>
+
+    <!-- Group 1: Bot Token & Privacy Security -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_security" />
+
+    <com.local.tgphotosync.FrostedGlassLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp"
+        app:glassVariant="card">
+
+        <LinearLayout
+            android:id="@+id/btnSettingsBotToken"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/glass_press_darken_rounded"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="60dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginEnd="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_contact_telegram"
+                app:tint="?attr/tgAccent" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/nav_bot_token"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_body_text" />
+
+                <TextView
+                    android:id="@+id/settingsBotTokenStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/subpill_bg"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/settings_token_missing"
+                    android:textColor="@color/app_danger"
+                    android:textSize="@dimen/ui_caption_text" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_chevron_right"
+                app:tint="@color/app_muted" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/ui_hairline"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/app_hairline"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="11dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/settings_privacy_shield_title"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_subhead_text" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/settings_privacy_shield_desc"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+    </com.local.tgphotosync.FrostedGlassLayout>
+
+    <!-- Group 2: Realtime Forwarding Windows (keeps realtimeTargetCard & secondRealtimeTargetCard inflated) -->
+    <TextView
+        style="@style/Widget.TgPhotoLy.SectionLabel"
+        android:layout_marginBottom="8dp"
+        android:text="@string/settings_group_routes" />
+
+    <include
+        android:id="@+id/realtimeRouteCards"
+        layout="@layout/realtime_route_cards"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

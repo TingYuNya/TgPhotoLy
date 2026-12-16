@@ -1,10 +1,15 @@
 package com.local.tgphotosync
 
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isVisible
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal fun liveRouteEditBlocked(): Boolean {
     val state = SyncService.snapshot
@@ -20,9 +25,13 @@ private fun sourceFeedback(root: View, message: Int, tone: FieldFeedback) {
 internal class RealtimePhotoSourceControls(
     private val root: View,
     private val slot: LiveRouteSlot = LiveRouteSlot.FIRST,
-    private val onChange: () -> Unit = {}
+    private val onChange: () -> Unit = {},
+    executor: Executor? = null
 ) {
+    private val executor: Executor = executor ?: defaultDbExecutor
     private val context = root.context
+    private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val boxes = mapOf(
         PhotoOrigin.CAMERA to root.findViewById<CheckBox>(R.id.cbRealtimeSourceCamera),
         PhotoOrigin.SCREENSHOT to root.findViewById<CheckBox>(R.id.cbRealtimeSourceScreenshot),
@@ -30,9 +39,12 @@ internal class RealtimePhotoSourceControls(
         PhotoOrigin.OTHER to root.findViewById<CheckBox>(R.id.cbRealtimeSourceOther)
     )
 
-    // 录音来源与照片来源分开保存；只有主页显示录音状态行。
+    // 录音来源与照片来源分开保存；只有主页显示录音状态行与授权快捷入口。
     private val recordingBox: CheckBox? = root.findViewById(R.id.cbRealtimeSourceRecording)
     private val recordingStatus: TextView? = root.findViewById(R.id.tvRecordingSourceStatus)
+    private val recordingGuideButton: View? = root.findViewById(R.id.btnHomeRecordingGuide)
+    private val loadingSummary = AtomicBoolean(false)
+    @Volatile private var cachedRecordingSent = 0
 
     init {
         boxes.forEach { (origin, box) -> box.setOnClickListener { changeSource(origin, box.isChecked) } }
@@ -40,13 +52,14 @@ internal class RealtimePhotoSourceControls(
         recordingStatus?.setOnClickListener {
             if (RecordingAccess.state(context) != RecordingAccessState.READY) openRecordingGuide()
         }
+        recordingGuideButton?.setOnClickListener { openRecordingGuide() }
     }
 
     fun reload() {
         val saved = LiveForwardRoutes.photoSources(context, slot)
         boxes.forEach { (origin, box) -> box.isChecked = origin in saved }
         recordingBox?.isChecked = RecordingAccess.enabled(context, slot)
-        renderRecordingStatus()
+        renderRecordingStatus(refreshDb = true)
     }
 
     private fun openRecordingGuide() {
@@ -70,23 +83,40 @@ internal class RealtimePhotoSourceControls(
         onChange()
     }
 
-    private fun renderRecordingStatus() {
+    private fun renderRecordingStatus(refreshDb: Boolean) {
         val view = recordingStatus ?: return
         val enabled = RecordingAccess.anyEnabled(context)
         val state = RecordingAccess.state(context)
         val problem = RecordingRelay.status
+        val sent = cachedRecordingSent
         val text = when {
             !enabled -> null
             state != RecordingAccessState.READY -> context.getString(R.string.recording_status_lost)
             problem != null -> context.getString(R.string.recording_status_problem, problem)
-            RecordingRelay.backlog > 0 -> context.getString(R.string.recording_status_backfill,
-                runCatching { SyncDbHelper(context).use { it.recordingSummary().sent } }.getOrDefault(0), RecordingRelay.backlog)
-            else -> context.getString(R.string.recording_status_ready,
-                runCatching { SyncDbHelper(context).use { it.recordingSummary().sent } }.getOrDefault(0))
+            RecordingRelay.backlog > 0 -> context.getString(R.string.recording_status_backfill, sent, RecordingRelay.backlog)
+            else -> context.getString(R.string.recording_status_ready, sent)
         }
         view.isVisible = text != null
-        view.text = text
+        if (text != null && view.text.toString() != text) view.text = text
         view.setTextColor(context.getColor(if (enabled && state != RecordingAccessState.READY) R.color.app_danger else R.color.app_muted))
+
+        if (refreshDb && enabled && state == RecordingAccessState.READY && problem == null) {
+            refreshRecordingSummaryAsync()
+        }
+    }
+
+    private fun refreshRecordingSummaryAsync() {
+        if (!loadingSummary.compareAndSet(false, true)) return
+        executor.execute {
+            val latestSent = runCatching { SyncDbHelper.shared(appContext).recordingSummary().sent }.getOrNull()
+            mainHandler.post {
+                loadingSummary.set(false)
+                if (latestSent != null && latestSent != cachedRecordingSent) {
+                    cachedRecordingSent = latestSent
+                    if (root.isAttachedToWindow) renderRecordingStatus(refreshDb = false)
+                }
+            }
+        }
     }
 
     private fun changeSource(origin: PhotoOrigin, checked: Boolean) {
@@ -104,5 +134,13 @@ internal class RealtimePhotoSourceControls(
         }
         sourceFeedback(root, R.string.realtime_sources_saved, FieldFeedback.SUCCESS)
         onChange()
+    }
+
+    private companion object {
+        val defaultDbExecutor: Executor by lazy {
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "TgPhotoLy-home-sources").apply { isDaemon = true }
+            }
+        }
     }
 }

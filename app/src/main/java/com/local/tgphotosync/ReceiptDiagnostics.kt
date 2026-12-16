@@ -7,7 +7,7 @@ internal object ReceiptDiagnostics {
     private val scopeOrder = listOf(LogMediaScope.REALTIME, LogMediaScope.HISTORY, LogMediaScope.LEGACY)
 
     fun pendingScopes(context: Context, signal: CancellationSignal? = null): List<LogMediaScope> =
-        SyncDbHelper(context).use { helper ->
+        SyncDbHelper.withDb(context) { helper ->
             val scopes = buildSet {
                 helper.readableDatabase.rawQuery(
                     "SELECT DISTINCT log_scope FROM pending_delivery", null, signal

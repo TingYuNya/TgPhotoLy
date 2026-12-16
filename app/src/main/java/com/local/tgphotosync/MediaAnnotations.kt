@@ -5,6 +5,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import java.io.File
 import java.io.IOException
 import java.time.DateTimeException
 import java.time.LocalDateTime
@@ -19,16 +20,34 @@ internal data class MediaAnnotation(val time: LocalDateTime, val city: String? =
 internal class MediaAnnotations(private val context: Context) {
     private val cities by lazy { OfflineCityLookup(context) }
 
-    fun describe(item: MediaItem, modified: LocalDateTime, rules: SyncRules): MediaAnnotation {
+    fun describe(
+        item: MediaItem,
+        modified: LocalDateTime,
+        rules: SyncRules,
+        stagedFile: File? = null,
+        stagedIsOriginal: Boolean = false
+    ): MediaAnnotation {
         if (!item.image) return MediaAnnotation(modified)
+        val source = item.source.takeIf { rules.includeSource }
+        val ext = item.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (ext in noExifExtensions) {
+            return MediaAnnotation(modified, null, source)
+        }
         val withLocation = rules.includeLocation && MainActivity.hasPhotoLocationAccess(context)
-        val original = if (withLocation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            readExif(item.uri, requireOriginal = true)
-        } else null
-        val regular by lazy { readExif(item.uri) }
-        val time = optionalExifValue { captureTime(original) } ?: optionalExifValue { captureTime(regular) } ?: modified
-        val city = if (withLocation) optionalExifValue { city(original) } ?: optionalExifValue { city(regular) } else null
-        return MediaAnnotation(time, city, item.source.takeIf { rules.includeSource })
+        val exif = when {
+            stagedFile != null && (!withLocation || stagedIsOriginal) -> readExifFile(stagedFile)
+            withLocation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                // 原图成功打开即只读这一次（无 GPS 也不重复打开脱敏流）；仅在原图打不开时回退。
+                readExif(item.uri, requireOriginal = true)
+                    ?: stagedFile?.let(::readExifFile)
+                    ?: readExif(item.uri)
+            }
+            stagedFile != null -> readExifFile(stagedFile)
+            else -> readExif(item.uri)
+        }
+        val time = optionalExifValue { captureTime(exif) } ?: modified
+        val city = if (withLocation) optionalExifValue { city(exif) } else null
+        return MediaAnnotation(time, city, source)
     }
 
     private fun captureTime(exif: ExifInterface?): LocalDateTime? {
@@ -46,6 +65,10 @@ internal class MediaAnnotations(private val context: Context) {
         return cities.cityFor(coordinates[0].toDouble(), coordinates[1].toDouble())
     }
 
+    private fun readExifFile(file: File): ExifInterface? = optionalExifValue {
+        ExifInterface(file.path)
+    }
+
     private fun readExif(uri: Uri, requireOriginal: Boolean = false): ExifInterface? = optionalExifValue {
         val source = if (requireOriginal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(uri)
         else uri
@@ -53,6 +76,7 @@ internal class MediaAnnotations(private val context: Context) {
     }
 
     private companion object {
+        val noExifExtensions = setOf("gif", "bmp")
         val exifDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", Locale.ROOT)
     }
 }

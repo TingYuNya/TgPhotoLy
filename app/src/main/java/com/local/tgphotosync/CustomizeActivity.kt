@@ -30,6 +30,7 @@ internal class CustomizeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.applyThemeOverlay(this)
         setContentView(R.layout.activity_customize)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.customizeHome, R.id.customizeContent)

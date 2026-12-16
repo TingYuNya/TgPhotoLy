@@ -62,7 +62,9 @@ internal fun checkClashProxy(test: Instrumentation, output: Bundle) {
     }
     val proxies = AtomicReference<Proxy?>()
     interceptTelegramProxy(proxies)
+    ClashCore.allowLoopbackForTest = true
     Closeable {
+        ClashCore.allowLoopbackForTest = false
         ClashCore.stop()
         ClashProfile.clear(ctx)
         echo.close()

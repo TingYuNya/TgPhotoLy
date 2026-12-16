@@ -19,6 +19,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import java.util.Locale
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -26,7 +27,8 @@ internal class ForwardingForm(
     private val activity: AppCompatActivity,
     private val root: View,
     private val tokenDraftIssue: () -> String?,
-    private val onSaved: () -> Unit
+    private val onSaved: () -> Unit,
+    sharedWorker: ExecutorService? = null
 ) : DefaultLifecycleObserver {
     internal data class DraftTarget(val input: String = "", val personalLookup: Boolean = false)
     internal data class DraftRow(val year: String = "", val target: DraftTarget = DraftTarget(), val fallback: Boolean = false)
@@ -58,7 +60,10 @@ internal class ForwardingForm(
         message: String, val route: String? = null, val reason: String? = null
     ) : Exception(message)
 
-    private val worker = Executors.newSingleThreadExecutor()
+    private val ownsWorker = sharedWorker == null
+    private val worker: ExecutorService = sharedWorker ?: Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "TgPhotoLy-forwarding").apply { isDaemon = true }
+    }
     private val yearRows = mutableListOf<YearRow>()
     private val checkedRoutes = mutableSetOf<String>()
     private var rejectedRoute: Pair<String, String>? = null
@@ -559,7 +564,8 @@ internal class ForwardingForm(
         if (activity.isChangingConfigurations && !saving) draftState.draft = snapshotDraft()
         prompt?.dismiss()
         task?.cancel(true)
-        worker.shutdownNow()
+        task = null
+        if (ownsWorker) worker.shutdownNow()
     }
 
     private companion object { val YEAR = Regex("[0-9]{4}") }

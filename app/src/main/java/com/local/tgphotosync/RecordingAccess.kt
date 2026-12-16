@@ -55,6 +55,7 @@ internal object RecordingAccess {
     private const val KEY_SINCE = "since"
     private const val KEY_SLOT = "slot_enabled_"
     private const val MAX_DEPTH = 6
+    private const val MAX_FILES = 5_000
     /** 小米、红米录音机的默认目录。 */
     const val SUGGESTED_PATH = "MIUI/sound_recorder"
 
@@ -169,25 +170,41 @@ internal object RecordingAccess {
         override fun list(context: Context, tree: Uri): List<RecordingDocument> {
             val result = ArrayList<RecordingDocument>()
             val pending = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(tree) to 0))
-            while (pending.isNotEmpty()) {
+            while (pending.isNotEmpty() && result.size < MAX_FILES) {
                 if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 val (parent, depth) = pending.removeFirst()
                 val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
                 val cursor = try {
                     context.contentResolver.query(children, columns, null, null, null)
-                } catch (_: RuntimeException) { null } ?: throw IOException("录音文件夹暂时无法读取")
-                cursor.use {
-                    while (it.moveToNext()) {
-                        val id = it.getString(0) ?: continue
-                        val name = it.getString(1) ?: continue
-                        if (name.startsWith('.')) continue
-                        if (it.getString(2) == Document.MIME_TYPE_DIR) {
-                            if (depth < MAX_DEPTH) pending.add(id to depth + 1)
-                            continue
+                } catch (security: SecurityException) {
+                    if (depth == 0) throw security else null
+                } catch (_: RuntimeException) {
+                    null
+                }
+                if (cursor == null) {
+                    if (depth == 0) throw IOException("录音文件夹暂时无法读取")
+                    continue
+                }
+                try {
+                    cursor.use {
+                        while (it.moveToNext()) {
+                            if (result.size >= MAX_FILES) break
+                            val id = it.getString(0) ?: continue
+                            val name = it.getString(1) ?: continue
+                            if (name.startsWith('.')) continue
+                            if (it.getString(2) == Document.MIME_TYPE_DIR) {
+                                if (depth < MAX_DEPTH) pending.add(id to depth + 1)
+                                continue
+                            }
+                            if (!acceptsRecording(name)) continue
+                            result.add(RecordingDocument(DocumentsContract.buildDocumentUriUsingTree(tree, id), id, name,
+                                if (it.isNull(3)) -1L else it.getLong(3), if (it.isNull(4)) 0L else it.getLong(4)))
                         }
-                        result.add(RecordingDocument(DocumentsContract.buildDocumentUriUsingTree(tree, id), id, name,
-                            if (it.isNull(3)) -1L else it.getLong(3), if (it.isNull(4)) 0L else it.getLong(4)))
                     }
+                } catch (security: SecurityException) {
+                    if (depth == 0) throw security
+                } catch (_: RuntimeException) {
+                    if (depth == 0) throw IOException("录音文件夹暂时无法读取")
                 }
             }
             return result

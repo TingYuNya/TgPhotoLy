@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 录音同步与授权引导。只读取用户授权的录音文件夹，不申请录音或音频权限。 -->
-    <string name="recording_source">录音</string>
     <string name="recording_source_detail">录音（通话、微信、QQ）</string>
     <string name="recording_access_title">让软件读取录音</string>
     <string name="recording_access_intro">手机的录音机把通话录音和微信、QQ 录音放在一个专门的文件夹里，系统要求你亲自点一次「允许」，软件才能读取。只读取，不会修改或删除录音。</string>

@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foldable Unfolded (600dp–839dp): Left Floating Vertical Q-Bouncy Rail + 2-Column Bento Workspace -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mainContentRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:focusableInTouchMode="true"
+    android:orientation="horizontal">
+
+    <!-- Left Floating Compact Vertical Q-Bouncy Rail -->
+    <LinearLayout
+        android:id="@+id/bottomNavBar"
+        android:layout_width="76dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bento_rail_bg"
+        android:elevation="8dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="18dp"
+        android:tag="rail">
+
+        <View
+            android:layout_width="6dp"
+            android:layout_height="22dp"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/brand_ribbon_vertical"
+            android:importantForAccessibility="no" />
+
+        <FrameLayout
+            android:id="@+id/navDockItemsHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <View
+                android:id="@+id/navActivePill"
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:background="@drawable/bento_dock_pill"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/navTabLive"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <com.local.tgphotosync.ui.QNavIconView
+                        android:id="@+id/navIconLive"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        app:qNavKind="live" />
+
+                    <TextView
+                        android:id="@+id/navLabelLive"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_live"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/navTabHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <com.local.tgphotosync.ui.QNavIconView
+                        android:id="@+id/navIconHistory"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        app:qNavKind="history" />
+
+                    <TextView
+                        android:id="@+id/navLabelHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_history"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/navTabRecords"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <com.local.tgphotosync.ui.QNavIconView
+                        android:id="@+id/navIconRecords"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        app:qNavKind="records" />
+
+                    <TextView
+                        android:id="@+id/navLabelRecords"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_records"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/navTabSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <com.local.tgphotosync.ui.QNavIconView
+                        android:id="@+id/navIconSettings"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        app:qNavKind="settings" />
+
+                    <TextView
+                        android:id="@+id/navLabelSettings"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_settings"
+                        android:textColor="@color/app_muted"
+                        android:textSize="@dimen/ui_caption_text" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Main Right Content Area -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/mainHeaderContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="18dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:id="@+id/rootTabHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvHomeHeading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.015"
+                    android:maxLines="1"
+                    android:text="@string/tab_title_live"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_page_title" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/subpageHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/btnNavigateUp"
+                    style="@style/Widget.TgPhotoLy.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawableStart="@drawable/ic_nav_back"
+                    android:drawablePadding="4dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/nav_return_up"
+                    android:textColor="@color/app_ink" />
+
+                <TextView
+                    android:id="@+id/tvSubpageTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/ui_space_8"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:text="@string/app_name"
+                    android:textColor="@color/app_secondary_ink"
+                    android:textSize="@dimen/ui_section_title" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/mainPageContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false">
+
+            <include layout="@layout/main_pages_host" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

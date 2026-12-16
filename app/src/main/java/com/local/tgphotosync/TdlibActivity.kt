@@ -1,10 +1,11 @@
 package com.local.tgphotosync
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
@@ -13,7 +14,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.local.tgphotosync.ui.SafeIntents
 import java.io.IOException
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** 增强通道设置页：应用编号与密钥、连接方式（跟随网络设置 / MTProxy）、测试连接。 */
 internal class TdlibActivity : AppCompatActivity() {
@@ -28,7 +33,7 @@ internal class TdlibActivity : AppCompatActivity() {
     private lateinit var routeStatus: TextView
     private lateinit var test: Button
     private lateinit var testResult: TextView
-    @Volatile private var testing: Thread? = null
+    private var hasSavedMtSecret = false
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let { fillFromLink(it) }
@@ -36,7 +41,18 @@ internal class TdlibActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!AdvancedToolsGate.enabled) {
+            finish()
+            return
+        }
+        Appearance.applyThemeOverlay(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(R.layout.activity_tdlib)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            findViewById<View>(android.R.id.content).importantForContentCapture =
+                View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnTdlibBack, R.id.tdlibContent)
         apiId = findViewById(R.id.tdlibApiId)
@@ -54,21 +70,23 @@ internal class TdlibActivity : AppCompatActivity() {
         if (!TdlibEngine.available()) {
             findViewById<TextView>(R.id.tdlibIntro).setText(R.string.tdlib_unsupported)
             test.isEnabled = false
+        } else {
+            test.isEnabled = !testInFlight.get()
         }
         findViewById<Button>(R.id.btnTdlibOpenSite).setOnClickListener {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")))
-            } catch (_: ActivityNotFoundException) {
+            if (!SafeIntents.openExternalUrl(this, "https://my.telegram.org")) {
                 apiStatus.renderFieldFeedback(getString(R.string.locked_open_failed), FieldFeedback.ERROR)
             }
         }
         findViewById<Button>(R.id.btnTdlibSaveApi).setOnClickListener { saveApi() }
-        modes.check(if (TdlibSettings.proxyMode(this) == TdlibProxyMode.MTPROXY) R.id.tdlibRouteMtproxy else R.id.tdlibRouteFollow)
+        modes.check(if (TdlibSettings.proxyMode(applicationContext) == TdlibProxyMode.MTPROXY) R.id.tdlibRouteMtproxy else R.id.tdlibRouteFollow)
         modes.setOnCheckedChangeListener { _, _ -> renderMode() }
-        TdlibSettings.mtProxy(this)?.let {
+        // 仅回填非敏感的服务器与端口，密钥采用只写模式，不把解密后的密文回显到输入框。
+        TdlibSettings.mtProxy(applicationContext)?.let {
             mtServer.setText(it.server)
             mtPort.setText(it.port.toString())
-            mtSecret.setText(it.secret)
+            hasSavedMtSecret = true
+            mtSecret.hint = getString(R.string.tdlib_mt_secret_saved_hint)
         }
         findViewById<Button>(R.id.btnTdlibMtImport).setOnClickListener { fillFromLink(mtLink.text.toString()) }
         findViewById<Button>(R.id.btnTdlibMtScan).setOnClickListener {
@@ -90,10 +108,14 @@ internal class TdlibActivity : AppCompatActivity() {
         }
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        GlassWindowHelper.dismissKeyboardOnOutsideTap(this, event)
+        return super.dispatchTouchEvent(event)
+    }
 
     private fun renderApi() {
-        val id = TdlibSettings.apiId(this)
-        if (TdlibSettings.configured(this)) {
+        val id = TdlibSettings.apiId(applicationContext)
+        if (TdlibSettings.configured(applicationContext)) {
             apiId.setText(id.toString())
             apiStatus.renderFieldFeedback(getString(R.string.tdlib_api_saved, id), FieldFeedback.SUCCESS)
         } else {
@@ -106,7 +128,7 @@ internal class TdlibActivity : AppCompatActivity() {
     }
 
     private fun saveApi() {
-        val problem = TdlibSettings.saveCredentials(this, apiId.text.toString(), apiHash.text.toString())
+        val problem = TdlibSettings.saveCredentials(applicationContext, apiId.text.toString(), apiHash.text.toString())
         if (problem != null) {
             apiStatus.renderFieldFeedback(problem, FieldFeedback.ERROR)
             return
@@ -121,6 +143,11 @@ internal class TdlibActivity : AppCompatActivity() {
             routeStatus.renderFieldFeedback(getString(R.string.tdlib_mt_not_link), FieldFeedback.ERROR)
             return
         }
+        val validationError = validateMtProxy(proxy)
+        if (validationError != null) {
+            routeStatus.renderFieldFeedback(validationError, FieldFeedback.ERROR)
+            return
+        }
         modes.check(R.id.tdlibRouteMtproxy)
         mtServer.setText(proxy.server)
         mtPort.setText(proxy.port.toString())
@@ -129,56 +156,129 @@ internal class TdlibActivity : AppCompatActivity() {
         routeStatus.renderFieldFeedback(getString(R.string.tdlib_mt_filled), FieldFeedback.SUCCESS)
     }
 
+    private fun resolveDraftMtProxy(): MtProxy {
+        val server = mtServer.text.toString().trim()
+        val port = mtPort.text.toString().trim().toIntOrNull() ?: 0
+        val typedSecret = mtSecret.text.toString().trim()
+        val effectiveSecret = if (typedSecret.isNotEmpty()) {
+            typedSecret
+        } else if (hasSavedMtSecret) {
+            TdlibSettings.mtProxy(applicationContext)?.secret.orEmpty()
+        } else {
+            ""
+        }
+        return MtProxy(server, port, effectiveSecret)
+    }
+
     private fun saveRoute() {
         val problem = saveRouteChoice()
+        if (problem == null && modes.checkedRadioButtonId == R.id.tdlibRouteMtproxy) {
+            clearMtSecretInput()
+        }
         routeStatus.renderFieldFeedback(problem ?: getString(R.string.tdlib_route_saved),
             if (problem == null) FieldFeedback.SUCCESS else FieldFeedback.ERROR)
     }
 
+    private fun clearMtSecretInput() {
+        hasSavedMtSecret = true
+        mtSecret.text = null
+        mtSecret.hint = getString(R.string.tdlib_mt_secret_saved_hint)
+    }
+
     /** 按页面上当前选中的连接方式保存。返回问题说明；null 表示已保存。 */
     private fun saveRouteChoice(): String? = if (modes.checkedRadioButtonId == R.id.tdlibRouteMtproxy) {
-            val port = mtPort.text.toString().trim().toIntOrNull() ?: 0
-            TdlibSettings.saveMtProxy(this, MtProxy(mtServer.text.toString().trim(), port, mtSecret.text.toString().trim()))
-        } else if (TdlibSettings.saveFollowNetwork(this)) null else getString(R.string.sources_save_failed)
+        TdlibSettings.saveMtProxy(applicationContext, resolveDraftMtProxy())
+    } else if (TdlibSettings.saveFollowNetwork(applicationContext)) {
+        null
+    } else {
+        getString(R.string.sources_save_failed)
+    }
 
     private fun runTest() {
-        if (testing != null) return
-        // 测试的是页面上看到的设置：先保存填了但没点保存的应用密钥和连接方式，避免测的是旧设置。
+        if (!testInFlight.compareAndSet(false, true)) return
+        val app = applicationContext
+        val draftApiIdText = apiId.text.toString().trim()
         if (apiHash.text.isNotBlank()) {
-            TdlibSettings.saveCredentials(this, apiId.text.toString(), apiHash.text.toString())?.let {
+            TdlibSettings.saveCredentials(app, draftApiIdText, apiHash.text.toString())?.let {
+                testInFlight.set(false)
                 testResult.renderFieldFeedback(it, FieldFeedback.ERROR)
                 return
             }
             apiHash.text = null
             renderApi()
+        } else if (draftApiIdText.isNotEmpty()) {
+            val savedConfigured = TdlibSettings.configured(app)
+            val savedId = TdlibSettings.apiId(app)
+            val draftId = draftApiIdText.toIntOrNull()
+            if (!savedConfigured || draftId != savedId) {
+                testInFlight.set(false)
+                testResult.renderFieldFeedback(getString(R.string.tdlib_api_id_requires_hash), FieldFeedback.ERROR)
+                return
+            }
         }
+
+        // 记录测试前的已保存路线：若本次只是临时测试未保存的路线且测试失败，自动回滚，避免静默覆盖原配置。
+        val previousMode = TdlibSettings.proxyMode(app)
+        val previousMtProxy = TdlibSettings.mtProxy(app)
+        val selectedMode = if (modes.checkedRadioButtonId == R.id.tdlibRouteMtproxy) {
+            TdlibProxyMode.MTPROXY
+        } else {
+            TdlibProxyMode.FOLLOW_NETWORK
+        }
+        val draftMtProxy = if (selectedMode == TdlibProxyMode.MTPROXY) resolveDraftMtProxy() else null
+        val routeChanged = selectedMode != previousMode ||
+            (selectedMode == TdlibProxyMode.MTPROXY && draftMtProxy != previousMtProxy)
+
         saveRouteChoice()?.let {
+            testInFlight.set(false)
             testResult.renderFieldFeedback(it, FieldFeedback.ERROR)
             return
         }
+
         test.isEnabled = false
         testResult.renderFieldFeedback(getString(R.string.tdlib_testing), FieldFeedback.INFO)
-        testing = Thread({
-            val (message, tone) = try {
-                val result = TdlibEngine.connect(applicationContext)
-                (if (result.pingMs != null) getString(R.string.tdlib_test_ok_ping, result.bot, result.route, result.pingMs)
-                else getString(R.string.tdlib_test_ok, result.bot, result.route)) to FieldFeedback.SUCCESS
+        val activityRef = WeakReference(this)
+        tdlibTestExecutor.execute {
+            val (message, tone, succeeded) = try {
+                val result = TdlibEngine.connect(app)
+                val ok = if (result.pingMs != null) {
+                    app.getString(R.string.tdlib_test_ok_ping, result.bot, result.route, result.pingMs)
+                } else {
+                    app.getString(R.string.tdlib_test_ok, result.bot, result.route)
+                }
+                Triple(ok, FieldFeedback.SUCCESS, true)
             } catch (error: IOException) {
-                (error.message ?: error.javaClass.simpleName) to FieldFeedback.ERROR
-            } catch (error: Exception) {
-                (error.message ?: error.javaClass.simpleName) to FieldFeedback.ERROR
+                Triple(error.message ?: app.getString(R.string.network_unknown_error), FieldFeedback.ERROR, false)
+            } catch (_: Exception) {
+                Triple(app.getString(R.string.network_unknown_error), FieldFeedback.ERROR, false)
             }
-            // 页面关闭后测试仍在后台完成（连接本身可复用），只是不再显示结果；不能打断，否则会在后台线程抛出异常导致闪退。
-            runOnUiThread {
-                testing = null
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                test.isEnabled = true
-                testResult.renderFieldFeedback(message, tone)
+
+            if (!succeeded && routeChanged) {
+                restoreSavedRoute(app, previousMode, previousMtProxy)
             }
-        }, "TgPhotoLy-tdlib-test").apply { start() }
+
+            testInFlight.set(false)
+            val host = activityRef.get() ?: return@execute
+            host.runOnUiThread {
+                if (host.isFinishing || host.isDestroyed) return@runOnUiThread
+                host.test.isEnabled = TdlibEngine.available()
+                if (succeeded && selectedMode == TdlibProxyMode.MTPROXY) {
+                    host.clearMtSecretInput()
+                }
+                host.testResult.renderFieldFeedback(message, tone)
+            }
+        }
     }
 
     companion object {
         const val EXTRA_LINK = "mtproxy_link"
+        private val testInFlight = AtomicBoolean(false)
+        private val tdlibTestExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "TgPhotoLy-tdlib-test").apply { isDaemon = true }
+        }
+
+        private fun restoreSavedRoute(app: android.content.Context, mode: TdlibProxyMode, mtProxy: MtProxy?) {
+            runCatching { TdlibSettings.restoreRoute(app, mode, mtProxy) }
+        }
     }
 }

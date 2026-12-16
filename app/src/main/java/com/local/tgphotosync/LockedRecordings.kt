@@ -29,7 +29,7 @@ internal enum class LockedRecordingState {
 }
 
 /** Shizuku 暂时不可用，带给用户看的原因。 */
-internal class LockedRecordingsUnavailable(message: String) : IOException(message)
+internal class LockedRecordingsUnavailable(message: String) : Exception(message)
 
 /**
  * 录音机自己录的录音（Android/data/com.android.soundrecorder/files）。
@@ -90,28 +90,57 @@ internal object LockedRecordings {
         return source.open(context, relative) ?: throw IOException("录音机录音已不存在或无法读取")
     }
 
+    fun release() {
+        ShizukuSource.release()
+    }
+
     internal fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private object ShizukuSource : Source {
-        @Volatile private var service: IRecorderFiles? = null
-        @Volatile private var args: Shizuku.UserServiceArgs? = null
+        private val stateLock = Any()
+        private val connectLock = Any()
+        private var service: IRecorderFiles? = null
+        private var args: Shizuku.UserServiceArgs? = null
+        private var boundRequested = false
+        private var bindGeneration = 0L
+        private var pendingLatch: CountDownLatch? = null
 
-        private fun args(context: Context): Shizuku.UserServiceArgs = args ?: Shizuku.UserServiceArgs(
+        private fun argsLocked(context: Context): Shizuku.UserServiceArgs = args ?: Shizuku.UserServiceArgs(
             ComponentName(context.packageName, RecorderFileService::class.java.name)
         ).daemon(false).processNameSuffix("recorder").tag("recorder-files").version(1)
             .debuggable(context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
             .also { args = it }
+
         private val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                service = binder?.takeIf { it.pingBinder() }?.let(IRecorderFiles.Stub::asInterface)
-                bound?.countDown()
+                val remote = binder?.takeIf { it.pingBinder() }?.let(IRecorderFiles.Stub::asInterface)
+                val unbindArgs: Shizuku.UserServiceArgs?
+                val latchToRelease: CountDownLatch?
+                synchronized(stateLock) {
+                    if (!boundRequested) {
+                        unbindArgs = args
+                        latchToRelease = null
+                    } else {
+                        service = remote
+                        unbindArgs = null
+                        latchToRelease = pendingLatch
+                    }
+                }
+                latchToRelease?.countDown()
+                if (unbindArgs != null) {
+                    try {
+                        Shizuku.unbindUserService(unbindArgs, this, true)
+                    } catch (_: RuntimeException) {
+                    }
+                }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                service = null
+                synchronized(stateLock) {
+                    service = null
+                }
             }
         }
-        @Volatile private var bound: CountDownLatch? = null
 
         override fun state(context: Context): LockedRecordingState {
             val running = try { Shizuku.pingBinder() } catch (_: RuntimeException) { false }
@@ -141,36 +170,116 @@ internal object LockedRecordings {
             val remote = connect(context)
             return try {
                 block(remote)
-            } catch (error: RemoteException) {
-                service = null
+            } catch (_: RemoteException) {
+                release()
                 throw LockedRecordingsUnavailable("录音机录音暂时无法读取，稍后自动重试")
             } catch (error: RuntimeException) {
                 throw LockedRecordingsUnavailable("录音机录音暂时无法读取：${error.javaClass.simpleName}")
             }
         }
 
-        /** 在后台线程等待服务连上；回调在主线程，主线程不能调用这里。 */
-        @Synchronized private fun connect(context: Context): IRecorderFiles {
-            service?.takeIf { it.asBinder().pingBinder() }?.let { return it }
-            val latch = CountDownLatch(1)
-            bound = latch
-            try {
-                Shizuku.bindUserService(args(context), connection)
-            } catch (error: RuntimeException) {
-                throw LockedRecordingsUnavailable("无法启动录音机读取服务：${error.javaClass.simpleName}")
+        /** 在后台线程等待服务连上；绝不持有与主线程 release()/onServiceConnected() 共用的锁，避免 15 秒主线程死锁。 */
+        private fun connect(context: Context): IRecorderFiles {
+            synchronized(connectLock) {
+                val existing = synchronized(stateLock) { service }
+                if (existing != null && existing.asBinder().pingBinder()) return existing
+                val latch = CountDownLatch(1)
+                val currentArgs: Shizuku.UserServiceArgs
+                val myGen: Long
+                synchronized(stateLock) {
+                    currentArgs = argsLocked(context)
+                    bindGeneration++
+                    myGen = bindGeneration
+                    pendingLatch = latch
+                    boundRequested = true
+                    service = null
+                }
+                try {
+                    Shizuku.bindUserService(currentArgs, connection)
+                } catch (error: RuntimeException) {
+                    synchronized(stateLock) {
+                        if (bindGeneration == myGen) {
+                            pendingLatch = null
+                            boundRequested = false
+                        }
+                    }
+                    throw LockedRecordingsUnavailable("无法启动录音机读取服务：${error.javaClass.simpleName}")
+                }
+                val connected = try {
+                    latch.await(BIND_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                } catch (interrupted: InterruptedException) {
+                    unbindIfGeneration(myGen, currentArgs)
+                    Thread.currentThread().interrupt()
+                    throw interrupted
+                }
+                var ready: IRecorderFiles? = null
+                val wasReleased: Boolean
+                synchronized(stateLock) {
+                    if (bindGeneration == myGen) {
+                        pendingLatch = null
+                        if (connected && boundRequested) {
+                            ready = service
+                        }
+                        wasReleased = !boundRequested
+                    } else {
+                        wasReleased = true
+                    }
+                }
+                ready?.let { return it }
+                if (!wasReleased) {
+                    unbindIfGeneration(myGen, currentArgs)
+                }
+                if (!connected) {
+                    throw LockedRecordingsUnavailable("录音机读取服务启动超时，稍后自动重试")
+                }
+                throw LockedRecordingsUnavailable("录音机读取服务未能启动，稍后自动重试")
             }
-            if (!latch.await(BIND_TIMEOUT_MS, TimeUnit.MILLISECONDS)) throw LockedRecordingsUnavailable("录音机读取服务启动超时，稍后自动重试")
-            return service ?: throw LockedRecordingsUnavailable("录音机读取服务未能启动，稍后自动重试")
+        }
+
+        private fun unbindIfGeneration(gen: Long, current: Shizuku.UserServiceArgs?) {
+            val latchToRelease: CountDownLatch?
+            val shouldUnbind: Boolean
+            synchronized(stateLock) {
+                if (bindGeneration != gen) {
+                    latchToRelease = null
+                    shouldUnbind = false
+                } else {
+                    bindGeneration++
+                    latchToRelease = pendingLatch
+                    pendingLatch = null
+                    boundRequested = false
+                    service = null
+                    shouldUnbind = true
+                }
+            }
+            latchToRelease?.countDown()
+            if (shouldUnbind && current != null) {
+                try {
+                    Shizuku.unbindUserService(current, connection, true)
+                } catch (_: RuntimeException) {
+                }
+            }
         }
 
         fun release() {
-            val current = args
-            if (service == null || current == null) return
-            try {
-                Shizuku.unbindUserService(current, connection, true)
-            } catch (_: RuntimeException) {
+            val current: Shizuku.UserServiceArgs?
+            val latchToRelease: CountDownLatch?
+            synchronized(stateLock) {
+                if (!boundRequested && service == null && pendingLatch == null) return
+                bindGeneration++
+                latchToRelease = pendingLatch
+                pendingLatch = null
+                boundRequested = false
+                service = null
+                current = args
             }
-            service = null
+            latchToRelease?.countDown()
+            if (current != null) {
+                try {
+                    Shizuku.unbindUserService(current, connection, true)
+                } catch (_: RuntimeException) {
+                }
+            }
         }
     }
 }

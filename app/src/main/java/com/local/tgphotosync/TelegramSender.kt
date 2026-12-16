@@ -35,6 +35,7 @@ internal fun dividerFor(date: LocalDate, previous: String?): String? {
 }
 
 internal const val MAX_MEDIA_BYTES = 51_904_512L
+internal const val MAX_CAPTION_LENGTH = 1024
 internal const val SEND_LIVE_PHOTO = "sendLivePhoto"
 private const val DEFAULT_MAX_INCOMPLETE_BODIES = 10
 // 建连后若因限流等待过久，服务器、节点或运营商可能已关闭这条空闲连接。
@@ -63,7 +64,7 @@ private val captionTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"
 internal fun formatMediaCaption(
     time: LocalDateTime, city: String? = null, source: String? = null, resend: Boolean = false,
     compressed: Boolean = false
-): String = buildString {
+): String = truncateTelegramHtmlCaption(buildString {
     append(time.format(captionTimestamp))
     if (resend) append("（补）")
     // 超限视频发送的是 720p 压缩版，注明以免误当原件。
@@ -77,6 +78,98 @@ internal fun formatMediaCaption(
         append(escapeCaptionText(source))
         append("</u>")
     }
+}, MAX_CAPTION_LENGTH)
+
+/**
+ * 按 Telegram 配文上限安全截断 HTML 配文：
+ * - 不在标签、HTML 实体或 UTF-16 代理对中间切断；
+ * - 截断后按逆序闭合所有已打开的标签，避免触发 Telegram 400 can't parse entities。
+ */
+internal fun truncateTelegramHtmlCaption(caption: String, maxChars: Int = MAX_CAPTION_LENGTH): String {
+    if (maxChars <= 0) return ""
+    if (caption.length <= maxChars) return caption
+    val out = StringBuilder(minOf(caption.length, maxChars + 32))
+    val openTags = ArrayDeque<Triple<String, Int, Int>>()
+    var visibleUnits = 0
+    var i = 0
+    val len = caption.length
+    while (i < len) {
+        val c = caption[i]
+        if (c == '<') {
+            val closeIdx = caption.indexOf('>', i + 1)
+            if (closeIdx > i + 1) {
+                val inner = caption.substring(i + 1, closeIdx).trim()
+                if (inner.startsWith('/')) {
+                    val tagName = inner.drop(1).trim().lowercase(Locale.ROOT)
+                    if (openTags.isNotEmpty() && openTags.last().first == tagName) {
+                        val (_, startPos, contentPos) = openTags.removeLast()
+                        if (out.length == contentPos) out.setLength(startPos)
+                        else out.append(caption, i, closeIdx + 1)
+                    }
+                    i = closeIdx + 1
+                    continue
+                }
+                if (visibleUnits >= maxChars) break
+                val tagName = inner.takeWhile { it.isLetterOrDigit() || it == '-' }.lowercase(Locale.ROOT)
+                if (tagName.isNotEmpty()) {
+                    val startPos = out.length
+                    out.append(caption, i, closeIdx + 1)
+                    if (!inner.endsWith('/')) openTags.addLast(Triple(tagName, startPos, out.length))
+                    i = closeIdx + 1
+                    continue
+                }
+            }
+        }
+        if (c == '&') {
+            val semiIdx = caption.indexOf(';', i + 1)
+            if (semiIdx in (i + 2)..minOf(len - 1, i + 12)) {
+                val entityBody = caption.substring(i + 1, semiIdx)
+                if (isHtmlEntityBody(entityBody)) {
+                    val units = htmlEntityUtf16Units(entityBody)
+                    if (visibleUnits + units > maxChars) break
+                    out.append(caption, i, semiIdx + 1)
+                    visibleUnits += units
+                    i = semiIdx + 1
+                    continue
+                }
+            }
+        }
+        val isPair = Character.isHighSurrogate(c) && i + 1 < len && Character.isLowSurrogate(caption[i + 1])
+        val units = if (isPair) 2 else 1
+        if (visibleUnits + units > maxChars) break
+        out.append(c)
+        if (isPair) out.append(caption[i + 1])
+        visibleUnits += units
+        i += units
+    }
+    while (openTags.isNotEmpty()) {
+        val (tagName, startPos, contentPos) = openTags.removeLast()
+        if (out.length == contentPos) out.setLength(startPos)
+        else out.append("</").append(tagName).append('>')
+    }
+    return out.toString()
+}
+
+private fun isHtmlEntityBody(body: String): Boolean = when {
+    body.startsWith("#x", ignoreCase = true) -> body.length > 2 && body.drop(2).all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+    body.startsWith('#') -> body.length > 1 && body.drop(1).all { it in '0'..'9' }
+    else -> body.all { it in 'a'..'z' || it in 'A'..'Z' }
+}
+
+private fun htmlEntityUtf16Units(body: String): Int {
+    val codePoint = when {
+        body.startsWith("#x", ignoreCase = true) -> body.drop(2).toIntOrNull(16)
+        body.startsWith('#') -> body.drop(1).toIntOrNull(10)
+        else -> null
+    } ?: return 1
+    return if (codePoint > 0xFFFF && Character.isValidCodePoint(codePoint)) 2 else 1
+}
+
+private fun truncatePlainCaption(caption: String, maxChars: Int = MAX_CAPTION_LENGTH): String {
+    if (maxChars <= 0) return ""
+    if (caption.length <= maxChars) return caption
+    val end = if (Character.isHighSurrogate(caption[maxChars - 1])) maxChars - 1 else maxChars
+    return caption.substring(0, end)
 }
 
 private fun escapeCaptionText(value: String): String =
@@ -103,7 +196,7 @@ internal class TelegramSender(
 
     fun cancel() {
         val active = connection ?: return
-        Thread { active.disconnect() }.start()
+        NetworkCancelExecutor.executeDisconnect { active.disconnect() }
     }
 
     fun sendDivider(
@@ -251,10 +344,12 @@ internal class TelegramSender(
         MediaFailure("读取期间实况照片大小发生变化，请等保存完成后重试。", code = "MEDIA-CHANGED")
 
     private fun multipartFields(boundary: String, channel: String, caption: String, htmlCaption: Boolean) = buildString {
+        val boundedCaption = if (htmlCaption) truncateTelegramHtmlCaption(caption, MAX_CAPTION_LENGTH)
+        else truncatePlainCaption(caption, MAX_CAPTION_LENGTH)
         append("--$boundary\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n$channel\r\n")
         append("--$boundary\r\nContent-Disposition: form-data; name=\"disable_notification\"\r\n\r\ntrue\r\n")
         if (htmlCaption) append("--$boundary\r\nContent-Disposition: form-data; name=\"parse_mode\"\r\n\r\nHTML\r\n")
-        append("--$boundary\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\n$caption\r\n")
+        append("--$boundary\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\n$boundedCaption\r\n")
     }
 
     private fun multipartFileHeader(boundary: String, field: String, name: String, mime: String) =
@@ -289,8 +384,8 @@ internal class TelegramSender(
                 }) {
                     rate.awaitAvailability(channel, checkActive)
                     routed = transport.connect(token, method) { conn ->
-                        checkActive()
                         connection = conn
+                        checkActive()
                         conn.requestMethod = "POST"
                         conn.doOutput = true
                         conn.readTimeout = 120_000
@@ -300,8 +395,9 @@ internal class TelegramSender(
                     connectedAt = SystemClock.elapsedRealtime()
                 }) continue
                 rate.awaitTurn(channel, beforeTransmit, definitelyNotDelivered, checkActive)
+                fun routeChanged(): Boolean = routes.read() != routed.config || routes.nodeKind() != routed.kind
                 // 请求体尚未写出：线路已改，或连接在限流等待中闲置过久，都可以安全地清除检查点后重新建连。
-                if (routes.read() != routed.config ||
+                if (routeChanged() ||
                     SystemClock.elapsedRealtime() - connectedAt > idleConnectionLimitMs) {
                     definitelyNotDelivered()
                     continue
@@ -315,7 +411,7 @@ internal class TelegramSender(
                     throw stopped
                 }
                 // 临发授权与日志回调也会访问存储，完成后再核对一次线路。
-                if (routes.read() != routed.config) {
+                if (routeChanged()) {
                     definitelyNotDelivered()
                     continue
                 }
@@ -323,13 +419,13 @@ internal class TelegramSender(
                     GalleryTransferTimeout(routed.connection, galleryInactivityMs, galleryTotalMs) else null
                 val result = watchdog.use { timeout ->
                     val startGalleryBody = if (galleryRequest) fun(): Boolean {
-                        if (routes.read() != routed.config) return false
+                        if (routeChanged()) return false
                         if (method != "sendMessage") {
                             // 复读原件可能耗时。先检查授权、线路和时限，确认仍能写首块才登记次数。
                             beforeGalleryAttempt()
                             checkActive()
                             beforeBodyWrite()
-                            if (routes.read() != routed.config) return false
+                            if (routeChanged()) return false
                             try {
                                 timeout?.checkDeadline()
                             } catch (_: SocketTimeoutException) {
@@ -462,7 +558,7 @@ internal class TelegramSender(
                 else -> "未收到有效的 HTTP 状态码或发送回执。"
             })
         if (apiCode == 429) {
-            val retry = (receipt.retryAfter ?: 15).coerceAtLeast(1)
+            val retry = (receipt.retryAfter ?: 15L).coerceIn(1L, MAX_RATE_WAIT_SECONDS.toLong()).toInt()
             rate.deferAll(retry)
             definitelyNotDelivered()
             report("[TG-429] Telegram 限流（HTTP $code）。所有频道等待 $retry 秒后自动重试。")
@@ -610,7 +706,7 @@ private data class DeliveryReceipt(
     val ok: Boolean?,
     val messageId: Long?,
     val errorCode: Int?,
-    val retryAfter: Int?,
+    val retryAfter: Long?,
     val description: String,
     val chatId: Long?,
     val method: String?,
@@ -634,7 +730,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var ok: Boolean? = null
         var messageId: Long? = null
         var errorCode: Int? = null
-        var retryAfter: Int? = null
+        var retryAfter: Long? = null
         var description = ""
         var chatId: Long? = null
         var method: String? = null
@@ -704,7 +800,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                 }
                 "error_code" -> errorCode = reader.readWholeNumber().toIntExact()
                 "parameters" -> reader.readUniqueFields {
-                    if (it == "retry_after") retryAfter = reader.readWholeNumber().toIntExact()
+                    if (it == "retry_after") retryAfter = reader.readWholeNumber()
                     else reader.skipValue()
                 }
                 "description" -> {

@@ -1,59 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recordRowCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/record_tool_background"
+    android:minHeight="68dp"
     android:orientation="vertical"
-    android:paddingBottom="@dimen/ui_space_8">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
+    <!-- Status + Timestamp Row (No colored dot/pill spam) -->
     <LinearLayout
-        android:id="@+id/recordRowCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/record_tool_background"
-        android:duplicateParentState="true"
-        android:minHeight="72dp"
-        android:orientation="vertical"
-        android:padding="@dimen/ui_space_16">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextView
             android:id="@+id/recordRowMeta"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
             android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_caption_text"
-            android:ellipsize="end"
-            android:maxLines="2" />
+            android:textSize="@dimen/ui_caption_text" />
 
         <TextView
-            android:id="@+id/failureFileName"
-            android:layout_width="match_parent"
+            android:id="@+id/recordRowTime"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_4"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_control_text"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/failureDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_4"
-            android:ellipsize="end"
-            android:maxLines="3"
+            android:layout_marginStart="8dp"
+            android:fontFamily="monospace"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
             android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_body_text" />
-
-        <TextView
-            android:id="@+id/recordRowAction"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_8"
-            android:importantForAccessibility="no"
-            android:text="@string/record_view_details"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_body_text"
-            android:textStyle="bold" />
+            android:textSize="@dimen/ui_caption_text" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/failureFileName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="middle"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_body_text" />
+
+    <TextView
+        android:id="@+id/failureDescription"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:lineSpacingExtra="2dp"
+        android:maxLines="3"
+        android:textColor="@color/app_secondary_ink"
+        android:textSize="@dimen/ui_subhead_text" />
+
+    <TextView
+        android:id="@+id/recordRowAction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:fontFamily="sans-serif-medium"
+        android:importantForAccessibility="no"
+        android:text="@string/record_view_details"
+        android:textColor="?attr/tgAccentInk"
+        android:textSize="@dimen/ui_subhead_text" />
 </LinearLayout>

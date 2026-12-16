@@ -41,7 +41,9 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
 
     fun cancel() {
         cancelled.set(true)
-        active?.let { connection -> Thread { connection.disconnect() }.start() }
+        active?.let { connection ->
+            NetworkCancelExecutor.executeDisconnect { connection.disconnect() }
+        }
     }
 
     private fun ensureActive() {
@@ -55,9 +57,16 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
 
     override fun officialHttps(): TelegramRoute {
         ensureActive()
-        val routed = transport.connect(null, null) {
-            it.requestMethod = "HEAD"
-            it.instanceFollowRedirects = false
+        val routed = try {
+            transport.connect(null, null) {
+                active = it
+                ensureActive()
+                it.requestMethod = "HEAD"
+                it.instanceFollowRedirects = false
+            }
+        } catch (error: Throwable) {
+            active = null
+            throw error
         }
         active = routed.connection
         try {
@@ -74,13 +83,20 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
     override fun read(method: DiagnosticMethod, token: String, arguments: JSONObject): JSONObject {
         ensureActive()
         val body = arguments.toString().toByteArray(Charsets.UTF_8)
-        val connection = transport.connect(token, method.apiName) {
-            it.requestMethod = "POST"
-            it.instanceFollowRedirects = false
-            it.doOutput = true
-            it.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            it.setFixedLengthStreamingMode(body.size)
-        }.connection
+        val connection = try {
+            transport.connect(token, method.apiName) {
+                active = it
+                ensureActive()
+                it.requestMethod = "POST"
+                it.instanceFollowRedirects = false
+                it.doOutput = true
+                it.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                it.setFixedLengthStreamingMode(body.size)
+            }.connection
+        } catch (error: Throwable) {
+            active = null
+            throw error
+        }
         active = connection
         try {
             ensureActive()
@@ -102,7 +118,9 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
             if (status !in 200..299 || payload?.opt("ok") == false) {
                 val code = payload?.optInt("error_code")?.takeIf { it in 400..599 }
                     ?: status.takeIf { it in 400..599 } ?: throw UnusableReply()
-                throw DiagnosticApiError(code, payload?.optJSONObject("parameters")?.optInt("retry_after") ?: 0)
+                val retryAfter = payload?.optJSONObject("parameters")?.optLong("retry_after", 0L)
+                    ?.takeIf { it > 0L }?.coerceAtMost(MAX_RATE_WAIT_SECONDS.toLong())?.toInt() ?: 0
+                throw DiagnosticApiError(code, retryAfter)
             }
             if (payload?.opt("ok") != true) throw UnusableReply()
             return payload.optJSONObject("result") ?: throw UnusableReply()

@@ -53,8 +53,19 @@ internal fun SyncDbHelper.isCompressDeferred(id: String, key: String): Boolean =
 
 /** 同一视频是否仍有其他接收方未确认、未结束（可能还需要压缩版补发）。 */
 internal fun SyncDbHelper.hasOtherLiveRecipients(id: String, key: String): Boolean =
-    readableDatabase.rawQuery("""SELECT 1 FROM live_send_queue WHERE media_id=? AND channel_key<>?
-        AND skipped=0 AND attempts<2 AND $LIVE_UNCONFIRMED LIMIT 1""", arrayOf(id, key)).use { it.moveToFirst() }
+    readableDatabase.rawQuery(
+        """SELECT 1 FROM live_send_queue WHERE media_id=? AND channel_key<>?
+            AND skipped=0 AND attempts<2
+            AND COALESCE((
+                SELECT t.confirmed_at IS NOT NULL FROM gallery_target_delivery t
+                WHERE t.media_id=live_send_queue.media_id AND t.channel_key=live_send_queue.channel_key
+            ), EXISTS(
+                SELECT 1 FROM sync_log l
+                WHERE l.media_id=live_send_queue.media_id AND l.log_scope='realtime'
+                  AND l.status='ok' AND l.alert_target_key=live_send_queue.channel_key
+            ))=0 LIMIT 1""".trimIndent(),
+        arrayOf(id, key)
+    ).use { it.moveToFirst() }
 
 internal fun createLiveRevisionIndex(db: SQLiteDatabase) {
     db.execSQL("""CREATE INDEX IF NOT EXISTS live_revision_lookup ON live_send_queue(channel_key,content_digest)

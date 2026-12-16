@@ -1,45 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Phone (<600dp): Vertical 1-Column Expressive Bento Stack matching v2-live-flag.png -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical">
 
-    <FrameLayout
+    <include
+        layout="@layout/home_card_hero"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_16">
+        android:layout_marginBottom="@dimen/ui_section_gap" />
 
-        <Button
-            android:id="@+id/btnOverviewRealtime"
-            style="@style/Widget.TgPhotoLy.Primary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/button_realtime"
-            android:elevation="0dp"
-            android:maxLines="5"
-            android:minHeight="80dp"
-            android:paddingHorizontal="44dp"
-            android:text="@string/overview_realtime_start"
-            android:textSize="@dimen/ui_section_title" />
-
-        <com.local.tgphotosync.SyncStatusIndicator
-            android:id="@+id/homeSyncIndicator"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_gravity="center_vertical|end"
-            android:layout_marginEnd="@dimen/ui_space_16"
-            android:importantForAccessibility="no"
-            android:tint="@color/primary_text" />
-    </FrameLayout>
-
-    <TextView
-        android:id="@+id/tvHomeSessionCounts"
+    <include
+        layout="@layout/home_card_archive"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
-        android:gravity="center"
-        android:textColor="@color/app_ink"
-        android:textSize="@dimen/ui_body_text" />
+        android:layout_marginBottom="@dimen/ui_section_gap" />
 
-    <include layout="@layout/home_sync_content" />
+    <include
+        layout="@layout/home_sync_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_section_gap" />
+
+    <include
+        layout="@layout/home_card_windows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 </LinearLayout>

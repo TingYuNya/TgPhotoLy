@@ -1,6 +1,7 @@
 package com.local.tgphotosync
 
 import android.app.ActivityManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
@@ -48,11 +49,9 @@ internal object SyncContinuity {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    internal fun bootCount(context: Context) = try {
+    internal fun bootCount(context: Context) = runCatching {
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, UNKNOWN_BOOT)
-    } catch (_: SecurityException) {
-        UNKNOWN_BOOT
-    }
+    }.getOrDefault(UNKNOWN_BOOT)
 
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
@@ -183,7 +182,10 @@ internal object SyncContinuity {
     fun ensureSyncNotificationChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(SyncService.CHANNEL, context.getString(R.string.background_health_channel_name),
-                NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null) }
+                NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+            }
         )
     }
 
@@ -205,7 +207,7 @@ internal object SyncContinuity {
         } else null
 
     fun mayResumeAfterBoot(context: Context): Boolean {
-        if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return false
+        if (context.getSystemService(UserManager::class.java)?.isUserUnlocked != true) return false
         if (!isEnabled(context) || bootReceiverDisabled(context)) return false
         val activeBoot = prefs(context).getInt(KEY_ACTIVE_BOOT, UNKNOWN_BOOT)
         if (activeBoot < 0) return false
@@ -230,6 +232,13 @@ internal object SyncContinuity {
         }
     }
 
+    internal fun hasUnavailableToken(context: Context, mode: SyncMode): Boolean = when (mode) {
+        SyncMode.HISTORY_ONLY -> ForwardingRoutes.botTokenState(context, history = true) is BotTokenVault.OpenResult.Unavailable
+        SyncMode.REALTIME_ONLY -> ForwardingRoutes.botTokenState(context, history = false) is BotTokenVault.OpenResult.Unavailable
+        SyncMode.COMBINED -> ForwardingRoutes.botTokenState(context, history = true) is BotTokenVault.OpenResult.Unavailable ||
+            ForwardingRoutes.botTokenState(context, history = false) is BotTokenVault.OpenResult.Unavailable
+    }
+
     fun tryResumeAfterBoot(context: Context) {
         if (!mayResumeAfterBoot(context)) return
         if (!MainActivity.hasFullMediaAccess(context) || !noticeRequirementMet(context) ||
@@ -238,12 +247,20 @@ internal object SyncContinuity {
             deferBootResume(context)
             return
         }
+        val mode = restoreMode(context, legacyBoot = true)
+        if (mode == null) {
+            recordPaused(context)
+            return
+        }
+        if (hasUnavailableToken(context, mode)) {
+            deferBootResume(context)
+            return
+        }
         try {
-            val mode = requireNotNull(restoreMode(context, legacyBoot = true))
             mode.startupConfig(context, restoring = true)
             SyncRulesStore.load(context)
         } catch (_: IllegalArgumentException) {
-            recordPaused(context)
+            if (hasUnavailableToken(context, mode)) deferBootResume(context) else recordPaused(context)
             return
         } catch (_: IllegalStateException) {
             recordPaused(context)

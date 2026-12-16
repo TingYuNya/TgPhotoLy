@@ -11,6 +11,7 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 
 internal enum class RealtimeTargetKind { PERSON, GROUP, CHANNEL }
@@ -40,8 +41,15 @@ private val usernamePattern = Regex("[A-Za-z0-9_]{1,32}")
 private val numericIdPattern = Regex("-?[1-9][0-9]{0,15}")
 private val unsafeLabelCharacters = Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+")
 private val checkRunning = AtomicBoolean()
-private var nextRequestAt = 0L
-private var cooldownUntil = 0L
+private val activeTargetConnection = AtomicReference<HttpsURLConnection?>(null)
+@Volatile private var nextRequestAt = 0L
+@Volatile private var cooldownUntil = 0L
+
+internal fun cancelActiveTargetCheck() {
+    activeTargetConnection.getAndSet(null)?.let { connection ->
+        NetworkCancelExecutor.executeDisconnect { connection.disconnect() }
+    }
+}
 
 private enum class UsernameLookup { PUBLIC, PRIVATE, AUTOMATIC }
 
@@ -250,6 +258,8 @@ private class RealtimeTargetChecker(
         var activeConnection: HttpsURLConnection? = null
         try {
             val connection = transport.connect(token, method) {
+                activeConnection = it
+                activeTargetConnection.set(it)
                 checkActive()
                 it.requestMethod = "POST"
                 it.doOutput = true
@@ -258,6 +268,7 @@ private class RealtimeTargetChecker(
             }.connection
             activeConnection = connection
             nextRequestAt = SystemClock.elapsedRealtime() + CHECK_INTERVAL_MS
+            checkActive()
             connection.outputStream.use { it.write(body) }
             checkActive()
             val status = connection.responseCode
@@ -272,7 +283,14 @@ private class RealtimeTargetChecker(
             checkActive()
             fail(TelegramNetworkIssue.describe(error) + "。")
         } finally {
-            activeConnection?.disconnect()
+            activeConnection?.let { conn ->
+                activeTargetConnection.compareAndSet(conn, null)
+                if (cancelled() || Thread.currentThread().isInterrupted) {
+                    NetworkCancelExecutor.executeDisconnect { conn.disconnect() }
+                } else {
+                    conn.disconnect()
+                }
+            }
         }
     }
 
@@ -282,7 +300,8 @@ private class RealtimeTargetChecker(
         val code = if (status in 200..299) reportedCode ?: status else status
         val http = if (status in 100..599) "（HTTP $status）" else ""
         if (code == 429) {
-            val seconds = (response?.optJSONObject("parameters")?.optInt("retry_after", 15) ?: 15).coerceAtLeast(1)
+            val rawRetry = response?.optJSONObject("parameters")?.opt("retry_after")
+            val seconds = (integer(rawRetry) ?: 15L).coerceIn(1L, MAX_RATE_WAIT_SECONDS.toLong()).toInt()
             cooldownUntil = SystemClock.elapsedRealtime() + seconds * 1_000L
             rate.deferAll(seconds)
             fail("[TG-429] Telegram 检查请求限流$http，请至少等 $seconds 秒后重试。")
@@ -313,7 +332,8 @@ private class RealtimeTargetChecker(
         while (true) {
             checkActive()
             val now = SystemClock.elapsedRealtime()
-            val limited = maxOf(cooldownUntil - now, rate.serverWaitRemainingMs())
+            val localLimited = (cooldownUntil - now).coerceAtMost(MAX_RATE_WAIT_SECONDS * 1_000L)
+            val limited = maxOf(localLimited, rate.serverWaitRemainingMs())
             if (limited > 0L) fail("[TG-429] Telegram 检查请求仍在限流，请等待 ${(limited + 999) / 1_000} 秒。")
             val wait = nextRequestAt - now
             if (wait <= 0L) return
@@ -322,7 +342,10 @@ private class RealtimeTargetChecker(
     }
 
     private fun checkActive() {
-        if (cancelled() || Thread.currentThread().isInterrupted) throw InterruptedException()
+        if (cancelled() || Thread.currentThread().isInterrupted) {
+            cancelActiveTargetCheck()
+            throw InterruptedException()
+        }
         if (SystemClock.elapsedRealtime() >= deadline) fail("[NET-TIMEOUT] 目标检查已超时，请稍后重试。")
     }
 }

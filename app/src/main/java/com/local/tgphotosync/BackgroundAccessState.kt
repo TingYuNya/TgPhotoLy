@@ -1,11 +1,11 @@
 package com.local.tgphotosync
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.StringRes
@@ -34,8 +34,7 @@ internal data class BackgroundAccessState(
                 powerSaving = power?.isPowerSaveMode,
                 reminderChannelDisabled = notifications?.getNotificationChannel(BackgroundAccessReminder.CHANNEL)
                     ?.importance == NotificationManager.IMPORTANCE_NONE,
-                manufacturerAutostartNeedsCheck = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true) ||
-                    Build.BRAND.equals("redmi", ignoreCase = true) || Build.BRAND.equals("poco", ignoreCase = true)
+                manufacturerAutostartNeedsCheck = OemBackgroundGuide.needsOemKeepAliveCheck()
             )
         }
     }
@@ -69,7 +68,7 @@ internal object BackgroundAccessReminder {
         }
         if (issues.isEmpty() || !manager.areNotificationsEnabled() || state.reminderChannelDisabled) {
             if (lastIssues != null) {
-                manager.cancel(ID)
+                runCatching { manager.cancel(ID) }
                 prefs.edit().remove(KEY_ISSUES).apply()
             }
             return
@@ -83,6 +82,7 @@ internal object BackgroundAccessReminder {
         ).apply {
             description = context.getString(R.string.background_access_reminder_description)
             setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
         manager.createNotificationChannel(channel)
         val importance = manager.getNotificationChannel(CHANNEL)?.importance ?: return
@@ -97,17 +97,18 @@ internal object BackgroundAccessReminder {
             .setContentText(context.getString(issues.first().text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(issues.joinToString("\n") { context.getString(it.text) }))
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        try {
+        val posted = runCatching {
             manager.notify(ID, notification)
+            true
+        }.getOrDefault(false)
+        if (posted) {
             nextUpdateAt = now + MIN_UPDATE_INTERVAL_MS
             prefs.edit().putString(KEY_ISSUES, signature).apply()
-        } catch (_: SecurityException) {
-            // 授权状态可能在检查与提交之间变化。诊断页仍会显示缺项。
         }
     }
 }

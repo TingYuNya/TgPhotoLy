@@ -10,6 +10,7 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MimeTypes
@@ -31,6 +32,7 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import androidx.media3.common.MediaItem as Media3Item
 
 /**
@@ -108,6 +110,11 @@ internal object VideoCompressWorkshop {
     private const val KEY_IDLE_ONLY = "charging_wifi_only"
     private const val RECHECK_MS = 30_000L
     private const val KEEP_MS = 3 * 24 * 60 * 60_000L
+    private const val MAX_CACHE_BYTES = 256L * 1024 * 1024
+    private const val PRUNE_INTERVAL_MS = 10 * 60_000L
+    private const val CANCEL_WAIT_MS = 5_000L
+    private const val MAX_TRANSCODE_MS = 10 * 60_000L
+    private const val STALL_TIMEOUT_MS = 3 * 60_000L
 
     private val lock = Any()
     private val jobs = LinkedHashMap<String, Job>()
@@ -122,6 +129,7 @@ internal object VideoCompressWorkshop {
     @Volatile private var generation = 0L
     private var pumping = false
     private var recheckScheduled = false
+    private var lastPruneAt = 0L
 
     /** 离线测试用：在开始压缩前等待放行，用来确定性地核对「压缩期间其他照片不被卡住」。 */
     @Volatile internal var testGate: CountDownLatch? = null
@@ -134,12 +142,25 @@ internal object VideoCompressWorkshop {
     }
 
     private class Cancelled : Exception()
+    private class TranscodeTimeout : Exception()
 
     fun idleOnly(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_IDLE_ONLY, true)
 
     fun setIdleOnly(context: Context, enabled: Boolean): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_IDLE_ONLY, enabled).commit()
+            .also { saved ->
+                if (saved && !enabled) {
+                    synchronized(lock) {
+                        if (appContext != null && listener != null && jobs.values.any {
+                                it.stage == CompressStage.QUEUED || it.stage == CompressStage.WAITING_CONDITIONS
+                            }
+                        ) {
+                            scheduleLocked()
+                        }
+                    }
+                }
+            }
 
     /** 同步服务启动时接入。只有服务运行期间才推进压缩，暂停同步即暂停压缩。 */
     fun attach(context: Context, onChange: () -> Unit) {
@@ -149,7 +170,7 @@ internal object VideoCompressWorkshop {
             listener = onChange
             generation++
         }
-        worker.execute { prune(app) }
+        worker.execute { prune(app, force = true) }
     }
 
     fun detach() {
@@ -178,10 +199,12 @@ internal object VideoCompressWorkshop {
         }
     }
 
-    /** 压缩版已发给所有接收方后删除，原件始终留在相册。 */
+    /** 压缩版已发给所有接收方或条目被跳过/移除后清理任务与缓存，原件始终留在相册。 */
     fun release(context: Context, item: MediaItem) {
         val key = keyFor(item)
-        synchronized(lock) { jobs.remove(key) }
+        synchronized(lock) {
+            jobs.remove(key)?.cancelled = true
+        }
         readyFile(context, key).delete()
     }
 
@@ -231,14 +254,16 @@ internal object VideoCompressWorkshop {
                 return
             }
             val (context, job) = picked
+            prune(context, force = false)
             notifyChanged()
             run(context, job)
+            prune(context, force = true)
             notifyChanged()
         }
     }
 
     private fun run(context: Context, job: Job) {
-        val part = File(directory(context), "${job.key}.part.mp4")
+        val part = File(directory(context), "${job.key}-${System.nanoTime()}.part.mp4")
         try {
             testGate?.let { gate -> check(gate.await(60, TimeUnit.SECONDS)) { "测试压缩闸门未放行" } }
             if (job.cancelled) throw Cancelled()
@@ -276,6 +301,8 @@ internal object VideoCompressWorkshop {
             }
         } catch (_: Cancelled) {
             // 暂停或服务结束：下次启动重新压缩，已发送的内容不受影响。
+        } catch (_: TranscodeTimeout) {
+            finish(job, CompressStage.UNAVAILABLE, "视频压缩超时，请手动发送")
         } catch (_: InterruptedException) {
             // 与暂停相同处理：不保留中断标记，压缩线程继续服务后续任务。
         } catch (error: Exception) {
@@ -297,8 +324,31 @@ internal object VideoCompressWorkshop {
         val thread = HandlerThread("TgPhotoLy-transformer").apply { start() }
         val handler = Handler(thread.looper)
         val done = CountDownLatch(1)
-        var failure: ExportException? = null
-        var transformer: Transformer? = null
+        val failure = AtomicReference<ExportException?>(null)
+        val transformerRef = AtomicReference<Transformer?>(null)
+        var activeCleaned = false
+
+        fun cancelTransformerSync() {
+            if (activeCleaned) return
+            activeCleaned = true
+            val stopped = CountDownLatch(1)
+            val posted = handler.post {
+                try {
+                    transformerRef.getAndSet(null)?.cancel()
+                } catch (_: RuntimeException) {
+                } finally {
+                    stopped.countDown()
+                }
+            }
+            if (posted) {
+                try {
+                    stopped.await(CANCEL_WAIT_MS, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+        }
+
         try {
             val effects = size?.let { (width, height) ->
                 Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)))
@@ -309,7 +359,7 @@ internal object VideoCompressWorkshop {
                 .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
             handler.post {
                 try {
-                    transformer = Transformer.Builder(context)
+                    val created = Transformer.Builder(context)
                         .setLooper(thread.looper)
                         .setVideoMimeType(MimeTypes.VIDEO_H264)
                         .setAudioMimeType(MimeTypes.AUDIO_AAC)
@@ -322,36 +372,77 @@ internal object VideoCompressWorkshop {
                             }
 
                             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                                failure = exportException
+                                failure.set(exportException)
                                 done.countDown()
                             }
                         })
                         .build()
-                        .also { it.start(composition, output.absolutePath) }
+                    transformerRef.set(created)
+                    created.start(composition, output.absolutePath)
                 } catch (error: RuntimeException) {
-                    failure = ExportException.createForUnexpected(error)
+                    failure.set(ExportException.createForUnexpected(error))
                     done.countDown()
                 }
             }
             val holder = ProgressHolder()
+            val startedAt = SystemClock.elapsedRealtime()
+            var lastProgressAt = startedAt
+            var lastObservedProgress = -1
             while (!done.await(1, TimeUnit.SECONDS)) {
+                val now = SystemClock.elapsedRealtime()
                 if (job.cancelled || job.generation != generation) {
                     job.cancelled = true
-                    handler.post { transformer?.cancel() }
+                    cancelTransformerSync()
                     throw Cancelled()
                 }
+                if (now - startedAt >= MAX_TRANSCODE_MS ||
+                    (lastObservedProgress >= 0 && now - lastProgressAt >= STALL_TIMEOUT_MS)
+                ) {
+                    cancelTransformerSync()
+                    throw TranscodeTimeout()
+                }
                 handler.post {
-                    val active = transformer ?: return@post
-                    if (active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress != job.progress) {
-                        job.progress = holder.progress
-                        notifyChanged()
+                    val active = transformerRef.get() ?: return@post
+                    if (active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        val current = holder.progress
+                        if (current != job.progress) {
+                            job.progress = current
+                            notifyChanged()
+                        }
+                    }
+                }
+                val currentProgress = job.progress
+                if (currentProgress != lastObservedProgress) {
+                    lastObservedProgress = currentProgress
+                    lastProgressAt = now
+                }
+            }
+            failure.get()?.let { throw it }
+        } catch (interrupted: InterruptedException) {
+            job.cancelled = true
+            cancelTransformerSync()
+            throw interrupted
+        } finally {
+            if (!activeCleaned) {
+                val cleared = CountDownLatch(1)
+                if (handler.post {
+                        transformerRef.set(null)
+                        cleared.countDown()
+                    }
+                ) {
+                    try {
+                        cleared.await(CANCEL_WAIT_MS, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
                     }
                 }
             }
-            failure?.let { throw it }
-        } finally {
-            handler.post { transformer = null }
             thread.quitSafely()
+            try {
+                thread.join(1_000L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
         }
     }
 
@@ -360,7 +451,7 @@ internal object VideoCompressWorkshop {
         val battery = ContextCompat.registerReceiver(context, null,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         val plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val unmetered = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
         return plugged && unmetered
@@ -370,14 +461,40 @@ internal object VideoCompressWorkshop {
         try { listener?.invoke() } catch (_: RuntimeException) { }
     }
 
-    private fun prune(context: Context) {
+    private fun prune(context: Context, force: Boolean) {
+        val elapsed = SystemClock.elapsedRealtime()
+        if (!force && elapsed - lastPruneAt < PRUNE_INTERVAL_MS) return
+        lastPruneAt = elapsed
         val now = System.currentTimeMillis()
-        directory(context).listFiles()?.forEach { file ->
-            if (file.name.endsWith(".part.mp4") || now - file.lastModified() > KEEP_MS) file.delete()
+        // 清理旧版本留在 filesDir 中的压缩缓存目录。
+        val legacyDir = File(context.filesDir, DIR)
+        if (legacyDir.isDirectory) {
+            legacyDir.listFiles()?.forEach { it.delete() }
+            legacyDir.delete()
+        }
+        val dir = directory(context)
+        val kept = ArrayList<File>()
+        var totalBytes = 0L
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            if (file.name.endsWith(".part.mp4") || now - file.lastModified() > KEEP_MS) {
+                file.delete()
+            } else {
+                kept.add(file)
+                totalBytes += file.length()
+            }
+        }
+        if (totalBytes > MAX_CACHE_BYTES) {
+            kept.sortBy { it.lastModified() }
+            for (file in kept) {
+                if (totalBytes <= MAX_CACHE_BYTES) break
+                val size = file.length()
+                if (file.delete()) totalBytes -= size
+            }
         }
     }
 
-    private fun directory(context: Context) = File(context.filesDir, DIR).apply { mkdirs() }
+    private fun directory(context: Context) = File(context.cacheDir, DIR).apply { mkdirs() }
 
     private fun readyFile(context: Context, key: String) = File(directory(context), "$key.mp4")
 

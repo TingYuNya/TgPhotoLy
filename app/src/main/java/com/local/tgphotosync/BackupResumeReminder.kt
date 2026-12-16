@@ -21,24 +21,28 @@ class BackupResumeReminder : JobService() {
             val job = JobInfo.Builder(ID, ComponentName(context, BackupResumeReminder::class.java))
                 .setMinimumLatency(1000).setOverrideDeadline(60_000).build()
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (runCatching { scheduler.schedule(job) }.getOrNull() != JobScheduler.RESULT_SUCCESS) show(context)
+            if (scheduler == null || runCatching { scheduler.schedule(job) }.getOrNull() != JobScheduler.RESULT_SUCCESS) {
+                show(context)
+            }
         }
 
         fun dismiss(context: Context) {
-            context.getSystemService(JobScheduler::class.java).cancel(ID)
-            context.getSystemService(NotificationManager::class.java).cancel(ID)
+            runCatching { context.getSystemService(JobScheduler::class.java)?.cancel(ID) }
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }
         }
 
         private fun show(context: Context) {
             if (!SyncContinuity.canShowSyncNotification(context)) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val open = PendingIntent.getActivity(context, ID, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notice = NotificationCompat.Builder(context, SyncService.CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setContentTitle(context.getString(R.string.resume_reminder_title))
                 .setContentText(context.getString(R.string.resume_reminder_body))
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setContentIntent(open).setAutoCancel(true).setSilent(true).build()
-            context.getSystemService(NotificationManager::class.java).notify(ID, notice)
+            runCatching { manager.notify(ID, notice) }
         }
     }
 

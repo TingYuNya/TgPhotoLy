@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import java.text.DateFormat
 import java.util.Date
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -27,16 +28,21 @@ internal class SyncRecordsScreen(
     private val activity: MainActivity,
     root: View,
     private val primaryScope: LogMediaScope = LogMediaScope.REALTIME,
-    embedded: Boolean = false,
+    private val embedded: Boolean = false,
+    executor: ExecutorService? = null,
     private val onPendingReviewChanged: () -> Unit
 ) : AutoCloseable {
-    private val dbExecutor = Executors.newSingleThreadExecutor()
-    private val mediaExecutor = Executors.newSingleThreadExecutor()
+    private val ownedExecutor: ExecutorService? = if (executor == null) {
+        Executors.newFixedThreadPool(2) { r -> Thread(r, "TgPhotoLy-records").apply { isDaemon = true } }
+    } else null
+    private val worker: ExecutorService = executor ?: ownedExecutor!!
     private val mediaInspector = RecordMediaInspector(activity.applicationContext)
     private val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private val list = root.findViewById<ListView>(R.id.syncLogList)
     private val scopeTitle = root.findViewById<TextView>(R.id.recordScopeTitle)
     private val queueStatus = root.findViewById<TextView>(R.id.recordRealtimeQueue)
+    private val scopeRealtimeButton: Button? = root.findViewById(R.id.btnScopeRealtime)
+    private val scopeHistoryButton: Button? = root.findViewById(R.id.btnScopeHistory)
     private val switchScopeButton = root.findViewById<Button>(R.id.btnRecordLegacyScope)
     private val legacyHint = root.findViewById<TextView>(R.id.recordLegacyScopeHint)
     private val logButton = root.findViewById<Button>(R.id.btnRecordLog)
@@ -53,7 +59,10 @@ internal class SyncRecordsScreen(
     private val retryAll = header.findViewById<Button>(R.id.btnRetryAllFailures)
     private val retryReads = header.findViewById<Button>(R.id.btnRetryLocalReads)
     private val uncertain = header.findViewById<Button>(R.id.btnUncertainGallery)
-    private val galleryReview = GalleryReviewDialog(activity, ::refresh)
+    private val galleryReviewLazy = lazy(LazyThreadSafetyMode.NONE) {
+        GalleryReviewDialog(activity, ::refresh, sharedExecutor = worker)
+    }
+    private val galleryReview: GalleryReviewDialog get() = galleryReviewLazy.value
     private val filters = listOf(
         null to header.findViewById<Button>(R.id.btnFilterAll),
         "ok" to header.findViewById<Button>(R.id.btnFilterSuccess),
@@ -74,6 +83,8 @@ internal class SyncRecordsScreen(
     private var retrying = false
     private var canRetryAll = false
     private var prompt: AlertDialog? = null
+    private var mediaTask: Future<*>? = null
+    private var mediaSignal: CancellationSignal? = null
 
     private data class Row(
         val fileName: String?,
@@ -97,13 +108,36 @@ internal class SyncRecordsScreen(
         val focus: Int? = null
     )
 
+    private class RecordViewHolder(view: View) {
+        val fileName: TextView = view.findViewById(R.id.failureFileName)
+        val meta: TextView = view.findViewById(R.id.recordRowMeta)
+        val time: TextView? = view.findViewById(R.id.recordRowTime)
+        val description: TextView = view.findViewById(R.id.failureDescription)
+        val action: TextView = view.findViewById(R.id.recordRowAction)
+    }
+
     init {
         if (embedded) {
             // 两个实例复用布局 ID，嵌入实例不把列表位置写进独立页面的状态。
             root.isSaveFromParentEnabled = false
-            root.setPaddingRelative(0, root.paddingTop, 0, root.paddingBottom)
+            root.setPaddingRelative(0, root.paddingTop, 0, 0)
             list.setPaddingRelative(list.paddingStart, list.paddingTop, list.paddingEnd, 0)
             list.isNestedScrollingEnabled = true
+            scopeRealtimeButton?.isVisible = false
+            scopeHistoryButton?.isVisible = false
+        } else {
+            scopeRealtimeButton?.setOnClickListener {
+                if (scope != LogMediaScope.REALTIME) {
+                    selectScope(LogMediaScope.REALTIME)
+                    load(0)
+                }
+            }
+            scopeHistoryButton?.setOnClickListener {
+                if (scope != LogMediaScope.HISTORY) {
+                    selectScope(LogMediaScope.HISTORY)
+                    load(0)
+                }
+            }
         }
         list.addHeaderView(header, null, false)
         list.adapter = RecordsAdapter(emptyList())
@@ -114,8 +148,15 @@ internal class SyncRecordsScreen(
         failureButton.setOnClickListener { if (mode != Mode.FAILURES) showMode(Mode.FAILURES) }
         pendingButton.setOnClickListener { if (mode != Mode.PENDING) showMode(Mode.PENDING) }
         switchScopeButton.setOnClickListener {
-            selectScope(if (scope == LogMediaScope.LEGACY) primaryScope else LogMediaScope.LEGACY)
-            load(0)
+            val nextScope = if (embedded) {
+                if (scope == LogMediaScope.LEGACY) primaryScope else LogMediaScope.LEGACY
+            } else {
+                LogMediaScope.LEGACY
+            }
+            if (scope != nextScope) {
+                selectScope(nextScope)
+                load(0)
+            }
         }
         refreshButton.setOnClickListener { refresh() }
         previous.setOnClickListener { load((offset - PAGE_SIZE).coerceAtLeast(0)) }
@@ -157,7 +198,7 @@ internal class SyncRecordsScreen(
     }
 
     private fun selectScope(next: LogMediaScope) {
-        require(next == primaryScope || next == LogMediaScope.LEGACY)
+        if (embedded) require(next == primaryScope || next == LogMediaScope.LEGACY)
         if (scope == next) return
         scope = next
         currentFilter = null
@@ -184,7 +225,15 @@ internal class SyncRecordsScreen(
         scopeTitle.setText(scopeLabel(scope))
         renderRealtimeQueue(SyncService.snapshot)
         val viewingLegacy = scope == LogMediaScope.LEGACY
-        switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
+        if (embedded) {
+            switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
+            switchScopeButton.isSelected = viewingLegacy
+        } else {
+            scopeRealtimeButton?.isSelected = scope == LogMediaScope.REALTIME
+            scopeHistoryButton?.isSelected = scope == LogMediaScope.HISTORY
+            switchScopeButton.setText(R.string.records_chip_legacy)
+            switchScopeButton.isSelected = viewingLegacy
+        }
         legacyHint.isVisible = viewingLegacy
         logButton.isSelected = mode == Mode.LOG
         failureButton.isSelected = mode == Mode.FAILURES
@@ -219,16 +268,17 @@ internal class SyncRecordsScreen(
         refreshButton.isEnabled = false
         pager.isVisible = false
         val context = activity.applicationContext
-        dbExecutor.execute {
+        worker.execute {
             val result = try {
-                SyncDbHelper(context).use { db ->
-                    val position = alert?.let { db.alertPosition(it) }
-                    val start = position?.let { it / PAGE_SIZE * PAGE_SIZE } ?: requestedOffset
-                    getPage(db, requestedScope, requestedMode, requestedFilter, start, context)
-                        .let { page -> if (alert == null) page else page.copy(focus = page.rows.indexOfFirst {
+                val db = SyncDbHelper.shared(context)
+                val position = alert?.let { db.alertPosition(it) }
+                val start = position?.let { it / PAGE_SIZE * PAGE_SIZE } ?: requestedOffset
+                getPage(db, requestedScope, requestedMode, requestedFilter, start, context)
+                    .let { page ->
+                        if (alert == null) page else page.copy(focus = page.rows.indexOfFirst {
                             (it.pending?.id ?: it.logId) == alert.id
-                        }) }
-                }
+                        })
+                    }
             } catch (_: SQLException) {
                 null
             }
@@ -358,28 +408,43 @@ internal class SyncRecordsScreen(
 
     private inner class RecordsAdapter(rows: List<Row>) : ArrayAdapter<Row>(activity, R.layout.item_sync_record, rows) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_sync_record, parent, false)
+            val view: View
+            val holder: RecordViewHolder
+            if (convertView == null) {
+                view = activity.layoutInflater.inflate(R.layout.item_sync_record, parent, false)
+                holder = RecordViewHolder(view)
+                view.tag = holder
+            } else {
+                view = convertView
+                holder = view.tag as RecordViewHolder
+            }
             val row = requireNotNull(getItem(position))
-            view.findViewById<TextView>(R.id.failureFileName).text = name(row)
-            view.findViewById<TextView>(R.id.recordRowMeta).apply {
-                text = metadata(row)
-                val color = when (row.status) {
-                    "ok" -> R.color.app_success
-                    "fail" -> R.color.app_danger
-                    "skip", "pending" -> R.color.app_warning
-                    "retry" -> R.color.app_ink
-                    else -> R.color.app_muted
-                }
-                setTextColor(ContextCompat.getColor(activity, color))
+            holder.fileName.text = name(row)
+            val color = when (row.status) {
+                "ok" -> R.color.app_success
+                "fail" -> R.color.app_danger
+                "skip", "pending" -> R.color.app_warning
+                "retry" -> R.color.app_ink
+                else -> R.color.app_muted
             }
-            val description = view.findViewById<TextView>(R.id.failureDescription).apply {
-                isVisible = row.detail.isNotBlank() || row.status == "fail"
-                text = reason(row)
+            val timeView = holder.time
+            if (timeView != null) {
+                holder.meta.text = statusLabelText(row)
+                timeView.text = formattedTime(row)
+            } else {
+                holder.meta.text = metadata(row)
             }
+            holder.meta.setTextColor(ContextCompat.getColor(activity, color))
+            holder.description.isVisible = row.detail.isNotBlank() || row.status == "fail"
+            holder.description.text = reason(row)
             val action = if (row.pending == null || row.automatic) R.string.record_view_details else R.string.records_pending_view
-            view.findViewById<TextView>(R.id.recordRowAction).setText(action)
-            val content = listOfNotNull(metadata(row), name(row), description.text.takeIf { description.isVisible },
-                activity.getString(action))
+            holder.action.setText(action)
+            val content = listOfNotNull(
+                metadata(row),
+                name(row),
+                holder.description.text.takeIf { holder.description.isVisible },
+                activity.getString(action)
+            )
             view.contentDescription = content.joinToString("\n")
             return view
         }
@@ -416,19 +481,24 @@ internal class SyncRecordsScreen(
         } else {
             builder.setPositiveButton(R.string.close_dialog, null)
         }
+        mediaTask?.cancel(true)
+        mediaSignal?.cancel()
         val signal = CancellationSignal()
+        mediaSignal = signal
         val traceScope = scope
         var task: Future<*>? = null
         val dialog = showPrompt(builder) {
             task?.cancel(true)
+            if (mediaTask === task) mediaTask = null
             signal.cancel()
+            if (mediaSignal === signal) mediaSignal = null
         }
-        task = mediaExecutor.submit {
+        task = worker.submit {
             val timeline = try {
-                SyncDbHelper(activity.applicationContext).use { db ->
-                    db.galleryTimeline(activity.applicationContext, row.mediaId, traceScope, row.status, row.time,
-                        row.logId, row.pending?.id, UploadIssue.fromLegacyDetail(row.detail))
-                }
+                SyncDbHelper.shared(activity.applicationContext).galleryTimeline(
+                    activity.applicationContext, row.mediaId, traceScope, row.status, row.time,
+                    row.logId, row.pending?.id, UploadIssue.fromLegacyDetail(row.detail)
+                )
             } catch (_: SQLException) {
                 activity.getString(R.string.trace_unavailable)
             }
@@ -446,6 +516,7 @@ internal class SyncRecordsScreen(
                 if (!closed && prompt === dialog && dialog.isShowing) renderMedia(detail, result)
             }
         }
+        mediaTask = task
     }
 
     private fun pendingReason(row: Row): String = if (row.automatic) {
@@ -496,13 +567,13 @@ internal class SyncRecordsScreen(
         updateControls()
         renderSummary(activity.getString(R.string.records_pending_resolving))
         val context = activity.applicationContext
-        dbExecutor.execute {
+        worker.execute {
             val result = try {
                 if (SyncService.snapshot.running || !SyncService.awaitStoppedForRules(10_000L)) {
                     Resolution.SYNC_ACTIVE
                 } else {
                     val saved = SyncService.withPausedSync {
-                        SyncDbHelper(context).use { it.resolvePendingDelivery(pending.id, delivered, pending.scope) }
+                        SyncDbHelper.shared(context).resolvePendingDelivery(pending.id, delivered, pending.scope)
                     }
                     when (saved) {
                         true -> Resolution.SAVED
@@ -608,11 +679,9 @@ internal class SyncRecordsScreen(
         updateControls()
         renderSummary(activity.getString(R.string.records_retrying))
         val context = activity.applicationContext
-        dbExecutor.execute {
+        worker.execute {
             val changed = try {
-                SyncDbHelper(context).use { db ->
-                    db.requestRetry(scope, mediaId, localReadsOnly)
-                }
+                SyncDbHelper.shared(context).requestRetry(scope, mediaId, localReadsOnly)
             } catch (_: SQLException) {
                 null
             }
@@ -645,7 +714,7 @@ internal class SyncRecordsScreen(
     private fun name(row: Row): String = galleryLogName(row.fileName)
         ?: activity.getString(R.string.failure_no_name)
 
-    private fun metadata(row: Row): String {
+    private fun statusLabelText(row: Row): String {
         val label = when (row.status) {
             "ok" -> R.string.sync_log_succeeded
             "fail" -> R.string.sync_log_failed
@@ -654,9 +723,14 @@ internal class SyncRecordsScreen(
             "pending" -> if (row.automatic) R.string.records_auto_retry else R.string.records_pending_status
             else -> R.string.sync_log_unknown
         }
-        val time = if (row.time > 0) dateFormat.format(Date(row.time)) else activity.getString(R.string.trace_unknown)
-        return activity.getString(R.string.records_item_meta, activity.getString(label), time)
+        return activity.getString(label)
     }
+
+    private fun formattedTime(row: Row): String =
+        if (row.time > 0) dateFormat.format(Date(row.time)) else activity.getString(R.string.trace_unknown)
+
+    private fun metadata(row: Row): String =
+        activity.getString(R.string.records_item_meta, statusLabelText(row), formattedTime(row))
 
     private val Row.isOversized get() = status == "skip" && UploadIssue.fromLegacyDetail(detail).code == "MEDIA-SIZE"
 
@@ -670,11 +744,14 @@ internal class SyncRecordsScreen(
     }
 
     override fun close() {
-        galleryReview.close()
+        if (galleryReviewLazy.isInitialized()) galleryReviewLazy.value.close()
         closed = true
+        mediaTask?.cancel(true)
+        mediaTask = null
+        mediaSignal?.cancel()
+        mediaSignal = null
         prompt?.dismiss()
-        mediaExecutor.shutdownNow()
-        dbExecutor.shutdown()
+        ownedExecutor?.shutdownNow()
     }
 
     private companion object {

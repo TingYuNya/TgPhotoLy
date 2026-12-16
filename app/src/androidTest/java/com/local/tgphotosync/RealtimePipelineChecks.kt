@@ -141,17 +141,12 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
             check(!power.isInteractive && keyguard.isKeyguardLocked)
             output.putString("keyguard", "PASS: screen off and keyguard locked through synthetic media delivery")
             val notice = ctx.getSystemService(NotificationManager::class.java).activeNotifications.single { it.id == 1001 }.notification
-            check(notice.visibility == Notification.VISIBILITY_PRIVATE)
-            val publicNotice = checkNotNull(notice.publicVersion)
-            val destination = RealtimeSyncSettings.activeConfig(ctx).channels.values
-            val visible = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
-                .joinToString(" ") { publicNotice.extras.getCharSequence(it)?.toString().orEmpty() }
-            check(visible.trim() == "Syncing media in real time" && names.none { it in visible })
-            check(destination.none { it in visible } && "OnlyForOfflineFixture" !in visible)
+            check(notice.visibility == Notification.VISIBILITY_SECRET)
+            check(notice.publicVersion == null)
             // 解锁后在通知栏仍可暂停。
             notice.actions.orEmpty().first { it.actionIntent != null && "暂停" in it.title }.actionIntent.send()
             await("从通知栏暂停") { !SyncService.snapshot.running }
-            output.putString("lockscreen_notice", "PASS: generic lock-screen status, no media details, Pause works")
+            output.putString("lockscreen_notice", "PASS: secret lock-screen privacy, no public version, Pause works")
         }
         output.putString("system_publish_ms", names.indices.map { indexed[it] - published[it] }.toString())
         output.putString("indexed_to_detected_ms", names.indices.map { discovered[it] - indexed[it] }.toString())

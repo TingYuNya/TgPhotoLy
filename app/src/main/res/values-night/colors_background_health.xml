@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="health_blocked_icon">#FF90A2</color>
+    <color name="health_blocked_icon">@color/app_danger</color>
 </resources>

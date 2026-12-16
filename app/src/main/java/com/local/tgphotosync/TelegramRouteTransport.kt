@@ -1,6 +1,7 @@
 package com.local.tgphotosync
 
 import android.content.Context
+import android.util.Base64
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.InetSocketAddress
@@ -29,6 +30,13 @@ internal data class TelegramRouteConfig(val mode: TelegramRouteMode, val host: S
 /** 节点类型：手动填写的 HTTP 代理，或内置代理（mihomo，订阅 / 节点链接 / 二维码导入）。 */
 internal enum class TelegramNodeKind { HTTP, BUILTIN }
 
+/** 内置代理不可用或尚未导入配置时抛出，便于向用户呈现明确的本地化引导提示。 */
+internal class BuiltinProxyUnavailableException(message: String) : IOException(message)
+
+private val routeIpv6Regex = Regex("[0-9a-f:.]+")
+private val routeHostLabelRegex = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+private val routePortDigitsRegex = Regex("[0-9]{1,5}")
+
 internal fun parseTelegramRouteConfig(mode: TelegramRouteMode, host: String, port: String): TelegramRouteConfig {
     val address = host.trim()
     val number = port.trim()
@@ -40,7 +48,7 @@ internal fun parseTelegramRouteConfig(mode: TelegramRouteMode, host: String, por
     val validHost = when {
         ':' in normalized -> {
             // Verify the literal without resolving a name or contacting a network.
-            normalized.matches(Regex("[0-9a-f:.]+")) && try {
+            routeIpv6Regex.matches(normalized) && try {
                 URI("http://[$normalized]").host != null
             } catch (_: URISyntaxException) { false }
         }
@@ -52,13 +60,13 @@ internal fun parseTelegramRouteConfig(mode: TelegramRouteMode, host: String, por
             }
         }
         else -> normalized.length in 1..253 && normalized.split('.').all {
-            it.matches(Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"))
+            routeHostLabelRegex.matches(it)
         }
     }
     require(validHost) {
         "节点地址只填域名、IPv4 或 IPv6。请去掉协议、账号密码、路径和端口，端口填在下一栏。"
     }
-    val proxyPort = number.takeIf { it.matches(Regex("[0-9]{1,5}")) }?.toIntOrNull()
+    val proxyPort = number.takeIf { routePortDigitsRegex.matches(it) }?.toIntOrNull()
     require(proxyPort != null && proxyPort in 1..65535) { "请填写 1 至 65535 的数字端口。" }
     return TelegramRouteConfig(mode, normalized, proxyPort)
 }
@@ -107,7 +115,12 @@ internal class TelegramRouteSettings(context: Context) {
     }
 }
 
-internal data class TelegramRoutedConnection(val connection: HttpsURLConnection, val route: TelegramRoute, val config: TelegramRouteConfig)
+internal data class TelegramRoutedConnection(
+    val connection: HttpsURLConnection,
+    val route: TelegramRoute,
+    val config: TelegramRouteConfig,
+    val kind: TelegramNodeKind = TelegramNodeKind.HTTP
+)
 
 internal class TelegramRouteFailure(val attempts: List<TelegramRoute>, val underlying: IOException) : IOException(
     "无法建立 Telegram 安全连接", underlying
@@ -151,18 +164,35 @@ internal class TelegramRouteTransport(context: Context) {
             var connection: HttpsURLConnection? = null
             var ready = false
             try {
-                val selected = proxy ?: Proxy(Proxy.Type.HTTP,
-                    InetSocketAddress(ClashCore.LOOPBACK, ClashCore.ensureRunning(appContext)))
+                var builtinProxyAuth: String? = null
+                val selected = proxy ?: run {
+                    if (!ClashCore.available(appContext)) {
+                        throw BuiltinProxyUnavailableException("当前设备不支持内置代理（仅支持 64 位 ARM 手机），请改用直连或手动 HTTP 代理。")
+                    }
+                    if (!ClashProfile.exists(appContext)) {
+                        throw BuiltinProxyUnavailableException("尚未导入内置代理的订阅或节点，请先在「内置代理」页导入后再试。")
+                    }
+                    val (port, credentials) = ClashCore.ensureRunningWithCredentials(appContext)
+                    if (credentials != null) {
+                        val basic = Base64.encodeToString(
+                            "${credentials.first}:${credentials.second}".toByteArray(Charsets.UTF_8),
+                            Base64.NO_WRAP
+                        )
+                        builtinProxyAuth = "Basic $basic"
+                    }
+                    Proxy(Proxy.Type.HTTP, InetSocketAddress(ClashCore.LOOPBACK, port))
+                }
                 connection = endpoint.openConnection(selected) as HttpsURLConnection
                 connection.connectTimeout = 7_000
                 connection.readTimeout = 8_000
+                builtinProxyAuth?.let { connection.setRequestProperty("Proxy-Authorization", it) }
                 configure(connection)
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
                 connection.connect()
                 settings.recordConnection(route)
                 ready = true
-                return TelegramRoutedConnection(connection, route, config)
+                return TelegramRoutedConnection(connection, route, config, kind)
             } catch (error: IOException) {
                 if (error is InterruptedIOException && error !is SocketTimeoutException ||
                     Thread.currentThread().isInterrupted) throw error

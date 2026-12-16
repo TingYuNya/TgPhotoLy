@@ -1,17 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_sync_photo_row">照片和视频</string>
     <string name="home_sync_photo_camera">拍照</string>
 
     <string name="home_no_sources">请至少勾选一种照片或视频来源，再开启实时同步。</string>
-
-    <style name="Widget.TgPhotoLy.HomeSourceOption" parent="Widget.TgPhotoLy.SourceOption">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minWidth">@dimen/ui_touch_target</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:paddingStart">0dp</item>
-        <item name="android:paddingEnd">0dp</item>
-        <item name="android:textSize">@dimen/ui_body_text</item>
-    </style>
 </resources>

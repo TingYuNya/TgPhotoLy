@@ -200,7 +200,8 @@ internal fun checkVideoCompress(test: Instrumentation, output: Bundle) {
             check(db.rawQuery("SELECT COUNT(*) FROM pending_delivery", null).use { it.moveToFirst() && it.getInt(0) == 0 })
         }
         await("压缩文件已清理") {
-            File(ctx.filesDir, "video-compress").listFiles().orEmpty().none { it.name.endsWith(".mp4") }
+            File(ctx.cacheDir, "video-compress").listFiles().orEmpty().none { it.name.endsWith(".mp4") } &&
+                File(ctx.filesDir, "video-compress").listFiles().orEmpty().none { it.name.endsWith(".mp4") }
         }
         output.putString("video_compress_delivered", "PASS: compressed 1280x720 copy delivered after the photo, caption marked resend and compressed, no pending checkpoint, temporary file removed")
     }
